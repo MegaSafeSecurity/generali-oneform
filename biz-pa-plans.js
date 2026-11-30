@@ -31,7 +31,7 @@
       return { ok: false, reason: "Plan " + plan + " tidak tersedia untuk Class 3. Pilih Plan 1 hingga Plan 5." };
     }
     const class12PerMember = pa12 + add12, class3PerMember = n3 ? pa3 + add3 : 0;
-    const cashlessFee = cashless ? (n12 + n3) * 10 : 0;
+    const cashlessFee = cashless ? Math.min((n12 + n3) * 10, 2000) : 0;
     const subtotal = n12 * class12PerMember + n3 * class3PerMember + cashlessFee;
     const serviceTax = subtotal * 0.08, stampDuty = 10;
     return { ok: true, plan: Number(plan), class12Count: n12, class3Count: n3, totalMembers: n12 + n3,
