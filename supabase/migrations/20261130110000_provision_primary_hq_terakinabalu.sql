@@ -59,6 +59,8 @@ DECLARE
   role_check_sql text;
   role_column_type text;
   target_role text;
+  enum_has_admin boolean := false;
+  enum_has_hq_admin boolean := false;
 BEGIN
   SELECT count(*), (array_agg(u.id ORDER BY u.created_at))[1]
     INTO target_email_count, target_user_id
@@ -105,9 +107,20 @@ BEGIN
     AND a.attname = 'role'
     AND NOT a.attisdropped;
 
-  IF strpos(coalesce(role_check_sql, ''), '''admin''') > 0 THEN
+  SELECT
+    coalesce(bool_or(e.enumlabel = 'admin'), false),
+    coalesce(bool_or(e.enumlabel = 'hq_admin'), false)
+  INTO enum_has_admin, enum_has_hq_admin
+  FROM pg_attribute AS a
+  JOIN pg_type AS t ON t.oid = a.atttypid
+  JOIN pg_enum AS e ON e.enumtypid = t.oid
+  WHERE a.attrelid = 'public.profiles'::regclass
+    AND a.attname = 'role'
+    AND NOT a.attisdropped;
+
+  IF strpos(coalesce(role_check_sql, ''), '''admin''') > 0 OR enum_has_admin THEN
     target_role := 'admin';
-  ELSIF strpos(coalesce(role_check_sql, ''), '''hq_admin''') > 0 THEN
+  ELSIF strpos(coalesce(role_check_sql, ''), '''hq_admin''') > 0 OR enum_has_hq_admin THEN
     target_role := 'hq_admin';
   ELSIF role_column_type IN ('text', 'character varying', 'character') THEN
     -- The live HQ setup notes identify 'admin' as the current production role.
