@@ -223,3 +223,28 @@ body[data-mode="app"] .card-head h2{font-size:26px}
   .review-list{grid-template-columns:minmax(0,1fr)}
   .review-list dd{padding-top:0}
 }
+
+/* Biz PA plan selector — responsive premium comparison */
+.bizpa-plan-section{display:grid;gap:14px}
+.bizpa-intro{grid-column:1/-1;margin:0;color:var(--muted);font-size:13px;line-height:1.6}
+.bizpa-count-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.bizpa-count{display:grid;gap:7px;font-size:12px;font-weight:700;color:var(--ink)}
+.bizpa-count input{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface,#fff);color:var(--ink)}
+.bizpa-plan-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.bizpa-plan-card{position:relative;display:flex;flex-direction:column;gap:7px;min-width:0;padding:13px;border:1px solid var(--line);border-radius:13px;background:var(--surface,#fff);cursor:pointer;transition:border-color .18s,box-shadow .18s,transform .18s}
+.bizpa-plan-card:has(input:checked){border:2px solid var(--red);padding:12px;box-shadow:0 8px 24px rgba(180,35,25,.12);background:rgba(180,35,25,.035)}
+.bizpa-plan-card input{accent-color:var(--red);width:18px;height:18px}
+.bizpa-plan-card strong{font-size:15px;color:var(--red)}
+.bizpa-plan-amount{font-size:12px;font-weight:800;color:var(--ink)}
+.bizpa-plan-card small{font-size:10px;line-height:1.45;color:var(--muted)}
+.bizpa-plan-card.is-unavailable{opacity:.42;cursor:not-allowed;background:#f1f2f4}
+.bizpa-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bizpa-toggle{display:flex;align-items:flex-start;gap:10px;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--surface,#fff);cursor:pointer}
+.bizpa-toggle input{margin-top:3px;accent-color:var(--red);width:18px;height:18px;flex:0 0 auto}
+.bizpa-toggle span{display:grid;gap:4px}.bizpa-toggle b{font-size:12px}.bizpa-toggle small{font-size:11px;line-height:1.5;color:var(--muted)}
+.bizpa-estimate{grid-column:1/-1;padding:16px;border-radius:14px;background:#fff7f5;border:1px solid rgba(180,35,25,.2)}
+.bizpa-estimate strong{font-size:13px;color:var(--red)}
+.bizpa-estimate p{margin:7px 0;color:var(--muted);font-size:12px;line-height:1.6}
+.bizpa-total{font-size:27px;font-weight:850;letter-spacing:-.03em;color:var(--ink)}
+@media(max-width:850px){.bizpa-plan-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.bizpa-count-grid,.bizpa-options{grid-template-columns:minmax(0,1fr)}.bizpa-plan-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bizpa-plan-card{padding:10px}}
