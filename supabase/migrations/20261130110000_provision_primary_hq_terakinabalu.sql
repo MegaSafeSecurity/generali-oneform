@@ -1,126 +1,119 @@
--- Generali OneForm live repair (2026-11-30)
--- This migration matches the actual production schema fetched from Supabase.
--- It provisions the requested HQ and two agents, then removes legacy permissive
--- policies that OR-bypass the newer owner/admin RLS policies.
--- No customer/application rows are deleted or truncated.
+-- Provision the single primary Generali OneForm HQ identity.
+-- This migration is idempotent and intentionally changes no customer/application data.
+-- Public signup remains inactive agent-only; no browser-supplied role is trusted.
 
-BEGIN;
-
-DO $provision_accounts$
+DO $provision_hq$
 DECLARE
-  hq_id uuid;
-  agent_one_id uuid;
-  agent_two_id uuid;
-  matches integer;
+  target_email text := 'terakinabalu@gmail.com';
+  target_user_id uuid;
+  target_email_count integer;
+  target_full_name text;
+  role_check_sql text;
+  role_column_type text;
+  target_role text;
+  enum_has_admin boolean := false;
+  enum_has_hq_admin boolean := false;
 BEGIN
-  SELECT count(*), (array_agg(id ORDER BY created_at))[1]
-    INTO matches, hq_id
-  FROM auth.users
-  WHERE lower(email) = lower('terakinabalu@gmail.com');
+  SELECT count(*), (array_agg(u.id ORDER BY u.created_at))[1]
+    INTO target_email_count, target_user_id
+  FROM auth.users AS u
+  WHERE lower(u.email) = lower(target_email);
 
-  IF matches <> 1 OR hq_id IS NULL THEN
-    RAISE EXCEPTION 'Expected exactly one Auth account for terakinabalu@gmail.com; found %', matches;
+  IF target_email_count <> 1 OR target_user_id IS NULL THEN
+    RAISE EXCEPTION
+      'HQ provisioning stopped: expected exactly one Auth user for %, found %',
+      target_email, target_email_count;
   END IF;
 
-  SELECT count(*), (array_agg(id ORDER BY created_at))[1]
-    INTO matches, agent_one_id
-  FROM auth.users
-  WHERE lower(email) = lower('megasafe.my@gmail.com');
-
-  IF matches <> 1 OR agent_one_id IS NULL THEN
-    RAISE EXCEPTION 'Expected exactly one Auth account for megasafe.my@gmail.com; found %', matches;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'profiles'
+      AND column_name IN ('id', 'full_name', 'role', 'is_active')
+    GROUP BY table_name
+    HAVING count(*) = 4
+  ) THEN
+    RAISE EXCEPTION
+      'HQ provisioning stopped: public.profiles must contain id, full_name, role and is_active';
   END IF;
 
-  SELECT count(*), (array_agg(id ORDER BY created_at))[1]
-    INTO matches, agent_two_id
-  FROM auth.users
-  WHERE lower(email) = lower('mymegasafe.security@gmail.com');
+  SELECT string_agg(pg_get_constraintdef(c.oid), ' ')
+    INTO role_check_sql
+  FROM pg_constraint AS c
+  WHERE c.conrelid = 'public.profiles'::regclass
+    AND c.contype = 'c'
+    AND EXISTS (
+      SELECT 1
+      FROM unnest(c.conkey) AS key(attnum)
+      JOIN pg_attribute AS a
+        ON a.attrelid = c.conrelid
+       AND a.attnum = key.attnum
+      WHERE a.attname = 'role'
+    );
 
-  IF matches <> 1 OR agent_two_id IS NULL THEN
-    RAISE EXCEPTION 'Expected exactly one Auth account for mymegasafe.security@gmail.com; found %', matches;
-  END IF;
+  SELECT format_type(a.atttypid, a.atttypmod)
+    INTO role_column_type
+  FROM pg_attribute AS a
+  WHERE a.attrelid = 'public.profiles'::regclass
+    AND a.attname = 'role'
+    AND NOT a.attisdropped;
 
-  -- Sole primary HQ account.
-  INSERT INTO public.profiles (id, full_name, role, is_active)
-  VALUES (hq_id, 'TERA KINABALU SDN BHD', 'admin', true)
-  ON CONFLICT (id) DO UPDATE
-    SET full_name = 'TERA KINABALU SDN BHD',
-        role = 'admin',
-        is_active = true,
-        updated_at = now();
-
-  -- The two explicitly designated Mega Safe agent accounts.
-  INSERT INTO public.profiles (id, full_name, role, is_active)
   SELECT
-    u.id,
-    coalesce(
-      nullif(btrim(p.full_name), ''),
-      nullif(btrim(u.raw_user_meta_data->>'full_name'), ''),
-      nullif(btrim(u.raw_user_meta_data->>'name'), ''),
-      'Mega Safe Security Agent'
-    ),
-    'agent',
-    true
-  FROM auth.users u
-  LEFT JOIN public.profiles p ON p.id = u.id
-  WHERE u.id = agent_one_id
-  ON CONFLICT (id) DO UPDATE
-    SET full_name = coalesce(
-          nullif(btrim(public.profiles.full_name), ''),
-          EXCLUDED.full_name
-        ),
-        role = 'agent',
-        is_active = true,
-        updated_at = now();
+    coalesce(bool_or(e.enumlabel = 'admin'), false),
+    coalesce(bool_or(e.enumlabel = 'hq_admin'), false)
+  INTO enum_has_admin, enum_has_hq_admin
+  FROM pg_attribute AS a
+  JOIN pg_type AS t ON t.oid = a.atttypid
+  JOIN pg_enum AS e ON e.enumtypid = t.oid
+  WHERE a.attrelid = 'public.profiles'::regclass
+    AND a.attname = 'role'
+    AND NOT a.attisdropped;
 
-  INSERT INTO public.profiles (id, full_name, role, is_active)
-  SELECT
-    u.id,
-    coalesce(
-      nullif(btrim(p.full_name), ''),
-      nullif(btrim(u.raw_user_meta_data->>'full_name'), ''),
-      nullif(btrim(u.raw_user_meta_data->>'name'), ''),
-      'Mega Safe Security Agent'
-    ),
-    'agent',
-    true
-  FROM auth.users u
-  LEFT JOIN public.profiles p ON p.id = u.id
-  WHERE u.id = agent_two_id
-  ON CONFLICT (id) DO UPDATE
-    SET full_name = coalesce(
-          nullif(btrim(public.profiles.full_name), ''),
-          EXCLUDED.full_name
-        ),
-        role = 'agent',
-        is_active = true,
-        updated_at = now();
+  IF strpos(coalesce(role_check_sql, ''), '''admin''') > 0 OR enum_has_admin THEN
+    target_role := 'admin';
+  ELSIF strpos(coalesce(role_check_sql, ''), '''hq_admin''') > 0 OR enum_has_hq_admin THEN
+    target_role := 'hq_admin';
+  ELSIF role_column_type IN ('text', 'character varying', 'character') THEN
+    target_role := 'admin';
+  ELSE
+    RAISE EXCEPTION
+      'HQ provisioning stopped: cannot safely determine an allowed HQ role from profiles.role';
+  END IF;
+
+  SELECT coalesce(
+    nullif(btrim(p.full_name), ''),
+    nullif(btrim(u.raw_user_meta_data->>'full_name'), ''),
+    nullif(btrim(u.raw_user_meta_data->>'name'), ''),
+    nullif(btrim(u.raw_user_meta_data->>'display_name'), ''),
+    nullif(split_part(u.email, '@', 1), ''),
+    'TERA KINABALU SDN BHD'
+  )
+  INTO target_full_name
+  FROM auth.users AS u
+  LEFT JOIN public.profiles AS p ON p.id = u.id
+  WHERE u.id = target_user_id;
+
+  EXECUTE format($sql$
+    INSERT INTO public.profiles (id, full_name, role, is_active)
+    VALUES ($1, $2, %L, true)
+    ON CONFLICT (id) DO UPDATE
+      SET full_name = CASE
+            WHEN nullif(btrim(public.profiles.full_name), '') IS NULL
+              THEN EXCLUDED.full_name
+            ELSE public.profiles.full_name
+          END,
+          role = EXCLUDED.role,
+          is_active = true
+  $sql$, target_role)
+  USING target_user_id, target_full_name;
+
+  RAISE NOTICE 'Provisioned % as active HQ using role %', target_email, target_role;
 END
-$provision_accounts$;
+$provision_hq$;
 
--- Remove permissive policies left over from the first schema scaffold.
--- PostgreSQL combines permissive policies with OR, so these legacy policies
--- could bypass the stricter authenticated-only owner/admin policies.
-DROP POLICY IF EXISTS "profile self or HQ read" ON public.profiles;
-
-DROP POLICY IF EXISTS "agent reads own or HQ reads all applications" ON public.applications;
-DROP POLICY IF EXISTS "agent creates own application" ON public.applications;
-DROP POLICY IF EXISTS "agent updates own drafts or HQ updates all" ON public.applications;
-
-DROP POLICY IF EXISTS "file access via owned application or HQ" ON public.application_files;
-DROP POLICY IF EXISTS "agent uploads own file metadata" ON public.application_files;
-
-DROP POLICY IF EXISTS "agent reads own links or HQ" ON public.customer_links;
-DROP POLICY IF EXISTS "agent creates own links" ON public.customer_links;
-
-COMMIT;
-
--- Verification after applying:
+-- Verification:
 -- SELECT u.email, p.full_name, p.role, p.is_active
--- FROM auth.users u JOIN public.profiles p ON p.id = u.id
--- WHERE lower(u.email) IN (
---   'terakinabalu@gmail.com',
---   'megasafe.my@gmail.com',
---   'mymegasafe.security@gmail.com'
--- )
--- ORDER BY u.email;
+-- FROM auth.users AS u
+-- JOIN public.profiles AS p ON p.id = u.id
+-- WHERE lower(u.email) = lower('terakinabalu@gmail.com');
