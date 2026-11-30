@@ -36,6 +36,16 @@ async function post(name, body, authorization) {
   assert.equal(invalidToken.status, 404, "Unknown customer token must be rejected");
   tests.push({ test: "invalid customer token rejected", ...invalidToken });
 
+  const hqInviteWithoutAuth = await post("customer-portal", { action: "invite_hq", email: "kevinlim9909@gmail.com" });
+  assert.equal(hqInviteWithoutAuth.status, 401, "HQ invitations must require an authenticated HQ session");
+  tests.push({ test: "HQ invitation requires authenticated HQ", ...hqInviteWithoutAuth });
+
+  const staffDocsWithoutAuth = await post("customer-portal", {
+    action: "staff_documents", applicationId: "00000000-0000-4000-8000-000000000000"
+  });
+  assert.equal(staffDocsWithoutAuth.status, 401, "Staff document retrieval must require an authenticated staff session");
+  tests.push({ test: "staff document downloads require auth", ...staffDocsWithoutAuth });
+
   const finalizeWithoutAuth = await post("application-finalize", {
     action: "download", applicationId: "00000000-0000-4000-8000-000000000000"
   });

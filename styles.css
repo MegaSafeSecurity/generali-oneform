@@ -248,3 +248,19 @@ body[data-mode="app"] .card-head h2{font-size:26px}
 .bizpa-total{font-size:27px;font-weight:850;letter-spacing:-.03em;color:var(--ink)}
 @media(max-width:850px){.bizpa-plan-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.bizpa-count-grid,.bizpa-options{grid-template-columns:minmax(0,1fr)}.bizpa-plan-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bizpa-plan-card{padding:10px}}
+
+/* Private customer document library and HQ review actions */
+.document-library-upload{display:grid;gap:12px}
+.doc-category-field{display:grid;gap:7px;font-size:12px;font-weight:700}
+.doc-category-field select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface,#fff);color:var(--ink)}
+.document-upload-list{display:grid;gap:8px}
+.document-upload-item,.staff-document-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface,#fff)}
+.document-upload-item b,.staff-document-meta b{display:block;font-size:12px}
+.document-upload-item small,.staff-document-meta small{display:block;margin-top:4px;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.staff-documents{grid-column:1/-1;display:grid;gap:8px;padding:12px;margin-top:8px;border:1px solid var(--line);border-radius:13px;background:rgba(0,0,0,.025)}
+.staff-document-meta{min-width:0;flex:1}
+.staff-document-actions{display:flex;flex-wrap:wrap;gap:8px;flex:0 0 auto}
+.staff-document-actions a{font-size:11px;font-weight:750;color:var(--red);text-decoration:none;padding:7px 10px;border:1px solid var(--line);border-radius:9px}
+.staff-document-actions a:hover{background:rgba(180,35,25,.06)}
+#inviteHqTeam{margin-left:auto;font-size:12px}
+@media(max-width:560px){.document-upload-item,.staff-document-row{align-items:flex-start;flex-direction:column}.staff-document-actions{width:100%}.staff-document-actions a{flex:1;text-align:center}#inviteHqTeam{margin:0;width:100%}}
