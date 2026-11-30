@@ -67,7 +67,7 @@ Do not paste OAuth secrets or refresh tokens into ChatGPT, GitHub, `config.js`, 
 - The production schema is authoritative. It uses `applications.insurance_type`, `applications.form_data`, and roles `agent` / `admin`.
 - New profile creation uses a server-side Auth trigger with a non-empty name fallback and always creates an inactive `agent`.
 - Legacy permissive RLS policies from the old scaffold were removed. Current owner/admin policies and server-only link/outbox policies remain.
-- The 30 November repair snapshot is stored locally under `backups/2026-11-30-before-repair/` and is excluded by `.gitignore`.
+- A pre-repair schema snapshot was inspected during the 30 November repair but is not committed. Create a fresh database backup before any future destructive change.
 - Never run the removed legacy scaffold migrations `202611270001`, `202611270002`, `20261128014500`, `20261128021000`, or `20261128125600` against production. Their content remains in Git history; they were not part of the live migration history.
 - Before future destructive changes: create a database backup, inspect actual production constraints/policies, test a new migration, and preserve application/customer records unless the business owner explicitly approves their deletion.
 
