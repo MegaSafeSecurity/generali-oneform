@@ -15,5 +15,8 @@ for (const [type, schema] of Object.entries(schemas)) {
   assert.ok(fs.existsSync(path.join(__dirname, "..", "templates", schema.template)), type + " PDF template missing");
 }
 const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
-assert.ok(html.indexOf('src="./form-schemas.js"') < html.indexOf('src="./app.js"'), "form schema must load before app.js");
+const schemaIndex = html.indexOf('src="./form-schemas.js');
+const appIndex = html.indexOf('src="./app.js');
+assert.ok(schemaIndex >= 0 && appIndex >= 0, "form schema and app scripts must be present");
+assert.ok(schemaIndex < appIndex, "form schema must load before app.js");
 console.log("PASS: PI, PL and GPA schemas, required declarations and original PDF templates verified.");
