@@ -387,7 +387,15 @@
       const detail = document.createElement("small");
       detail.textContent = calculator.money(plan.medical) + " medical · " + calculator.money(plan.hospital) + "/day hospital";
       const weekly = document.createElement("small"); weekly.textContent = "Weekly TTD: " + calculator.money(plan.weeklyTTD);
-      card.append(radio, title, insured, detail, weekly);
+      const noWeekly12 = calculator.rates.personalAccident.class12[plan.id - 1] + calculator.rates.additionalWithoutWeekly.class12[plan.id - 1];
+      const withWeekly12 = calculator.rates.personalAccident.class12[plan.id - 1] + calculator.rates.additionalWithWeekly.class12[plan.id - 1];
+      const noWeekly3 = calculator.rates.personalAccident.class3[plan.id - 1] === null ? null : calculator.rates.personalAccident.class3[plan.id - 1] + calculator.rates.additionalWithoutWeekly.class3[plan.id - 1];
+      const withWeekly3 = calculator.rates.personalAccident.class3[plan.id - 1] === null ? null : calculator.rates.personalAccident.class3[plan.id - 1] + calculator.rates.additionalWithWeekly.class3[plan.id - 1];
+      const rateLine = document.createElement("small");
+      rateLine.textContent = "Premium/ahli tanpa Weekly: Class 1&2 " + calculator.money(noWeekly12) + " · Class 3 " + (noWeekly3 === null ? "N/A" : calculator.money(noWeekly3));
+      const weeklyRateLine = document.createElement("small");
+      weeklyRateLine.textContent = "Dengan Weekly: Class 1&2 " + calculator.money(withWeekly12) + " · Class 3 " + (withWeekly3 === null ? "N/A" : calculator.money(withWeekly3));
+      card.append(radio, title, insured, detail, weekly, rateLine, weeklyRateLine);
       radio.addEventListener("change", () => { data.bizPaPlan = radio.value; update(); });
       planGrid.appendChild(card);
     });
