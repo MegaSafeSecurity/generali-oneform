@@ -90,7 +90,7 @@ Deno.serve(async (req: Request) => {
     return json(403, { ok: false, code: "SERVICE_ROLE_REQUIRED" });
   }
 
-  const sender = Deno.env.get("GMAIL_SENDER") || "megasafe.my@gmail.com";
+  const sender = Deno.env.get("GMAIL_SENDER") || "mymegasafe.security@gmail.com";
   if (!Deno.env.get("GOOGLE_CLIENT_ID") || !Deno.env.get("GOOGLE_CLIENT_SECRET") || !Deno.env.get("GOOGLE_REFRESH_TOKEN")) {
     return json(503, { ok: false, code: "EMAIL_NOT_CONFIGURED", status: "queued" });
   }
