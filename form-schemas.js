@@ -8,11 +8,12 @@
   window.GENERALI_FORM_SCHEMAS = {
     PI: {
       title: "Professional Indemnity — Security Guards",
-      version: "PI-SECURITY-GUARDS-02-2025",
+      version: "PI-SECURITY-GUARDS-02-2025-v2",
       template: "PI-Security-Guards-02-2025.pdf",
       sections: [
         group("Maklumat syarikat / General data", [
           field("companyName", "Nama firma / syarikat", "text", true),
+          field("proposalDate", "Tarikh borang cadangan", "date"),
           field("establishedDate", "Tarikh firma ditubuhkan", "date"),
           field("businessRegistrationNo", "Nombor pendaftaran perniagaan", "text", true),
           field("headOfficeAddress", "Alamat ibu pejabat", "textarea", true),
@@ -64,14 +65,18 @@
           field("excessOneClaim", "Excess ditanggung bagi satu tuntutan (RM)", "text"),
           field("excessAggregate", "Excess bagi semua tuntutan (RM)", "text"),
           field("claimsLastFiveYears", "Tuntutan dalam tempoh lima tahun terakhir", "textarea"),
-          field("priorInsurance", "Pernah ditolak / dikenakan syarat khas / dibatalkan oleh insurer?", "select", false, { options: yesNo }),
+          field("priorInsurance", "Pernah memohon atau pernah dilindungi di bawah insurans indemniti profesional sebelum ini?", "select", false, { options: yesNo }),
           field("priorInsurer", "Nama insurer terdahulu", "text"),
           field("priorIndemnity", "Had indemniti terdahulu (RM)", "text"),
           field("priorExcess", "Excess terdahulu (RM)", "text"),
           field("priorExpiry", "Tarikh tamat polisi terdahulu", "date"),
+          field("priorDeclinedInsurance", "Pernah ditolak untuk insurans indemniti profesional?", "select", false, { options: yesNo }),
+          field("priorSpecialTerms", "Pernah dikenakan terma khas oleh insurer?", "select", false, { options: yesNo }),
+          field("priorCancelledRenewal", "Pernah dibatalkan atau tidak diperbaharui oleh insurer?", "select", false, { options: yesNo }),
           field("notifiedCircumstances", "Adakah keadaan yang boleh menimbulkan tuntutan telah dimaklumkan kepada insurer?", "select", false, { options: yesNo }),
+          field("notifiedCircumstancesDetails", "Butiran keadaan yang boleh menimbulkan tuntutan", "textarea"),
           field("disciplinaryProceedings", "Pernahkah pengarah / prinsipal / kakitangan dikenakan tindakan tatatertib?", "select", false, { options: yesNo }),
-          field("disciplinaryDetails", "Butiran tindakan tatatertib / tuntutan", "textarea"),
+          field("disciplinaryDetails", "Butiran tindakan tatatertib", "textarea"),
           field("proposerName", "Nama pegawai yang diberi kuasa", "text", true),
           field("declarationAccepted", "Saya mengesahkan maklumat adalah benar dan bersetuju dengan perisytiharan borang asal.", "checkbox", true),
           field("marketingConsent", "Saya bersetuju menerima promosi dan maklumat produk (pilihan).", "checkbox")
@@ -80,11 +85,12 @@
     },
     PL: {
       title: "Public Liability Insurance",
-      version: "PUBLIC-LIABILITY-02-2025",
+      version: "PUBLIC-LIABILITY-02-2025-v2",
       template: "Public-Liability-02-2025.pdf",
       sections: [
         group("Maklumat pencadang", [
           field("proposerName", "Nama pencadang / syarikat", "text", true),
+          field("proposalDate", "Tarikh borang cadangan", "date"),
           field("identityNo", "No. KP / No. pendaftaran syarikat", "text", true),
           field("postalAddress", "Alamat surat-menyurat", "textarea", true),
           field("postcode", "Poskod", "text"),
@@ -127,7 +133,9 @@
           field("indemnityOneAccident", "Had indemniti bagi satu kemalangan (RM)", "text"),
           field("indemnityPolicyTerm", "Had indemniti bagi keseluruhan tempoh (RM)", "text"),
           field("projectTitleDetails", "Tajuk dan butiran projek / kontrak", "textarea"),
+          field("proposerDesignation", "Jawatan penandatangan bagi pihak pencadang", "text"),
           field("declarationAccepted", "Saya mengesahkan maklumat adalah benar dan bersetuju dengan perisytiharan borang asal.", "checkbox", true),
+          field("marketingConsent", "Saya bersetuju menerima promosi dan maklumat produk (pilihan).", "checkbox"),
           field("agentVerificationName", "Nama ejen / kakitangan yang mengesahkan dokumen asal", "text"),
           field("agentVerificationNric", "No. KP ejen / kakitangan", "text"),
           field("agentVerificationDate", "Tarikh pengesahan", "date")
@@ -136,7 +144,7 @@
     },
     GPA: {
       title: "Biz PA Proposal Form",
-      version: "BIZ-PA-PR-12-2025",
+      version: "BIZ-PA-PR-12-2025-v2",
       template: "Biz-PA-Proposal-12-2025.pdf",
       sections: [
         group("Butiran pencadang", [
@@ -169,6 +177,11 @@
         ]),
         group("Pengakuan, bayaran dan orang diinsuranskan", [
           field("agentNameCode", "Nama / kod ejen", "text"),
+          field("authorizedOfficerName", "Nama pegawai yang diberi kuasa", "text"),
+          field("authorizedOfficerDesignation", "Jawatan pegawai yang diberi kuasa", "text"),
+          field("witnessName", "Nama saksi", "text"),
+          field("witnessLocation", "Tempat tandatangan / disaksikan", "text"),
+          field("witnessDate", "Tarikh tandatangan", "date"),
           field("paymentMethod", "Kaedah bayaran", "select", false, { options: [{ value: "Online Transfer", label: "Pemindahan dalam talian" }, { value: "Credit/Debit Card", label: "Kad kredit / debit" }, { value: "Cash", label: "Tunai" }, { value: "Cheque", label: "Cek" }] }),
           field("premiumAmount", "Premium / jumlah bayaran (RM)", "number"),
           field("bank", "Nama bank", "text"),

@@ -89,9 +89,9 @@ Deno.serve(async (req: Request) => {
     const customerEmail = typeof body.customerEmail === "string" && body.customerEmail.length <= 254
       ? body.customerEmail.trim() || null : null;
     const formVersions: Record<string, string> = {
-      PI: "PI-SECURITY-GUARDS-02-2025",
-      PL: "PUBLIC-LIABILITY-02-2025",
-      GPA: "BIZ-PA-PR-12-2025",
+      PI: "PI-SECURITY-GUARDS-02-2025-v2",
+      PL: "PUBLIC-LIABILITY-02-2025-v2",
+      GPA: "BIZ-PA-PR-12-2025-v2",
     };
     const rawToken = hex(crypto.getRandomValues(new Uint8Array(32)));
     const tokenHash = await sha256(rawToken);
