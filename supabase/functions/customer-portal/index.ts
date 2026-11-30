@@ -70,6 +70,77 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
   const action = String(body.action || "");
 
+  if (action === "invite_hq") {
+    const authorization = req.headers.get("Authorization") || "";
+    if (!authorization.startsWith("Bearer ")) return json(401, { ok: false, code: "AUTH_REQUIRED" });
+    const authClient = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: userData, error: userError } = await authClient.auth.getUser(authorization.slice(7));
+    if (userError || !userData.user) return json(401, { ok: false, code: "INVALID_SESSION" });
+    const { data: caller, error: callerError } = await admin.from("profiles")
+      .select("id,role,is_active").eq("id", userData.user.id).maybeSingle();
+    if (callerError || !caller || caller.role !== "admin" || !caller.is_active) return json(403, { ok: false, code: "HQ_ONLY" });
+    const targets: Record<string, string> = {
+      "kevinlim9909@gmail.com": "KEVIN LIM",
+      "cyndyliew@gmail.com": "CYNDY LIEW",
+    };
+    const email = String(body.email || "").trim().toLowerCase();
+    const fullName = targets[email];
+    if (!fullName) return json(400, { ok: false, code: "EMAIL_NOT_ALLOWLISTED" });
+    const { data: listed, error: listError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    if (listError) return json(500, { ok: false, code: "AUTH_USER_LOOKUP_FAILED" });
+    const existing = listed.users.find((u) => (u.email || "").toLowerCase() === email);
+    if (existing) {
+      const { error: profileError } = await admin.from("profiles").upsert({
+        id: existing.id, full_name: fullName, role: "admin", is_active: true,
+      }, { onConflict: "id" });
+      if (profileError) return json(500, { ok: false, code: "HQ_PROFILE_PROVISION_FAILED" });
+      return json(200, { ok: true, invited: false, alreadyExists: true, email });
+    }
+    const { error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
+      data: { full_name: fullName, name: fullName },
+      redirectTo: "https://megasafesecurity.github.io/generali-oneform/",
+    });
+    if (inviteError) {
+      console.error("HQ invitation failed", inviteError.message);
+      return json(500, { ok: false, code: "HQ_INVITATION_FAILED" });
+    }
+    return json(201, { ok: true, invited: true, email });
+  }
+
+  if (action === "staff_documents") {
+    const authorization = req.headers.get("Authorization") || "";
+    if (!authorization.startsWith("Bearer ")) return json(401, { ok: false, code: "AUTH_REQUIRED" });
+    const authClient = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: userData, error: userError } = await authClient.auth.getUser(authorization.slice(7));
+    if (userError || !userData.user) return json(401, { ok: false, code: "INVALID_SESSION" });
+    const { data: staff, error: staffError } = await admin.from("profiles")
+      .select("id,role,is_active").eq("id", userData.user.id).maybeSingle();
+    if (staffError || !staff || !staff.is_active || !["admin", "agent"].includes(staff.role)) {
+      return json(403, { ok: false, code: "STAFF_ACCESS_REQUIRED" });
+    }
+    const applicationId = String(body.applicationId || "");
+    if (!/^[0-9a-f-]{36}$/i.test(applicationId)) return json(400, { ok: false, code: "INVALID_APPLICATION_ID" });
+    let appQuery = admin.from("applications").select("id,agent_id,reference_no").eq("id", applicationId);
+    if (staff.role !== "admin") appQuery = appQuery.eq("agent_id", staff.id);
+    const { data: ownedApp, error: appError } = await appQuery.maybeSingle();
+    if (appError || !ownedApp) return json(404, { ok: false, code: "APPLICATION_NOT_FOUND" });
+    const { data: docs, error: docsError } = await admin.from("application_documents")
+      .select("id,document_type,original_filename,mime_type,byte_size,scan_status,created_at,storage_bucket,storage_path")
+      .eq("application_id", applicationId).order("created_at", { ascending: true });
+    if (docsError) return json(500, { ok: false, code: "DOCUMENT_LIST_FAILED" });
+    const documents = [];
+    for (const doc of docs || []) {
+      const { data: signed, error: signedError } = await admin.storage.from(doc.storage_bucket)
+        .createSignedUrl(doc.storage_path, 600, { download: doc.original_filename });
+      documents.push({
+        id: doc.id, documentType: doc.document_type, fileName: doc.original_filename,
+        mimeType: doc.mime_type, byteSize: doc.byte_size, scanStatus: doc.scan_status,
+        createdAt: doc.created_at, url: signedError ? null : signed?.signedUrl || null,
+      });
+    }
+    return json(200, { ok: true, referenceNo: ownedApp.reference_no, documents });
+  }
+
   // Agent/HQ creates a draft and a single-use capability link.
   if (action === "create") {
     const authorization = req.headers.get("Authorization") || "";
@@ -206,7 +277,7 @@ Deno.serve(async (req: Request) => {
     const mimeType = String(body.mimeType || "");
     const documentType = String(body.documentType || "supporting_document");
     const base64 = typeof body.fileBase64 === "string" ? body.fileBase64.replace(/^data:[^;]+;base64,/, "") : "";
-    if (!["applicant_signature", "company_stamp", "supporting_document", "company_registration", "other"].includes(documentType)) {
+    if (!["applicant_signature", "company_stamp", "supporting_document", "company_registration", "prior_policy", "company_profile", "kdn_license", "ssm_certificate", "pikkm_membership", "financial_statement", "financial_report", "other"].includes(documentType)) {
       return json(400, { ok: false, code: "INVALID_DOCUMENT_TYPE" });
     }
     if (!["image/png", "image/jpeg", "application/pdf"].includes(mimeType) || !base64 || base64.length > 6_000_000) {
@@ -219,7 +290,7 @@ Deno.serve(async (req: Request) => {
     } catch {
       return json(400, { ok: false, code: "INVALID_FILE_ENCODING" });
     }
-    const maxBytes = documentType === "supporting_document" ? 4 * 1024 * 1024 : 2 * 1024 * 1024;
+    const maxBytes = ["applicant_signature", "company_stamp"].includes(documentType) ? 2 * 1024 * 1024 : 4 * 1024 * 1024;
     if (bytes.byteLength === 0 || bytes.byteLength > maxBytes || !validMagic(bytes, mimeType)) {
       return json(400, { ok: false, code: "FILE_SIZE_OR_TYPE_REJECTED" });
     }
@@ -247,7 +318,7 @@ Deno.serve(async (req: Request) => {
       mime_type: mimeType,
       byte_size: bytes.byteLength,
       sha256: await sha256Bytes(bytes),
-      scan_status: documentType === "supporting_document" || documentType === "company_registration" ? "pending" : "clean",
+      scan_status: ["applicant_signature", "company_stamp"].includes(documentType) ? "clean" : "pending",
     }).select("id,document_type,original_filename,mime_type,byte_size,scan_status").single();
     if (documentError || !document) {
       await admin.storage.from(bucket).remove([storagePath]);
