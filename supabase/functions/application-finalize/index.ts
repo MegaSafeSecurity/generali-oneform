@@ -1,0 +1,652 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { PDFDocument, StandardFonts, rgb } from "https://esm.sh/pdf-lib@1.17.1";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Content-Type": "application/json",
+  "Cache-Control": "no-store",
+};
+const json = (status: number, body: Record<string, unknown>) =>
+  new Response(JSON.stringify(body), { status, headers: cors });
+
+const hex = (bytes: Uint8Array) =>
+  Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+const sha256 = async (bytes: Uint8Array) =>
+  hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
+
+const templateFiles: Record<string, string> = {
+  PI: "PI-Security-Guards-02-2025.pdf",
+  PL: "Public-Liability-02-2025.pdf",
+  GPA: "Biz-PA-Proposal-12-2025.pdf",
+};
+const labels: Record<string, string> = {
+  companyName: "Nama syarikat",
+  establishedDate: "Tarikh ditubuhkan",
+  businessRegistrationNo: "No. pendaftaran perniagaan",
+  headOfficeAddress: "Alamat ibu pejabat",
+  branchAddresses: "Alamat cawangan",
+  kdnLicensed: "Lesen KDN",
+  kdnLicenseNo: "No. lesen KDN",
+  kdnLicenseExpiry: "Tarikh tamat lesen KDN",
+  coverFrom: "Perlindungan dari",
+  coverTo: "Perlindungan hingga",
+  proposerName: "Nama pencadang / pegawai",
+  identityNo: "No. KP / syarikat",
+  postalAddress: "Alamat surat-menyurat",
+  occupation: "Pekerjaan / perniagaan",
+  telephone: "No. telefon",
+  insuranceFrom: "Insurans dari",
+  insuranceTo: "Insurans hingga",
+  postcode: "Poskod",
+  email: "E-mel",
+  natureOfBusiness: "Sifat perniagaan",
+  companyAddress: "Alamat syarikat",
+  companyRegistrationNo: "No. pendaftaran syarikat",
+  sstRegistrationNo: "No. SST",
+  proposalDate: "Tarikh cadangan",
+  ppkkmMember: "Keahlian PPKKM",
+  ppkkmRef: "No. keahlian PPKKM",
+  managementDetails: "Pengurusan dan pengalaman",
+  organisationStructure: "Struktur organisasi",
+  majorClients: "Pelanggan utama",
+  firearmsEquipped: "Pengawal bersenjata",
+  firearmsDetails: "Butiran senjata",
+  trainingProvided: "Latihan pengawal",
+  trainingDetails: "Butiran latihan",
+  backgroundCheck: "Semakan latar belakang",
+  backgroundCheckDetails: "Butiran semakan",
+  drugTesting: "Ujian dadah",
+  sopReviewed: "Semakan SOP",
+  sopReviewFrequency: "Kekerapan semakan SOP",
+  codeOfEthics: "Kod etika",
+  codeOfEthicsDetails: "Butiran kod etika",
+  turnoverLastYear: "Hasil tahun lepas",
+  turnoverCurrentYear: "Anggaran hasil semasa",
+  turnoverNextYear: "Anggaran hasil tahun depan",
+  financialYearFrom: "Tahun kewangan dari",
+  financialYearTo: "Tahun kewangan hingga",
+  activityBreakdown: "Pecahan aktiviti",
+  ppkkmAgreement: "Kontrak standard PPKKM",
+  screeningProcess: "Proses saringan",
+  sopCompliance: "Pematuhan SOP",
+  armedGuardDocumentation: "Dokumen pengawal bersenjata",
+  outsourcing: "Penggunaan pengawal luar",
+  indemnityOneClaim: "Indemniti satu tuntutan",
+  indemnityAggregate: "Indemniti keseluruhan",
+  excessOneClaim: "Excess satu tuntutan",
+  excessAggregate: "Excess keseluruhan",
+  claimsLastFiveYears: "Tuntutan lima tahun",
+  priorInsurance: "Insurans terdahulu",
+  priorInsurer: "Insurer terdahulu",
+  priorIndemnity: "Indemniti terdahulu",
+  priorExcess: "Excess terdahulu",
+  priorExpiry: "Tamat polisi terdahulu",
+  notifiedCircumstances: "Keadaan dimaklumkan kepada insurer",
+  disciplinaryProceedings: "Tindakan tatatertib",
+  disciplinaryDetails: "Butiran tindakan tatatertib",
+  gstRegistrant: "Pendaftaran GST",
+  gstRegistrationNo: "No. GST",
+  gstRegistrationDate: "Tarikh GST",
+  gstTerminationDate: "Tarikh tamat GST",
+  purchasePurpose: "Tujuan pembelian",
+  premisesDescription: "Penerangan premis",
+  liftsCranes: "Lif / kren / hoist",
+  vehicles: "Kenderaan",
+  locomotives: "Lokomotif",
+  premisesGoodRepair: "Keadaan premis dan mesin",
+  activitiesAway: "Aktiviti luar premis",
+  diggingDepth: "Kedalaman kerja menggali",
+  employeesAtPremises: "Pekerja di premis",
+  payrollAtPremises: "Gaji di premis",
+  employeesElsewhere: "Pekerja di lokasi lain",
+  payrollElsewhere: "Gaji di lokasi lain",
+  subcontractorNature: "Kerja subkontraktor",
+  subcontractorPayments: "Bayaran subkontraktor",
+  radioactive: "Bahan radioaktif",
+  explosives: "Bahan letupan / mudah terbakar",
+  effluent: "Efluen / asap",
+  currentlyInsured: "Insurans liabiliti awam",
+  currentInsurer: "Nama insurer semasa",
+  declinedInsurance: "Pernah ditolak",
+  specialTerms: "Terma khas",
+  cancelledRenewal: "Pembatalan / pembaharuan",
+  otherInsurance: "Insurans lain",
+  indemnityOneAccident: "Indemniti satu kemalangan",
+  indemnityPolicyTerm: "Indemniti sepanjang polisi",
+  projectTitleDetails: "Butiran projek / kontrak",
+  subsidiaries: "Anak syarikat",
+  separateBilling: "Bil berasingan",
+  generalQuestion1: "Soalan umum 1",
+  generalQuestion2: "Soalan umum 2",
+  generalQuestion3: "Soalan umum 3",
+  generalQuestion4: "Soalan umum 4",
+  generalQuestionDetails: "Butiran jawapan Ya",
+  contactPerson1Name: "Orang untuk dihubungi 1",
+  contactPerson1Designation: "Jawatan kontak 1",
+  contactPerson1Phone: "Telefon kontak 1",
+  contactPerson2Name: "Orang untuk dihubungi 2",
+  contactPerson2Designation: "Jawatan kontak 2",
+  contactPerson2Phone: "Telefon kontak 2",
+  agentNameCode: "Nama / kod ejen",
+  paymentMethod: "Kaedah bayaran",
+  premiumAmount: "Premium",
+  bank: "Bank",
+  chequeNo: "No. cek",
+  chequeAmount: "Jumlah cek",
+  insuredPersons: "Senarai orang diinsuranskan",
+};
+
+const displayValue = (value: unknown) => {
+  if (value === true) return "Ya";
+  if (value === false) return "Tidak";
+  if (value === null || value === undefined) return "";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value).trim();
+};
+
+const wrapText = (text: string, font: any, size: number, maxWidth: number) => {
+  const words = text.split(/\s+/);
+  const lines: string[] = [];
+  let line = "";
+  for (const word of words) {
+    const next = line ? line + " " + word : word;
+    if (font.widthOfTextAtSize(next, size) > maxWidth && line) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+};
+
+const drawSummaryPages = async (target: PDFDocument, formType: string, reference: string,
+  customerEmail: string | null, agentName: string, formData: Record<string, unknown>,
+  signatureBytes?: Uint8Array, signatureMime?: string, stampBytes?: Uint8Array, stampMime?: string) => {
+  const cover = await PDFDocument.create();
+  const regular = await cover.embedFont(StandardFonts.Helvetica);
+  const bold = await cover.embedFont(StandardFonts.HelveticaBold);
+  let page = cover.addPage([595.28, 841.89]);
+  let y = 795;
+  const addPage = () => { page = cover.addPage([595.28, 841.89]); y = 795; };
+  const line = (text: string, size = 9, font = regular, x = 42, color = rgb(0.12,0.16,0.22)) => {
+    page.drawText(text, { x, y, size, font, color });
+    y -= size + 5;
+  };
+
+  page.drawText("GENERALI ONEFORM", { x: 42, y, size: 10, font: bold, color: rgb(0.69,0.15,0.10) });
+  y -= 28;
+  page.drawText("CUSTOMER SUBMISSION SUMMARY", { x: 42, y, size: 18, font: bold, color: rgb(0.12,0.16,0.22) });
+  y -= 26;
+  line("Jenis borang: " + formType + "  |  Rujukan: " + reference, 10, bold);
+  line("E-mel pelanggan: " + (customerEmail || "-"));
+  line("Ejen: " + agentName);
+  line("Tarikh hantar: " + new Date().toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur" }));
+  y -= 10;
+  page.drawLine({ start: { x: 42, y }, end: { x: 553, y }, thickness: 1, color: rgb(0.82,0.84,0.88) });
+  y -= 20;
+
+  const entries = Object.entries(formData).filter(([key, value]) =>
+    !key.startsWith("__") && value !== null && value !== undefined && String(value).trim() !== ""
+  );
+  for (const [key, raw] of entries) {
+    const label = labels[key] || key.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
+    const value = displayValue(raw);
+    const lines = wrapText(value, regular, 8.5, 490);
+    const needed = 15 + lines.length * 11;
+    if (y < 75 + needed) addPage();
+    page.drawText(label, { x: 42, y, size: 8.5, font: bold, color: rgb(0.12,0.16,0.22) });
+    y -= 11;
+    for (const part of lines) {
+      if (y < 55) addPage();
+      page.drawText(part, { x: 42, y, size: 8.5, font: regular, color: rgb(0.20,0.24,0.30) });
+      y -= 11;
+    }
+    y -= 4;
+  }
+
+  if (signatureBytes || stampBytes) {
+    if (y < 175) addPage();
+    y -= 8;
+    page.drawLine({ start: { x: 42, y }, end: { x: 553, y }, thickness: 1, color: rgb(0.82,0.84,0.88) });
+    y -= 24;
+    page.drawText("PENGESAHAN DAN SOKONGAN", { x: 42, y, size: 10, font: bold });
+    y -= 18;
+    if (signatureBytes) {
+      try {
+        const image = signatureMime === "image/png" ? await cover.embedPng(signatureBytes) : await cover.embedJpg(signatureBytes);
+        const scale = Math.min(145 / image.width, 54 / image.height, 1);
+        page.drawImage(image, { x: 48, y: y - image.height * scale, width: image.width * scale, height: image.height * scale });
+        page.drawText("Tandatangan pemohon", { x: 48, y: y - 64, size: 8, font: regular });
+      } catch { /* Keep the signed document summary even if a supplied image cannot be embedded. */ }
+    }
+    if (stampBytes) {
+      try {
+        const image = stampMime === "image/png" ? await cover.embedPng(stampBytes) : await cover.embedJpg(stampBytes);
+        const scale = Math.min(110 / image.width, 65 / image.height, 1);
+        page.drawImage(image, { x: 340, y: y - image.height * scale, width: image.width * scale, height: image.height * scale });
+        page.drawText("Cop syarikat", { x: 340, y: y - 74, size: 8, font: regular });
+      } catch { /* optional stamp */ }
+    }
+  }
+
+  const pages = await target.copyPages(cover, cover.getPageIndices());
+  for (let i = pages.length - 1; i >= 0; i--) target.insertPage(0, pages[i]);
+  return pages.length;
+};
+
+const drawField = (page: any, data: Record<string, unknown>, key: string, x: number, y: number,
+  maxWidth = 330, size = 8, maxLines = 2) => {
+  const text = displayValue(data[key]);
+  if (!text) return;
+  const lines = wrapText(text, page.__font, size, maxWidth).slice(0, maxLines);
+  lines.forEach((line, index) => page.drawText(line, {
+    x, y: y - index * (size + 2), size, font: page.__font, color: rgb(0.05,0.08,0.12),
+  }));
+};
+
+const markYesNo = (page: any, data: Record<string, unknown>, key: string, yesX: number, noX: number, y: number) => {
+  const value = String(data[key] || "").toLowerCase();
+  if (value === "yes" || value === "ya" || value === "true") {
+    page.drawText("X", { x: yesX, y, size: 9, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+  } else if (value === "no" || value === "tidak" || value === "false") {
+    page.drawText("X", { x: noX, y, size: 9, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+  }
+};
+const markYesNoGpa = (page: any, data: Record<string, unknown>, key: string, yesY: number, noY: number) => {
+  const value = String(data[key] || "").toLowerCase();
+  if (value === "yes" || value === "ya" || value === "true") {
+    page.drawText("X", { x: 526, y: yesY, size: 8, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+  } else if (value === "no" || value === "tidak" || value === "false") {
+    page.drawText("X", { x: 526, y: noY, size: 8, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+  }
+};
+
+const overlayOriginalForm = (pdf: PDFDocument, formType: string, data: Record<string, unknown>, coverPages: number) => {
+  const pages = pdf.getPages();
+  for (const p of pages) {
+    (p as any).__font = (pdf as any).__font;
+    (p as any).__bold = (pdf as any).__bold;
+  }
+  const page = (n: number) => pages[coverPages + n - 1];
+  if (formType === "PI") {
+    const p1 = page(1), p2 = page(2), p3 = page(3);
+    if (p1) {
+      drawField(p1,data,"companyName",112,481,420,8,1);
+      drawField(p1,data,"establishedDate",165,423,160,8,1);
+      drawField(p1,data,"businessRegistrationNo",270,447,270,8,1);
+      drawField(p1,data,"headOfficeAddress",150,401,400,7,2);
+      drawField(p1,data,"branchAddresses",150,353,400,7,2);
+      markYesNo(p1,data,"kdnLicensed",518,552,306);
+      drawField(p1,data,"kdnLicenseNo",45,286,260,7,1);
+      drawField(p1,data,"kdnLicenseExpiry",320,286,200,7,1);
+      drawField(p1,data,"coverFrom",165,264,95,8,1);
+      drawField(p1,data,"coverTo",290,264,95,8,1);
+      drawField(p1,data,"staffDirector",235,205,60,8,1);
+      drawField(p1,data,"staffManagers",235,178,60,8,1);
+      drawField(p1,data,"staffAdmin",235,148,60,8,1);
+      drawField(p1,data,"staffGuardsArmed",235,119,60,8,1);
+      drawField(p1,data,"staffGuardsUnarmed",235,90,60,8,1);
+      drawField(p1,data,"staffOthers",235,62,60,8,1);
+    }
+    if (p2) {
+      drawField(p2,data,"managementDetails",320,776,230,7,2);
+      drawField(p2,data,"organisationStructure",320,754,230,7,2);
+      drawField(p2,data,"majorClients",320,733,230,7,2);
+      markYesNo(p2,data,"ppkkmMember",518,552,705);
+      drawField(p2,data,"ppkkmRef",180,686,300,7,1);
+      markYesNo(p2,data,"firearmsEquipped",518,552,647);
+      drawField(p2,data,"firearmsDetails",180,635,350,7,1);
+      markYesNo(p2,data,"trainingProvided",518,552,452);
+      drawField(p2,data,"trainingDetails",54,433,460,7,2);
+      markYesNo(p2,data,"backgroundCheck",518,552,354);
+      drawField(p2,data,"backgroundCheckDetails",54,344,460,7,2);
+      markYesNo(p2,data,"drugTesting",518,552,255);
+      markYesNo(p2,data,"sopReviewed",518,552,228);
+      drawField(p2,data,"sopReviewFrequency",54,218,400,7,1);
+      markYesNo(p2,data,"codeOfEthics",518,552,149);
+      drawField(p2,data,"codeOfEthicsDetails",54,140,460,7,1);
+      drawField(p2,data,"turnoverLastYear",280,522,175,7,1);
+      drawField(p2,data,"turnoverCurrentYear",280,500,175,7,1);
+      drawField(p2,data,"turnoverNextYear",280,479,175,7,1);
+      drawField(p2,data,"financialYearFrom",230,590,95,7,1);
+      drawField(p2,data,"financialYearTo",350,590,95,7,1);
+    }
+    if (p3) {
+      drawField(p3,data,"activityBreakdown",230,776,300,7,8);
+      markYesNo(p3,data,"ppkkmAgreement",518,552,571);
+      drawField(p3,data,"screeningProcess",45,505,490,7,3);
+      drawField(p3,data,"sopCompliance",45,458,490,7,3);
+      drawField(p3,data,"armedGuardDocumentation",45,410,490,7,3);
+      markYesNo(p3,data,"outsourcing",518,552,364);
+      drawField(p3,data,"indemnityOneClaim",370,295,75,7,1);
+      drawField(p3,data,"indemnityAggregate",370,274,75,7,1);
+      drawField(p3,data,"excessOneClaim",175,228,75,7,1);
+      drawField(p3,data,"excessAggregate",175,207,75,7,1);
+      drawField(p3,data,"claimsLastFiveYears",235,178,300,7,3);
+    }
+  } else if (formType === "PL") {
+    const p1 = page(1), p2 = page(2), p3 = page(3);
+    if (p1) {
+      drawField(p1,data,"proposerName",120,525,420,8,1);
+      drawField(p1,data,"identityNo",120,486,420,8,1);
+      drawField(p1,data,"postalAddress",120,448,420,7,3);
+      drawField(p1,data,"occupation",120,378,300,8,1);
+      drawField(p1,data,"telephone",120,337,180,8,1);
+      drawField(p1,data,"insuranceFrom",260,297,100,8,1);
+      drawField(p1,data,"insuranceTo",390,297,100,8,1);
+      drawField(p1,data,"postcode",450,396,90,8,1);
+      markYesNo(p1,data,"gstRegistrant",186,221,251);
+      drawField(p1,data,"gstRegistrationNo",185,222,150,7,1);
+      drawField(p1,data,"gstRegistrationDate",410,222,110,7,1);
+      drawField(p1,data,"gstTerminationDate",250,203,270,7,1);
+      const purpose = String(data.purchasePurpose || "").toLowerCase();
+      if (purpose.includes("personal")) p1.drawText("X",{x:186,y:183,size:9,font:p1.__bold});
+      if (purpose.includes("business")) p1.drawText("X",{x:274,y:183,size:9,font:p1.__bold});
+    }
+    if (p2) {
+      drawField(p2,data,"premisesDescription",220,787,330,7,3);
+      drawField(p2,data,"liftsCranes",220,739,330,7,2);
+      drawField(p2,data,"vehicles",220,700,330,7,2);
+      drawField(p2,data,"locomotives",220,662,330,7,2);
+      markYesNo(p2,data,"premisesGoodRepair",518,552,624);
+      drawField(p2,data,"activitiesAway",220,605,330,7,2);
+      drawField(p2,data,"diggingDepth",220,566,330,7,1);
+      drawField(p2,data,"employeesAtPremises",260,509,70,7,1);
+      drawField(p2,data,"payrollAtPremises",380,509,100,7,1);
+      drawField(p2,data,"employeesElsewhere",260,489,70,7,1);
+      drawField(p2,data,"payrollElsewhere",380,489,100,7,1);
+      drawField(p2,data,"subcontractorNature",220,451,330,7,2);
+      drawField(p2,data,"subcontractorPayments",220,432,330,7,1);
+      drawField(p2,data,"radioactive",220,393,330,7,2);
+      drawField(p2,data,"explosives",220,355,330,7,2);
+      drawField(p2,data,"effluent",220,316,330,7,2);
+      markYesNo(p2,data,"currentlyInsured",518,552,278);
+      drawField(p2,data,"currentInsurer",165,268,350,7,1);
+      markYesNo(p2,data,"declinedInsurance",518,552,211);
+      markYesNo(p2,data,"specialTerms",518,552,192);
+      markYesNo(p2,data,"cancelledRenewal",518,552,173);
+      drawField(p2,data,"claimsLastFiveYears",275,153,270,7,2);
+      drawField(p2,data,"otherInsurance",275,115,270,7,2);
+    }
+    if (p3) {
+      drawField(p3,data,"indemnityOneAccident",250,777,260,8,1);
+      drawField(p3,data,"indemnityPolicyTerm",250,739,260,8,1);
+      drawField(p3,data,"projectTitleDetails",190,700,350,7,3);
+      drawField(p3,data,"proposerName",140,439,260,8,1);
+      drawField(p3,data,"occupation",110,356,250,8,1);
+    }
+  } else if (formType === "GPA") {
+    const p1 = page(1), p2 = page(2), p3 = page(3), p7 = page(7);
+    if (p1) {
+      drawField(p1,data,"companyName",105,178,430,8,1);
+      drawField(p1,data,"companyRegistrationNo",205,152,100,7,1);
+      drawField(p1,data,"sstRegistrationNo",400,152,145,7,1);
+      drawField(p1,data,"companyAddress",105,112,430,7,3);
+      drawField(p1,data,"postcode",90,72,110,8,1);
+      drawField(p1,data,"telephone",390,72,150,8,1);
+      drawField(p1,data,"email",90,51,190,8,1);
+      drawField(p1,data,"natureOfBusiness",390,51,160,7,1);
+      drawField(p1,data,"proposalDate",515,739,60,8,1);
+    }
+    if (p2) {
+      drawField(p2,data,"subsidiaries",60,495,470,7,3);
+      const separate = String(data.separateBilling || "").toLowerCase();
+      if (separate === "yes" || separate === "ya") p2.drawText("X",{x:221,y:586,size:9,font:p2.__bold});
+      if (separate === "no" || separate === "tidak") p2.drawText("X",{x:410,y:586,size:9,font:p2.__bold});
+      markYesNoGpa(p2,data,"generalQuestion1",285,273);
+      markYesNoGpa(p2,data,"generalQuestion2",237,225);
+      markYesNoGpa(p2,data,"generalQuestion3",208,196);
+      markYesNoGpa(p2,data,"generalQuestion4",180,168);
+      drawField(p2,data,"generalQuestionDetails",80,114,460,4,4);
+      drawField(p2,data,"contactPerson1Name",150,805,140,7,1);
+      drawField(p2,data,"contactPerson1Designation",355,805,160,7,1);
+      drawField(p2,data,"contactPerson1Phone",355,763,160,7,1);
+      drawField(p2,data,"contactPerson2Name",150,721,140,7,1);
+      drawField(p2,data,"contactPerson2Designation",355,721,160,7,1);
+      drawField(p2,data,"contactPerson2Phone",355,679,160,7,1);
+      drawField(p2,data,"insuranceFrom",180,635,90,7,1);
+      drawField(p2,data,"insuranceTo",330,635,90,7,1);
+    }
+    if (p3) {
+      drawField(p3,data,"agentNameCode",125,324,250,7,1);
+      drawField(p3,data,"premiumAmount",175,235,100,8,1);
+      drawField(p3,data,"paymentMethod",80,127,180,7,1);
+      drawField(p3,data,"bank",220,184,90,7,1);
+      drawField(p3,data,"chequeNo",360,184,90,7,1);
+      drawField(p3,data,"chequeAmount",485,184,70,7,1);
+    }
+    if (p7 && typeof data.insuredPersons === "string") {
+      const rows = data.insuredPersons.split(/\r?\n/).filter(Boolean).slice(0, 8);
+      const columns = [97,230,326,390,446,486,588,646,674,763];
+      const yStart = 485;
+      rows.forEach((row, rowIndex) => {
+        const cells = row.split("|").map((v) => v.trim());
+        const y = yStart - rowIndex * 27;
+        cells.slice(0, columns.length).forEach((cell, i) => {
+          if (cell) p7.drawText(cell.slice(0, 28), { x: columns[i], y, size: 6.5, font: p7.__font });
+        });
+      });
+    }
+  }
+};
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json(405, { ok: false, code: "METHOD_NOT_ALLOWED" });
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const anon = Deno.env.get("SUPABASE_ANON_KEY");
+  if (!url || !service || !anon) return json(503, { ok: false, code: "BACKEND_NOT_CONFIGURED" });
+  const authorization = req.headers.get("Authorization") || "";
+  const isServiceRole = authorization === "Bearer " + service;
+
+  let body: Record<string, unknown>;
+  try { body = await req.json(); } catch { return json(400, { ok: false, code: "INVALID_JSON" }); }
+  const applicationId = typeof body.applicationId === "string" ? body.applicationId : "";
+  const action = String(body.action || "finalize");
+  if (!/^[0-9a-f-]{36}$/i.test(applicationId)) return json(400, { ok: false, code: "INVALID_APPLICATION_ID" });
+  if (!["finalize", "download"].includes(action)) return json(400, { ok: false, code: "INVALID_ACTION" });
+
+  const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+  let actorId: string | null = null;
+  let actorRole: string | null = null;
+  if (!isServiceRole) {
+    if (!authorization.startsWith("Bearer ")) return json(401, { ok: false, code: "AUTH_REQUIRED" });
+    const authClient = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: userData, error: userError } = await authClient.auth.getUser(authorization.slice(7));
+    if (userError || !userData.user) return json(401, { ok: false, code: "INVALID_SESSION" });
+    const { data: actor } = await admin.from("profiles").select("id,role,is_active")
+      .eq("id", userData.user.id).maybeSingle();
+    if (!actor || !actor.is_active || !["agent", "admin"].includes(actor.role)) {
+      return json(403, { ok: false, code: "ACCOUNT_NOT_ACTIVE" });
+    }
+    actorId = actor.id;
+    actorRole = actor.role;
+  }
+
+  const { data: application, error: appError } = await admin.from("applications")
+    .select("id,reference_no,agent_id,insurance_type,form_version,form_data,status,customer_email,submitted_at")
+    .eq("id", applicationId).maybeSingle();
+  if (appError || !application) return json(404, { ok: false, code: "APPLICATION_NOT_FOUND" });
+  if (!isServiceRole && actorRole !== "admin" && application.agent_id !== actorId) {
+    return json(403, { ok: false, code: "APPLICATION_FORBIDDEN" });
+  }
+
+  if (action === "download") {
+    const { data: document } = await admin.from("application_documents")
+      .select("storage_bucket,storage_path,original_filename")
+      .eq("application_id", application.id).eq("document_type", "completed_form_pdf")
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (!document) return json(404, { ok: false, code: "PDF_NOT_FOUND" });
+    const { data: signed, error: signedError } = await admin.storage.from(document.storage_bucket)
+      .createSignedUrl(document.storage_path, 3600);
+    if (signedError || !signed?.signedUrl) return json(500, { ok: false, code: "PDF_LINK_FAILED" });
+    return json(200, { ok: true, url: signed.signedUrl, fileName: document.original_filename });
+  }
+
+  if (!["submitted", "email_queued", "delivery_failed", "email_sent"].includes(application.status)) {
+    return json(409, { ok: false, code: "APPLICATION_NOT_SUBMITTED" });
+  }
+
+  const { data: agent } = await admin.from("profiles").select("full_name").eq("id", application.agent_id).maybeSingle();
+  const formType = String(application.insurance_type);
+  const template = templateFiles[formType];
+  if (!template) return json(400, { ok: false, code: "UNKNOWN_FORM_TYPE" });
+
+  try {
+    const templateUrl = "https://raw.githubusercontent.com/MegaSafeSecurity/generali-oneform/main/templates/" + template;
+    const templateResponse = await fetch(templateUrl);
+    if (!templateResponse.ok) throw new Error("TEMPLATE_DOWNLOAD_FAILED");
+    const pdf = await PDFDocument.load(new Uint8Array(await templateResponse.arrayBuffer()));
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+    (pdf as any).__font = font;
+    (pdf as any).__bold = bold;
+    const formData = (application.form_data || {}) as Record<string, unknown>;
+
+    const { data: documents } = await admin.from("application_documents")
+      .select("document_type,storage_bucket,storage_path,mime_type,scan_status")
+      .eq("application_id", application.id)
+      .in("document_type", ["applicant_signature", "company_stamp"]);
+
+    let signatureBytes: Uint8Array | undefined;
+    let signatureMime: string | undefined;
+    let stampBytes: Uint8Array | undefined;
+    let stampMime: string | undefined;
+    for (const doc of documents || []) {
+      if (doc.scan_status !== "clean") continue;
+      const { data: blob } = await admin.storage.from(doc.storage_bucket).download(doc.storage_path);
+      if (!blob) continue;
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      if (doc.document_type === "applicant_signature") { signatureBytes = bytes; signatureMime = doc.mime_type; }
+      if (doc.document_type === "company_stamp") { stampBytes = bytes; stampMime = doc.mime_type; }
+    }
+
+    const coverPages = await drawSummaryPages(
+      pdf, formType, application.reference_no, application.customer_email,
+      agent?.full_name || "Agent", formData, signatureBytes, signatureMime, stampBytes, stampMime
+    );
+    for (const page of pdf.getPages()) {
+      (page as any).__font = font;
+      (page as any).__bold = bold;
+    }
+    overlayOriginalForm(pdf, formType, formData, coverPages);
+    const pdfBytes = await pdf.save();
+    const bucket = "private-application-files";
+    const storagePath = application.id + "/completed_form_" + application.reference_no + ".pdf";
+    const { data: existing } = await admin.from("application_documents")
+      .select("id,storage_bucket,storage_path")
+      .eq("application_id", application.id).eq("document_type", "completed_form_pdf")
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+
+    let documentId: string;
+    if (existing) {
+      await admin.storage.from(existing.storage_bucket).remove([existing.storage_path]);
+      await admin.from("application_documents").delete().eq("id", existing.id);
+    }
+    const { error: uploadError } = await admin.storage.from(bucket).upload(storagePath, pdfBytes, {
+      contentType: "application/pdf",
+      upsert: true,
+    });
+    if (uploadError) throw new Error("PDF_STORAGE_FAILED");
+
+    const { data: doc, error: docError } = await admin.from("application_documents").insert({
+      application_id: application.id,
+      uploaded_by: application.agent_id,
+      document_type: "completed_form_pdf",
+      storage_bucket: bucket,
+      storage_path: storagePath,
+      original_filename: application.reference_no + "-" + formType + "-completed.pdf",
+      mime_type: "application/pdf",
+      byte_size: pdfBytes.byteLength,
+      sha256: await sha256(new Uint8Array(pdfBytes)),
+      scan_status: "clean",
+    }).select("id").single();
+    if (docError || !doc) throw new Error("PDF_METADATA_FAILED");
+    documentId = doc.id;
+
+    const hqEmail = Deno.env.get("HQ_EMAIL") || "terakinabalu@gmail.com";
+    const sender = Deno.env.get("GMAIL_SENDER") || "megasafe.my@gmail.com";
+    const subject = "Generali OneForm — " + formType + " Application " + application.reference_no;
+    let submissionId: string;
+    const { data: prior } = await admin.from("email_submissions")
+      .select("id,status").eq("application_id", application.id)
+      .in("status", ["queued", "sending", "sent", "delivery_failed"])
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+
+    if (prior && prior.status !== "delivery_failed") {
+      submissionId = prior.id;
+    } else {
+      const { data: submission, error: submissionError } = await admin.from("email_submissions").insert({
+        application_id: application.id,
+        initiated_by: application.agent_id,
+        provider: "gmail",
+        from_address: sender,
+        to_addresses: [hqEmail],
+        subject,
+        status: "queued",
+      }).select("id").single();
+      if (submissionError || !submission) throw new Error("EMAIL_RECORD_FAILED");
+      submissionId = submission.id;
+      await admin.from("email_submission_documents").insert({
+        submission_id: submissionId,
+        document_id: documentId,
+      });
+      await admin.from("email_outbox").insert({
+        submission_id: submissionId,
+        idempotency_key: "oneform:" + application.id + ":" + submission.id,
+        status: "queued",
+      });
+    }
+
+    await admin.from("applications").update({ status: "email_queued", updated_at: new Date().toISOString() })
+      .eq("id", application.id);
+    await admin.from("application_events").insert({
+      application_id: application.id,
+      actor_type: "system",
+      event_type: "pdf_generated_email_queued",
+      metadata: { document_id: documentId, submission_id: submissionId },
+    });
+
+    const gmailReady = Boolean(
+      Deno.env.get("GOOGLE_CLIENT_ID") &&
+      Deno.env.get("GOOGLE_CLIENT_SECRET") &&
+      Deno.env.get("GOOGLE_REFRESH_TOKEN")
+    );
+    if (!gmailReady) {
+      return json(200, { ok: true, pdfReady: true, emailStatus: "pending_setup", submissionId });
+    }
+
+    const sendResponse = await fetch(url + "/functions/v1/email-notify", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: anon,
+        Authorization: "Bearer " + service,
+      },
+      body: JSON.stringify({ submissionId }),
+    });
+    const sendResult = await sendResponse.json().catch(() => ({}));
+    return json(200, {
+      ok: true,
+      pdfReady: true,
+      emailStatus: sendResult.status || (sendResponse.ok ? "queued" : "pending_setup"),
+      submissionId,
+    });
+  } catch (error) {
+    console.error("application finalize failed", error instanceof Error ? error.message : "UNKNOWN");
+    await admin.from("applications").update({ status: "delivery_failed", updated_at: new Date().toISOString() })
+      .eq("id", application.id);
+    await admin.from("application_events").insert({
+      application_id: application.id,
+      actor_type: "system",
+      event_type: "application_finalize_failed",
+      metadata: { code: error instanceof Error ? error.message : "UNKNOWN" },
+    });
+    return json(500, { ok: false, code: error instanceof Error ? error.message : "FINALIZE_FAILED" });
+  }
+});

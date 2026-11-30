@@ -1,3 +1,4 @@
+
 -- Create a profile for every new Supabase Auth user.
 -- Public signup can never choose an elevated role or activate itself.
 create or replace function public.handle_new_user()
@@ -29,3 +30,4 @@ drop trigger if exists on_auth_user_created_generali on auth.users;
 create trigger on_auth_user_created_generali
 after insert on auth.users
 for each row execute function public.handle_new_user();
+;

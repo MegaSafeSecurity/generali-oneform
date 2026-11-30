@@ -1,30 +1,42 @@
-# Generali OneForm — Render deployment fix
+# Generali OneForm — static site deployment
 
-## Why the current Render deploy fails
-The repository root contains `index.html`, `app.js`, `styles.css`, `liquid-nav.js`, and `assets/`.
-There is no `public/` directory. The failed Render deploy is configured to publish `public`,
-so Render reports: `Publish directory public does not exist!`.
+Generali OneForm is a static frontend served from the repository root. The production backend is Supabase Edge Functions and PostgreSQL.
 
-## Existing Render service: change these settings
-In Render Dashboard > your service > Settings > Build & Deploy:
+## Render
+
+The included `render.yaml` configures:
 - Runtime: Static
-- Build Command: leave empty
-- Publish Directory: `.`
+- Build command: empty
+- Publish directory: `.`
 
-Save changes, then open Deploys and choose **Manual Deploy > Deploy latest commit**.
+If the Render service was created manually, set the same values under Render Dashboard → service → Settings → Build & Deploy, then deploy the latest commit.
 
-The included `render.yaml` expresses the same static-site configuration for a Render Blueprint.
-It does not change an already-created service's settings unless the service is managed from that Blueprint.
+## Frontend configuration
 
-## Important: backend is NOT activated by this deployment fix
-This package remains a frontend/handoff scaffold. `app.js` intentionally displays the
-preparation-mode notice. The included Supabase Edge Function is a 501 placeholder.
-Do not collect real customer information until the missing backend workflows, access policies,
-PDF generation/mapping, private file storage, Gmail delivery, and security tests are implemented.
+- `config.js` contains only the public Supabase project URL and publishable/anon key.
+- Never put a service-role key, Gmail client secret or refresh token in browser files.
+- The app loads `form-schemas.js` before `app.js`.
+- PI, PL and GPA templates are served from `templates/`.
 
-Required server-side configuration is listed in `ENVIRONMENT.example`.
-Never put Supabase service-role keys, Google client secrets, or refresh tokens in browser code,
-GitHub, or a public ZIP. Set secrets only in the relevant server/Edge Function secret manager.
+## Backend
 
-## Files preserved
-All original files and PDF templates from the supplied ZIP are retained unchanged.
+The production Supabase project has these Edge Functions:
+
+- `customer-portal` — customer capability links, draft save, document upload, submit and PDF download.
+- `application-finalize` — authenticated PDF generation, PDF download and retry.
+- `email-notify` — service-role-only Gmail delivery.
+
+See [OPERATIONS.md](./OPERATIONS.md) for migrations, security model, deployment commands and Gmail OAuth setup.
+
+## Release checks
+
+Run:
+
+```powershell
+npm test
+npm run test:smoke
+```
+
+The smoke test checks rejection of unauthenticated link creation, unknown customer tokens, and unauthenticated PDF/email actions. It does not create production applications or send email.
+
+Gmail delivery remains queued until the OAuth secrets are configured as described in `OPERATIONS.md`. Do not accept real customer submissions until the official PDF page mapping and a complete Gmail delivery test have been reviewed.

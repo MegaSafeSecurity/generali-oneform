@@ -1,0 +1,14 @@
+# Local production snapshots and temporary diagnostics
+backups/
+supabase/*_readonly.sql
+supabase/pre_repair_snapshot.sql
+inspect-pdf*.cjs
+inspect-pdf*.mjs
+node_modules/
+
+# Local OAuth credentials (never commit)
+supabase/.env.gmail
+.env.gmail
+.env.local
+scripts/setup-gmail-oauth.mjs
+supabase/.temp/
