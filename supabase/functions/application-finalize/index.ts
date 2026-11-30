@@ -570,7 +570,7 @@ Deno.serve(async (req: Request) => {
     documentId = doc.id;
 
     const hqEmail = Deno.env.get("HQ_EMAIL") || "terakinabalu@gmail.com";
-    const sender = Deno.env.get("GMAIL_SENDER") || "megasafe.my@gmail.com";
+    const sender = Deno.env.get("GMAIL_SENDER") || "mymegasafe.security@gmail.com";
     const subject = "Generali OneForm — " + formType + " Application " + application.reference_no;
     let submissionId: string;
     const { data: prior } = await admin.from("email_submissions")
