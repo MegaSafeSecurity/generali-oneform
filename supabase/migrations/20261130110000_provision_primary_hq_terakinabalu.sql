@@ -18,8 +18,8 @@ ALTER TABLE public.applications
 CREATE OR REPLACE FUNCTION public.guard_application_update()
 RETURNS trigger
 LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
+SECURITY INVOKER
+SET search_path = ''
 AS $guard$
 DECLARE
   old_row jsonb := to_jsonb(OLD);
