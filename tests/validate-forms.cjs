@@ -32,7 +32,9 @@ for (const [type, schema] of Object.entries(schemas)) {
 }
 const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const schemaIndex = html.indexOf('src="./form-schemas.js');
+const planIndex = html.indexOf('src="./biz-pa-plans.js');
 const appIndex = html.indexOf('src="./app.js');
-assert.ok(schemaIndex >= 0 && appIndex >= 0, "form schema and app scripts must be present");
-assert.ok(schemaIndex < appIndex, "form schema must load before app.js");
-console.log("PASS: PI, PL and GPA schemas, required declarations, PDF field overlays, backend form versions and original templates verified.");
+assert.ok(schemaIndex >= 0 && planIndex >= 0 && appIndex >= 0, "form schema, Biz PA plan calculator and app scripts must be present");
+assert.ok(schemaIndex < planIndex && planIndex < appIndex, "Biz PA plan calculator must load after schemas and before app.js");
+assert.ok(fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8").includes("validateBizPaPlan"), "Biz PA selection must be validated before review");
+console.log("PASS: PI, PL and GPA schemas, Biz PA plan selector integration, PDF field overlays, backend form versions and original templates verified.");
