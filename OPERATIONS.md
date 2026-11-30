@@ -9,7 +9,7 @@ Repository: `MegaSafeSecurity/generali-oneform`
 | Account | Role | State |
 |---|---|---|
 | `terakinabalu@gmail.com` | `admin` (primary HQ) | Active |
-| `megasafe.my@gmail.com` | `agent` | Active |
+| `mymegasafe.security@gmail.com` | `agent` | Active |
 | `mymegasafe.security@gmail.com` | `agent` | Active |
 
 HQ provisioning is recorded in migration `20261130110000_provision_primary_hq_terakinabalu.sql`. Do not rerun the old scaffold migrations. The two agent accounts are explicitly provisioned by the same migration.
@@ -47,7 +47,7 @@ Gmail delivery requires these Supabase Edge Function secrets:
 - `GOOGLE_CLIENT_ID`
 - `GOOGLE_CLIENT_SECRET`
 - `GOOGLE_REFRESH_TOKEN`
-- `GMAIL_SENDER` (configured as `megasafe.my@gmail.com`)
+- `GMAIL_SENDER` (configured as `mymegasafe.security@gmail.com`)
 - `HQ_EMAIL` (configured as `terakinabalu@gmail.com`)
 
 The current Supabase project has its platform keys configured, but the Gmail-specific secrets were not present when audited. A local-only helper is present on the authorized workstation at `scripts/setup-gmail-oauth.mjs` to obtain an offline refresh token and upload the secrets to Supabase. It is intentionally excluded from Git because it handles OAuth credentials. It never writes credentials into Git.
@@ -57,7 +57,7 @@ Before running the helper:
 1. In Google Cloud Console, ensure the Gmail API is enabled.
 2. In the same OAuth Web Client already used by Supabase Google sign-in, add this Authorized redirect URI exactly: `http://localhost:8765/oauth2callback`.
 3. Run `node scripts/setup-gmail-oauth.mjs` from the repository root.
-4. Enter the existing OAuth Client ID and Client Secret in the local terminal. The browser opens; sign in as `megasafe.my@gmail.com` and grant Gmail send access.
+4. Enter the existing OAuth Client ID and Client Secret in the local terminal. The browser opens; sign in as `mymegasafe.security@gmail.com` and grant Gmail send access.
 5. The helper uploads the secrets through the authenticated Supabase CLI and removes its temporary secret file.
 
 Do not paste OAuth secrets or refresh tokens into ChatGPT, GitHub, `config.js`, or any committed file.
