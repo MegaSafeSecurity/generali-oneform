@@ -19,3 +19,6 @@ assert.equal(result.ok, false);
 result = bizPa.estimate({ plan: 7, class12Count: 4, class3Count: 0, weekly: false, cashless: false });
 assert.equal(result.ok, false);
 console.log("PASS: Biz PA Plans 1–7, class restrictions, weekly/cashless options, 8% tax, RM10 stamp duty and minimum 5 members.");
+result = bizPa.estimate({ plan: 1, class12Count: 205, class3Count: 0, weekly: false, cashless: true });
+assert.equal(result.ok, true);
+assert.equal(result.cashlessFee, 2000);
