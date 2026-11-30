@@ -604,10 +604,7 @@ Deno.serve(async (req: Request) => {
       if (doc.document_type === "company_stamp") { stampBytes = bytes; stampMime = doc.mime_type; }
     }
 
-    const coverPages = await drawSummaryPages(
-      pdf, formType, application.reference_no, application.customer_email,
-      agent?.full_name || "Agent", formData, signatureBytes, signatureMime, stampBytes, stampMime
-    );
+    const coverPages = 0; // Keep the official Generali PDF pages as the complete output; no added cover/summary pages.
     for (const page of pdf.getPages()) {
       (page as any).__font = font;
       (page as any).__bold = bold;
@@ -628,7 +625,7 @@ Deno.serve(async (req: Request) => {
           : await pdf.embedJpg(stampBytes);
       }
     } catch { /* The submission summary still retains the uploaded company stamp. */ }
-    overlayOriginalForm(pdf, formType, formData, coverPages, signatureImage, stampImage);
+    overlayOriginalForm(pdf, formType, formData, 0, signatureImage, stampImage);
     const pdfBytes = await pdf.save();
     const bucket = "private-application-files";
     const storagePath = application.id + "/completed_form_" + application.reference_no + ".pdf";

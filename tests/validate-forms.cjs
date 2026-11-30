@@ -15,6 +15,8 @@ for (const [type, schema] of Object.entries(schemas)) {
   assert.ok(fs.existsSync(path.join(__dirname, "..", "templates", schema.template)), type + " PDF template missing");
 }
 const finalizer = fs.readFileSync(path.join(__dirname, "..", "supabase", "functions", "application-finalize", "index.ts"), "utf8");
+assert.ok(!/const coverPages = await drawSummaryPages/.test(finalizer), "completed PDF must not prepend summary pages");
+assert.ok(finalizer.includes("overlayOriginalForm(pdf, formType, formData, 0, signatureImage, stampImage)"), "customer data must be overlaid directly onto original Generali PDF pages");
 const mappedFields = new Set([
   ...[...finalizer.matchAll(/(?:drawField|markYesNo|markYesNoGpa|markCheckbox)\(\s*\w+\s*,\s*data\s*,\s*"([^"]+)"/g)].map((match) => match[1]),
   ...[...finalizer.matchAll(/\bdata\.([A-Za-z_][A-Za-z0-9_]*)/g)].map((match) => match[1]),
