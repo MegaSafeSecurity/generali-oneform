@@ -1,1 +1,0 @@
-select schemaname, relname, n_live_tup::bigint as estimated_rows from pg_stat_user_tables where schemaname in ('public','storage') order by schemaname, relname;

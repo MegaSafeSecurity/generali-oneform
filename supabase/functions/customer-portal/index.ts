@@ -1,0 +1,319 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Content-Type": "application/json",
+  "Cache-Control": "no-store",
+};
+
+const json = (status: number, body: Record<string, unknown>) =>
+  new Response(JSON.stringify(body), { status, headers: cors });
+
+const hex = (bytes: Uint8Array) =>
+  Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+
+const sha256 = async (value: string) =>
+  hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
+
+const sha256Bytes = async (value: Uint8Array) =>
+  hex(new Uint8Array(await crypto.subtle.digest("SHA-256", value)));
+
+const validType = (value: unknown) => ["PI", "PL", "GPA"].includes(String(value));
+const validPayload = (value: unknown) =>
+  value !== null && typeof value === "object" && !Array.isArray(value)
+  && JSON.stringify(value).length <= 200_000;
+
+const cleanFileName = (value: string) =>
+  value.normalize("NFKC").replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 90) || "upload";
+
+const validMagic = (bytes: Uint8Array, mime: string) => {
+  if (mime === "image/png") return bytes.length > 8 && [137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v);
+  if (mime === "image/jpeg") return bytes.length > 3 && bytes[0]===0xff && bytes[1]===0xd8 && bytes[2]===0xff;
+  if (mime === "application/pdf") return new TextDecoder().decode(bytes.slice(0,5)) === "%PDF-";
+  return false;
+};
+
+const invokeFinalize = async (url: string, anon: string, service: string, applicationId: string) => {
+  const response = await fetch(url + "/functions/v1/application-finalize", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: anon,
+      Authorization: "Bearer " + service,
+    },
+    body: JSON.stringify({ applicationId }),
+  });
+  const result = await response.json().catch(() => ({}));
+  return { ok: response.ok && result.ok === true, status: response.status, result };
+};
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json(405, { ok: false, code: "METHOD_NOT_ALLOWED" });
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const anon = Deno.env.get("SUPABASE_ANON_KEY");
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !anon || !service) return json(503, { ok: false, code: "BACKEND_NOT_CONFIGURED" });
+
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("invalid");
+  } catch {
+    return json(400, { ok: false, code: "INVALID_JSON" });
+  }
+
+  const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+  const action = String(body.action || "");
+
+  // Agent/HQ creates a draft and a single-use capability link.
+  if (action === "create") {
+    const authorization = req.headers.get("Authorization") || "";
+    if (!authorization.startsWith("Bearer ")) return json(401, { ok: false, code: "AUTH_REQUIRED" });
+    const accessToken = authorization.slice(7);
+    const authClient = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: userData, error: userError } = await authClient.auth.getUser(accessToken);
+    if (userError || !userData.user) return json(401, { ok: false, code: "INVALID_SESSION" });
+
+    const { data: profile, error: profileError } = await admin
+      .from("profiles").select("id,role,is_active").eq("id", userData.user.id).maybeSingle();
+    if (profileError || !profile || !profile.is_active || !["agent", "admin"].includes(profile.role)) {
+      return json(403, { ok: false, code: "ACCOUNT_NOT_ACTIVE" });
+    }
+    if (!validType(body.formType)) return json(400, { ok: false, code: "INVALID_FORM_TYPE" });
+
+    const customerEmail = typeof body.customerEmail === "string" && body.customerEmail.length <= 254
+      ? body.customerEmail.trim() || null : null;
+    const formVersions: Record<string, string> = {
+      PI: "PI-SECURITY-GUARDS-02-2025",
+      PL: "PUBLIC-LIABILITY-02-2025",
+      GPA: "BIZ-PA-PR-12-2025",
+    };
+    const rawToken = hex(crypto.getRandomValues(new Uint8Array(32)));
+    const tokenHash = await sha256(rawToken);
+    const reference = "GO-" + crypto.randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+    const { data: application, error: appError } = await admin.from("applications").insert({
+      reference_no: reference,
+      agent_id: profile.id,
+      insurance_type: String(body.formType),
+      form_version: formVersions[String(body.formType)],
+      form_data: {},
+      status: "draft",
+      customer_email: customerEmail,
+    }).select("id,reference_no,insurance_type,status").single();
+    if (appError || !application) {
+      console.error("create application failed", appError?.code);
+      return json(500, { ok: false, code: "APPLICATION_CREATE_FAILED" });
+    }
+
+    const { error: linkError } = await admin.from("guest_links").insert({
+      application_id: application.id,
+      token_hash: tokenHash,
+      expires_at: expiresAt,
+      max_uses: 1,
+      use_count: 0,
+    });
+    if (linkError) {
+      await admin.from("applications").delete().eq("id", application.id);
+      console.error("create guest link failed", linkError.code);
+      return json(500, { ok: false, code: "LINK_CREATE_FAILED" });
+    }
+    await admin.from("application_events").insert({
+      application_id: application.id,
+      actor_id: profile.id,
+      actor_type: profile.role === "admin" ? "admin" : "agent",
+      event_type: "customer_link_created",
+      metadata: { expires_at: expiresAt, form_type: application.insurance_type },
+    });
+    return json(201, {
+      ok: true,
+      referenceNo: application.reference_no,
+      formType: application.insurance_type,
+      token: rawToken,
+      expiresAt,
+    });
+  }
+
+  if (!["load", "save", "submit", "upload", "download"].includes(action)) {
+    return json(400, { ok: false, code: "INVALID_ACTION" });
+  }
+  const token = typeof body.token === "string" ? body.token : "";
+  if (!/^[a-f0-9]{64}$/.test(token)) return json(401, { ok: false, code: "INVALID_TOKEN" });
+
+  const tokenHash = await sha256(token);
+  const { data: link, error: linkError } = await admin.from("guest_links")
+    .select("id,application_id,expires_at,max_uses,use_count,revoked_at")
+    .eq("token_hash", tokenHash).maybeSingle();
+  if (linkError || !link || new Date(link.expires_at).getTime() <= Date.now()) {
+    return json(404, { ok: false, code: "LINK_INVALID_OR_EXPIRED" });
+  }
+  const isReadOnlyAction = action === "load" || action === "download";
+  if (!isReadOnlyAction && (link.revoked_at || link.use_count >= link.max_uses)) {
+    return json(410, { ok: false, code: "LINK_ALREADY_USED" });
+  }
+
+  const { data: application, error: appError } = await admin.from("applications")
+    .select("id,reference_no,insurance_type,form_data,status,customer_email,updated_at")
+    .eq("id", link.application_id).maybeSingle();
+  if (appError || !application) return json(404, { ok: false, code: "APPLICATION_NOT_FOUND" });
+
+  if (action === "load") {
+    const { data: docs } = await admin.from("application_documents")
+      .select("id,document_type,original_filename,mime_type,byte_size,scan_status")
+      .eq("application_id", application.id).order("created_at", { ascending: true });
+    return json(200, {
+      ok: true,
+      referenceNo: application.reference_no,
+      formType: application.insurance_type,
+      formData: application.form_data || {},
+      status: application.status,
+      customerEmail: application.customer_email,
+      expiresAt: link.expires_at,
+      editable: !link.revoked_at && ["draft", "needs_correction"].includes(application.status),
+      documents: docs || [],
+    });
+  }
+
+  if (action === "download") {
+    if (!["submitted", "under_review", "needs_correction", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received", "closed"].includes(application.status)) {
+      return json(409, { ok: false, code: "PDF_NOT_READY" });
+    }
+    const { data: document } = await admin.from("application_documents")
+      .select("storage_bucket,storage_path,original_filename")
+      .eq("application_id", application.id)
+      .eq("document_type", "completed_form_pdf")
+      .order("created_at", { ascending: false })
+      .limit(1).maybeSingle();
+    if (!document) return json(404, { ok: false, code: "PDF_NOT_FOUND" });
+    const { data: signed, error: signedError } = await admin.storage
+      .from(document.storage_bucket).createSignedUrl(document.storage_path, 3600);
+    if (signedError || !signed?.signedUrl) return json(500, { ok: false, code: "PDF_LINK_FAILED" });
+    return json(200, { ok: true, url: signed.signedUrl, fileName: document.original_filename });
+  }
+
+  if (!["draft", "needs_correction"].includes(application.status)) {
+    return json(423, { ok: false, code: "APPLICATION_LOCKED" });
+  }
+
+  if (action === "upload") {
+    const fileName = typeof body.fileName === "string" ? cleanFileName(body.fileName) : "upload";
+    const mimeType = String(body.mimeType || "");
+    const documentType = String(body.documentType || "supporting_document");
+    const base64 = typeof body.fileBase64 === "string" ? body.fileBase64.replace(/^data:[^;]+;base64,/, "") : "";
+    if (!["applicant_signature", "company_stamp", "supporting_document", "company_registration", "other"].includes(documentType)) {
+      return json(400, { ok: false, code: "INVALID_DOCUMENT_TYPE" });
+    }
+    if (!["image/png", "image/jpeg", "application/pdf"].includes(mimeType) || !base64 || base64.length > 6_000_000) {
+      return json(400, { ok: false, code: "INVALID_FILE" });
+    }
+    let bytes: Uint8Array;
+    try {
+      const binary = atob(base64);
+      bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    } catch {
+      return json(400, { ok: false, code: "INVALID_FILE_ENCODING" });
+    }
+    const maxBytes = documentType === "supporting_document" ? 4 * 1024 * 1024 : 2 * 1024 * 1024;
+    if (bytes.byteLength === 0 || bytes.byteLength > maxBytes || !validMagic(bytes, mimeType)) {
+      return json(400, { ok: false, code: "FILE_SIZE_OR_TYPE_REJECTED" });
+    }
+    if ((documentType === "applicant_signature" || documentType === "company_stamp") && mimeType === "application/pdf") {
+      return json(400, { ok: false, code: "IMAGE_REQUIRED" });
+    }
+
+    const storagePath = application.id + "/" + crypto.randomUUID() + "-" + fileName;
+    const bucket = "private-application-files";
+    const { error: uploadError } = await admin.storage.from(bucket).upload(storagePath, bytes, {
+      contentType: mimeType,
+      upsert: false,
+    });
+    if (uploadError) {
+      console.error("document upload failed", uploadError.message);
+      return json(500, { ok: false, code: "UPLOAD_FAILED" });
+    }
+    const { data: document, error: documentError } = await admin.from("application_documents").insert({
+      application_id: application.id,
+      uploaded_by: null,
+      document_type: documentType,
+      storage_bucket: bucket,
+      storage_path: storagePath,
+      original_filename: fileName,
+      mime_type: mimeType,
+      byte_size: bytes.byteLength,
+      sha256: await sha256Bytes(bytes),
+      scan_status: documentType === "supporting_document" || documentType === "company_registration" ? "pending" : "clean",
+    }).select("id,document_type,original_filename,mime_type,byte_size,scan_status").single();
+    if (documentError || !document) {
+      await admin.storage.from(bucket).remove([storagePath]);
+      console.error("document metadata failed", documentError?.code);
+      return json(500, { ok: false, code: "DOCUMENT_RECORD_FAILED" });
+    }
+    await admin.from("application_events").insert({
+      application_id: application.id,
+      actor_type: "customer",
+      event_type: "document_uploaded",
+      metadata: { document_type: documentType, file_name: fileName, size_bytes: bytes.byteLength },
+    });
+    return json(201, { ok: true, document });
+  }
+
+  if (!validPayload(body.formData)) return json(400, { ok: false, code: "INVALID_FORM_DATA" });
+  const customerEmail = typeof body.customerEmail === "string" && body.customerEmail.length <= 254
+    ? body.customerEmail.trim() || null : application.customer_email;
+
+  if (action === "save") {
+    const { data: saved, error: updateError } = await admin.from("applications").update({
+      form_data: body.formData,
+      customer_email: customerEmail,
+      updated_at: new Date().toISOString(),
+    }).eq("id", application.id).in("status", ["draft", "needs_correction"])
+      .select("id,updated_at").maybeSingle();
+    if (updateError || !saved) {
+      console.error("customer save failed", updateError?.code);
+      return json(500, { ok: false, code: "SAVE_FAILED" });
+    }
+    return json(200, { ok: true, savedAt: saved.updated_at });
+  }
+
+  const now = new Date().toISOString();
+  const { data: locked, error: lockError } = await admin.from("applications")
+    .update({
+      form_data: body.formData,
+      customer_email: customerEmail,
+      status: "submitted",
+      submitted_at: now,
+      updated_at: now,
+    })
+    .eq("id", application.id).in("status", ["draft", "needs_correction"])
+    .select("id").maybeSingle();
+  if (lockError || !locked) return json(409, { ok: false, code: "SUBMIT_CONFLICT" });
+
+  await admin.from("guest_links").update({
+    use_count: 1,
+    revoked_at: now,
+  }).eq("id", link.id);
+  await admin.from("application_events").insert({
+    application_id: application.id,
+    actor_type: "customer",
+    event_type: "customer_submitted",
+    metadata: { form_type: application.insurance_type },
+  });
+
+  const finalize = await invokeFinalize(url, anon, service, application.id);
+  return json(200, {
+    ok: true,
+    referenceNo: application.reference_no,
+    status: finalize.ok
+      ? (finalize.result.emailStatus === "sent" ? "email_sent" : (finalize.result.emailStatus === "delivery_failed" ? "delivery_failed" : "email_queued"))
+      : "submitted",
+    pdfReady: finalize.ok && finalize.result.pdfReady === true,
+    emailStatus: finalize.ok ? (finalize.result.emailStatus || "pending_setup") : "not_ready",
+    finalizeCode: finalize.ok ? null : (finalize.result.code || "FINALIZE_PENDING"),
+  });
+});

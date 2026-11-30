@@ -1,0 +1,11 @@
+{
+  "name": "generali-oneform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Generali OneForm agent, HQ and customer application portal",
+  "scripts": {
+    "check": "node --check app.js && node --check form-schemas.js && node --check liquid-nav.js",
+    "test": "npm run check && node tests/validate-forms.cjs",
+    "test:smoke": "node tests/edge-function-smoke.cjs"
+  }
+}

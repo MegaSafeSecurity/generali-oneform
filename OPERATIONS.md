@@ -1,0 +1,89 @@
+# Generali OneForm — Operations & Deployment
+
+Last verified: 30 November 2026  
+Supabase project: `xaidyjflzrnzomjsxhfu`  
+Repository: `MegaSafeSecurity/generali-oneform`
+
+## Production identities
+
+| Account | Role | State |
+|---|---|---|
+| `terakinabalu@gmail.com` | `admin` (primary HQ) | Active |
+| `megasafe.my@gmail.com` | `agent` | Active |
+| `mymegasafe.security@gmail.com` | `agent` | Active |
+
+HQ provisioning is recorded in migration `20261130110000_provision_primary_hq_terakinabalu.sql`. Do not rerun the old scaffold migrations. The two agent accounts are explicitly provisioned by the same migration.
+
+## Application workflow
+
+1. An active Agent or HQ creates a PI, PL or GPA customer link in the dashboard.
+2. `customer-portal` creates a draft application and a random 256-bit customer token. Only the SHA-256 token digest is stored in `guest_links`. Links expire after seven days and allow one submission.
+3. The customer fills the versioned form schema in `form-schemas.js`. Data is saved through the Edge Function, not by giving the public browser direct table access.
+4. Signature, company stamp and supporting documents are uploaded through the Edge Function to the private `private-application-files` bucket. Supporting documents remain `pending` scan status; they are not automatically attached to outbound email.
+5. On submission, the application is locked, the guest token is revoked, and `application-finalize` generates a PDF packet. The packet contains a complete field-by-field submission summary plus the original Generali PDF template with key fields overlaid.
+6. The generated PDF is stored privately and recorded in `application_documents`. An email submission and outbox record are created for HQ.
+7. `email-notify` sends the PDF to HQ using Gmail API OAuth. The dashboard can download the PDF and retry email delivery.
+
+## Edge Functions
+
+| Function | JWT setting | Purpose |
+|---|---|---|
+| `customer-portal` | Disabled at gateway; token and agent JWT are checked in code | Public customer capability links, save, upload, submit, download |
+| `application-finalize` | Required | PDF generation, agent/HQ download, email retry |
+| `email-notify` | Required; service-role bearer only | Gmail API send and outbox state transitions |
+
+Deploy from the repository root:
+
+```powershell
+npx supabase functions deploy customer-portal --use-api --no-verify-jwt --project-ref xaidyjflzrnzomjsxhfu
+npx supabase functions deploy application-finalize --use-api --project-ref xaidyjflzrnzomjsxhfu
+npx supabase functions deploy email-notify --use-api --project-ref xaidyjflzrnzomjsxhfu
+```
+
+## Gmail delivery — one-time setup
+
+Gmail delivery requires these Supabase Edge Function secrets:
+
+- `GOOGLE_CLIENT_ID`
+- `GOOGLE_CLIENT_SECRET`
+- `GOOGLE_REFRESH_TOKEN`
+- `GMAIL_SENDER` (configured as `megasafe.my@gmail.com`)
+- `HQ_EMAIL` (configured as `terakinabalu@gmail.com`)
+
+The current Supabase project has its platform keys configured, but the Gmail-specific secrets were not present when audited. A local-only helper is present on the authorized workstation at `scripts/setup-gmail-oauth.mjs` to obtain an offline refresh token and upload the secrets to Supabase. It is intentionally excluded from Git because it handles OAuth credentials. It never writes credentials into Git.
+
+Before running the helper:
+
+1. In Google Cloud Console, ensure the Gmail API is enabled.
+2. In the same OAuth Web Client already used by Supabase Google sign-in, add this Authorized redirect URI exactly: `http://localhost:8765/oauth2callback`.
+3. Run `node scripts/setup-gmail-oauth.mjs` from the repository root.
+4. Enter the existing OAuth Client ID and Client Secret in the local terminal. The browser opens; sign in as `megasafe.my@gmail.com` and grant Gmail send access.
+5. The helper uploads the secrets through the authenticated Supabase CLI and removes its temporary secret file.
+
+Do not paste OAuth secrets or refresh tokens into ChatGPT, GitHub, `config.js`, or any committed file.
+
+## Database and migration discipline
+
+- The production schema is authoritative. It uses `applications.insurance_type`, `applications.form_data`, and roles `agent` / `admin`.
+- New profile creation uses a server-side Auth trigger with a non-empty name fallback and always creates an inactive `agent`.
+- Legacy permissive RLS policies from the old scaffold were removed. Current owner/admin policies and server-only link/outbox policies remain.
+- The 30 November repair snapshot is stored locally under `backups/2026-11-30-before-repair/` and is excluded by `.gitignore`.
+- Never run the removed legacy scaffold migrations `202611270001`, `202611270002`, `20261128014500`, `20261128021000`, or `20261128125600` against production. Their content remains in Git history; they were not part of the live migration history.
+- Before future destructive changes: create a database backup, inspect actual production constraints/policies, test a new migration, and preserve application/customer records unless the business owner explicitly approves their deletion.
+
+## Tests
+
+```powershell
+npm test
+npm run test:smoke
+```
+
+- `npm test`: JavaScript syntax and form/template consistency.
+- `npm run test:smoke`: checks the deployed Edge Functions reject missing sessions and invalid customer tokens. It does not create customer data or send email.
+
+## Current limitations / release gate
+
+- Gmail delivery remains queued until the Gmail OAuth secrets above are configured and verified with a real test submission.
+- Supporting documents are stored privately with `pending` scan status and are not automatically attached to email until a scanning workflow is approved.
+- The generated PDF includes a complete structured summary page and overlays the key fields onto the original template. Each official PDF page still requires business-owner review before treating the output as a legally approved final insurance proposal.
+- Do not accept real customer data until a controlled end-to-end test has verified link creation, customer submission, PDF download, Gmail delivery, and HQ review.

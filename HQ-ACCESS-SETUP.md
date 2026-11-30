@@ -1,58 +1,40 @@
-# HQ access setup — Generali OneForm
+# HQ access — Generali OneForm
 
-This repository can authenticate an HQ user with Supabase email/password once that user exists in Supabase Auth and has an active HQ profile.
+## Current production access
 
-## Important: no public HQ registration
+The primary HQ account has already been provisioned in Supabase:
 
-Public signup must continue to create an inactive `agent`. Do not add an HQ signup option, do not trust a role supplied by browser metadata, and do not put a service-role key in frontend files.
+| Email | Role | Status |
+|---|---|---|
+| `terakinabalu@gmail.com` | `admin` | Active |
+| `megasafe.my@gmail.com` | `agent` | Active |
+| `mymegasafe.security@gmail.com` | `agent` | Active |
 
-The current live schema uses `profiles.role = 'admin'` for HQ. The older `hq_admin` value is accepted by the frontend only for compatibility; it must not be written if the live database constraint permits only `admin`.
+The primary HQ display name is `TERA KINABALU SDN BHD`.
 
-## Provision the HQ identity
+The live role constraint permits `agent` and `admin`. Do not write `hq_admin`. The repair is recorded in migration `20261130110000_provision_primary_hq_terakinabalu.sql`.
 
-1. Sign in to the Supabase Dashboard using an authorized project-owner account.
-2. Open **Authentication → Users** and invite/create the intended corporate HQ email address. Require email verification and use the invitation/password-reset flow so the user sets their own password.
-3. In **SQL Editor**, run this read-only check first, replacing the placeholder with the exact HQ email address:
+## If the website still shows “Akaun menunggu kelulusan”
 
-```sql
-select u.id, u.email, p.full_name, p.role, p.is_active
-from auth.users u
-left join public.profiles p on p.id = u.id
-where lower(u.email) = lower('HQ_EMAIL_ADDRESS');
-```
+1. Log out from Generali OneForm.
+2. Close the old OneForm tab and open the deployed site again.
+3. Log in with `terakinabalu@gmail.com`.
+4. If it still shows pending, use the password recovery link and sign in again after setting a new password.
 
-4. Only after verifying that the returned account is the intended HQ identity, run the following privileged update:
+The live database was verified to contain an active HQ profile and two active Agent profiles. Do not rerun the old HQ grant SQL or the original scaffold migrations.
 
-```sql
-update public.profiles p
-set role = 'admin',
-    is_active = true
-from auth.users u
-where p.id = u.id
-  and lower(u.email) = lower('HQ_EMAIL_ADDRESS')
-returning p.id, p.full_name, p.role, p.is_active;
-```
+## Security rules
 
-5. Confirm exactly one row is returned with `role = 'admin'` and `is_active = true`. If zero or multiple rows are returned, stop and investigate; do not broaden the update.
-6. Open the deployed OneForm site and sign in using that same email and the password established through the invitation/reset flow. The app will load the profile and show the HQ label when the role is `admin`.
-7. Confirm that HQ-only database access is enforced by RLS and test with a separate ordinary Agent account. Never test using real customer information.
+- Public signup always creates an inactive `agent`.
+- Never add an HQ signup option.
+- Never trust role or active-state values supplied by browser metadata.
+- Never put the Supabase service-role key or Gmail OAuth secrets in frontend files.
+- HQ role changes must be performed through a reviewed privileged migration or server-side admin process.
 
-## Google sign-in failure
+## Google sign-in and Gmail sending are separate
 
-The error `Unable to exchange external code` occurs during Supabase's server-side exchange of the Google authorization code. A frontend change cannot repair an invalid Google OAuth client secret or provider configuration.
+Google sign-in uses the Google OAuth provider configured under Supabase Authentication → Sign In / Providers → Google.
 
-For Google sign-in, verify in Supabase **Authentication → Sign In / Providers → Google** that:
-- the Google OAuth Client ID and Client Secret belong to the same Web OAuth client;
-- the Google OAuth client's authorized redirect URI is exactly the Supabase callback URL shown by the Supabase dashboard (normally `https://xaidyjflzrnzomjsxhfu.supabase.co/auth/v1/callback`);
-- the deployed site origin is in Supabase **URL Configuration → Redirect URLs**;
-- the Google OAuth consent screen and authorized domains are configured for the intended deployment.
+Gmail API delivery from OneForm additionally requires the Edge Function secrets documented in [OPERATIONS.md](./OPERATIONS.md). It needs the Gmail `gmail.send` scope and a refresh token for the configured sender mailbox. The Gmail helper uses a localhost OAuth callback; add that redirect URI to the same Google OAuth Web Client before running the helper.
 
-Do not paste OAuth secrets into GitHub, `config.js`, browser code, or chat. Email/password login is the supported fallback while Google OAuth is being repaired.
-
-## Deployment and verification
-
-- Deploy the reviewed frontend commit to GitHub Pages.
-- Test HQ email/password login, session reload, logout, and password recovery.
-- Test that an active Agent sees no HQ controls and cannot read or modify another Agent's records.
-- Test that an active HQ account can view the intended HQ data.
-- Do not accept real customer applications until secure customer links, PDF field mapping/finalization, file handling, Gmail delivery, and end-to-end security tests are completed.
+Do not paste OAuth secrets or refresh tokens into GitHub, `config.js`, browser code or chat.

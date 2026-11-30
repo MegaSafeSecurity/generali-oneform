@@ -52,3 +52,8 @@ GitHub Pages atau Render Static boleh host frontend. Render static hosting bukan
 
 ## Nota keselamatan dan privasi
 Borang mengandungi data peribadi dan perniagaan. Sebelum penggunaan sebenar, dapatkan kelulusan pemilik proses/IT Generali, semak notis privasi/retention, backup, audit log, kawalan akses, pemprosesan fail dan keperluan pematuhan. Jangan masukkan data pelanggan sebenar semasa ujian.
+
+
+## Operasi dan pembaikan terkini
+
+Rujuk [OPERATIONS.md](./OPERATIONS.md) untuk akaun HQ/ejen yang telah diaktifkan, aliran pautan pelanggan, PDF akhir, penghantaran e-mel Gmail, deployment Edge Functions dan arahan ujian. Jangan jalankan migrasi scaffold lama yang telah diarkibkan daripada folder migrasi aktif.

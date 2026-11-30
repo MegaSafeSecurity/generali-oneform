@@ -133,11 +133,11 @@ button[disabled]{opacity:.6;cursor:progress}
 .login-form{display:grid;gap:12px;margin-top:6px}
 .link-create+.field{margin-top:14px}
 .app-list{display:grid;gap:8px;margin-top:10px}
-.app-row{display:grid;grid-template-columns:1.6fr .5fr 1.2fr .8fr auto;gap:8px;align-items:center;font-size:13px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.app-row{display:grid;grid-template-columns:1.4fr .5fr 1fr 1fr .8fr auto;gap:8px;align-items:center;font-size:13px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
 .app-row b{font-weight:700;overflow-wrap:anywhere}.app-row small{color:#6a7482;text-align:right}
 .pill{display:inline-block;padding:3px 9px;border-radius:99px;background:#eef0f4;font-size:12px;font-weight:600;white-space:nowrap}
 .pill.st-draft{background:#fff3d6}.pill.st-submitted,.pill.st-approved_by_agent,.pill.st-email_sent{background:#dff3e6}.pill.st-needs_correction{background:#fde7e3}
-@media(max-width:560px){.app-row{grid-template-columns:1fr 1fr 1fr}.app-row small{text-align:left}}
+@media(max-width:560px){.app-row{grid-template-columns:1fr 1fr}.app-row small{text-align:left}.app-row .row-actions{grid-column:1/-1;justify-content:flex-start}}
 
 
 /* =====================================================================
@@ -200,3 +200,26 @@ body[data-mode="app"] .card-head h2{font-size:26px}
 .support-upload{margin-top:16px}.support-upload .file-drop{margin-top:12px}.support-upload .hint{margin-top:9px;overflow-wrap:anywhere}
 
 .mail-state{font-size:10px;color:#657080}.mail-sent{color:#16834b}.mail-failed{color:#b42318}.mail-sending{color:#9a6700}
+
+
+/* Generali OneForm workflow additions */
+.form-section{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;border:1px solid var(--line);border-radius:14px;padding:16px;margin:4px 0 12px;min-width:0}
+.form-section legend{padding:0 8px;font:700 13px var(--sans);color:var(--red)}
+.form-section .field{min-width:0;margin:0}
+.form-section .field:has(textarea){grid-column:1/-1}
+.form-section .field input[type=checkbox]{width:18px;height:18px;min-height:18px;accent-color:var(--red)}
+.form-section .field:has(input[type=checkbox]){display:flex;align-items:flex-start;gap:9px}
+.form-section .field:has(input[type=checkbox]) label{line-height:1.5}
+.review-list{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0;margin:0}
+.review-list dt,.review-list dd{padding:9px 10px;border-bottom:1px solid var(--line);margin:0;font-size:12px;overflow-wrap:anywhere}
+.review-list dt{font-weight:700;color:var(--ink)}
+.review-list dd{color:var(--muted)}
+#signatureCanvas{width:100%;max-width:700px;touch-action:none;background:#fff;border:1px dashed #aeb5c2;border-radius:10px}
+#supportFileList>div{padding:5px 0;border-bottom:1px solid var(--line);font-size:12px}
+#linkResult{display:grid;gap:8px}
+#shareWhatsapp{width:max-content;text-decoration:none}
+@media(max-width:700px){
+  .form-section{grid-template-columns:minmax(0,1fr);padding:12px}
+  .review-list{grid-template-columns:minmax(0,1fr)}
+  .review-list dd{padding-top:0}
+}
