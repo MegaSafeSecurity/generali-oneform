@@ -88,6 +88,59 @@
     authMessage("");
   };
 
+  const staffDocumentLabels = {
+    applicant_signature: "Tandatangan pemohon", company_stamp: "Cop syarikat",
+    supporting_document: "Dokumen sokongan", company_registration: "Dokumen pendaftaran syarikat",
+    prior_policy: "Polisi insurans terdahulu", company_profile: "Company Profile",
+    kdn_license: "Lesen KDN", ssm_certificate: "Dokumen SSM",
+    pikkm_membership: "Keahlian PIKM / PPKKM", financial_statement: "Financial Statements",
+    financial_report: "Financial Reports", other: "Dokumen lain", completed_form_pdf: "PDF borang lengkap",
+  };
+
+  const loadStaffDocuments = async (applicationId, host) => {
+    host.textContent = "Memuatkan dokumen secara selamat...";
+    try {
+      const result = await customerPortalRequest({ action: "staff_documents", applicationId }, session.access_token);
+      if (!result.documents.length) { host.textContent = "Tiada dokumen dilampirkan."; return; }
+      host.replaceChildren();
+      result.documents.forEach((doc) => {
+        const item = document.createElement("div"); item.className = "staff-document-row";
+        const meta = document.createElement("div"); meta.className = "staff-document-meta";
+        const title = document.createElement("b");
+        title.textContent = staffDocumentLabels[doc.documentType] || doc.documentType;
+        const detail = document.createElement("small");
+        detail.textContent = doc.fileName + " · " + Math.max(1, Math.round(doc.byteSize / 1024)) + " KB · " +
+          (doc.scanStatus === "clean" ? "Disemak" : "Menunggu semakan keselamatan");
+        meta.append(title, detail); item.appendChild(meta);
+        if (doc.url) {
+          const actions = document.createElement("div"); actions.className = "staff-document-actions";
+          const open = document.createElement("a"); open.href = doc.url; open.target = "_blank"; open.rel = "noopener"; open.textContent = "Buka / Print";
+          const download = document.createElement("a"); download.href = doc.url; download.target = "_blank"; download.rel = "noopener"; download.download = doc.fileName; download.textContent = "Download";
+          actions.append(open, download); item.appendChild(actions);
+        } else {
+          const unavailable = document.createElement("small"); unavailable.textContent = "Pautan fail tidak tersedia."; item.appendChild(unavailable);
+        }
+        host.appendChild(item);
+      });
+    } catch (error) { host.textContent = "Dokumen tidak dapat dimuatkan: " + error.message; }
+  };
+
+  const inviteHqTeam = async () => {
+    if (!isHqProfile(profile)) return notify("Hanya HQ boleh menjemput akaun HQ.");
+    if (!window.confirm("Hantar jemputan HQ kepada Kevin Lim dan Cyndy Liew? Mereka akan menerima pautan untuk menetapkan kata laluan sendiri.")) return;
+    const button = $("inviteHqTeam"); if (button) button.disabled = true;
+    const outcomes = [];
+    try {
+      for (const email of ["kevinlim9909@gmail.com", "cyndyliew@gmail.com"]) {
+        try {
+          const result = await customerPortalRequest({ action: "invite_hq", email }, session.access_token);
+          outcomes.push(email + (result.invited ? " — jemputan dihantar" : " — akaun sedia ada diaktifkan sebagai HQ"));
+        } catch (error) { outcomes.push(email + " — gagal: " + error.message); }
+      }
+      window.alert(outcomes.join("\\n"));
+    } finally { if (button) button.disabled = false; }
+  };
+
   const loadApplications = async () => {
     const rows = await api("/rest/v1/applications?select=id,reference_no,insurance_type,status,customer_email,created_at&order=created_at.desc&limit=50");
     const host = $("appList");
@@ -109,13 +162,21 @@
         '<span class="pill st-' + safeText(status) + '">' + safeText(status.replaceAll("_"," ")) + '</span>' +
         '<small>' + safeText(row.customer_email || "Tiada e-mel pelanggan") + '</small>' +
         '<small>' + safeText(new Date(row.created_at).toLocaleDateString("ms-MY")) + '</small>' +
-        '<div class="row-actions">' + pdf + retry + '</div>' +
+        '<div class="row-actions">' + pdf + retry + '<button class="row-btn neutral" type="button" data-app-docs="' + safeText(row.id) + '">Dokumen</button></div>' +
       '</article>';
     }).join("");
     host.onclick = async (event) => {
+      const docsButton = event.target.closest("[data-app-docs]");
       const pdfButton = event.target.closest("[data-app-pdf]");
       const retryButton = event.target.closest("[data-app-retry]");
-      if (pdfButton) {
+      if (docsButton) {
+        const row = docsButton.closest(".app-row");
+        let panel = row.querySelector(".staff-documents");
+        if (!panel) { panel = document.createElement("div"); panel.className = "staff-documents"; row.appendChild(panel); }
+        const opening = panel.classList.contains("hidden") || !panel.dataset.loaded;
+        panel.classList.toggle("hidden", !opening);
+        if (opening) { await loadStaffDocuments(docsButton.dataset.appDocs, panel); panel.dataset.loaded = "true"; }
+      } else if (pdfButton) {
         pdfButton.disabled = true;
         try { await applicationAction(pdfButton.dataset.appPdf, "download"); }
         catch (error) { notify(error.message); }
@@ -720,6 +781,7 @@
     try { await navigator.clipboard.writeText(value); notify("Pautan disalin."); }
     catch (_) { $("guestUrl")?.select(); notify("Sila salin pautan secara manual."); }
   });
+  $("inviteHqTeam")?.addEventListener("click", inviteHqTeam);
   $("tabApps")?.addEventListener("click", async () => {
     $("tabApps").setAttribute("aria-selected","true"); $("tabAgents")?.setAttribute("aria-selected","false");
     $("listTitle").textContent = "Permohonan"; try { await loadApplications(); } catch (e) { notify(e.message); }
@@ -776,13 +838,15 @@
   });
   $("supportFiles")?.addEventListener("change", async (event) => {
     const files = Array.from(event.target.files || []);
-    if (files.length + uploadedSupport.length > 8) { notify("Maksimum 8 fail sokongan."); event.target.value = ""; return; }
+    if (files.length + uploadedSupport.length > 12) { notify("Maksimum 12 dokumen bagi satu permohonan."); event.target.value = ""; return; }
+    const documentType = $("supportDocType")?.value || "other";
+    const labels = { prior_policy:"Polisi insurans terdahulu", company_profile:"Company Profile", kdn_license:"Lesen KDN", ssm_certificate:"Dokumen SSM", pikkm_membership:"Keahlian PIKM / PPKKM", financial_statement:"Financial Statements", financial_report:"Financial Reports", other:"Dokumen lain" };
     const host = $("supportFileList");
     for (const file of files) {
       try {
-        const uploadedDoc = await uploadCustomerFile(file, "supporting_document");
+        const uploadedDoc = await uploadCustomerFile(file, documentType);
         uploadedSupport.push(uploadedDoc);
-        const line = uploadedDoc.original_filename + " · " + Math.round(uploadedDoc.byte_size / 1024) + " KB · " + uploadedDoc.scan_status;
+        const line = labels[documentType] + " · " + uploadedDoc.original_filename + " · " + Math.round(uploadedDoc.byte_size / 1024) + " KB · " + uploadedDoc.scan_status;
         const item = window.document.createElement("div"); item.textContent = line; host.appendChild(item);
       } catch (error) { notify(file.name + ": " + error.message); }
     }
