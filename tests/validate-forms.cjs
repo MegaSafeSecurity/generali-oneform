@@ -14,9 +14,25 @@ for (const [type, schema] of Object.entries(schemas)) {
   assert.ok(fields.some((field) => field.id === "declarationAccepted" && field.required), type + " declaration must be required");
   assert.ok(fs.existsSync(path.join(__dirname, "..", "templates", schema.template)), type + " PDF template missing");
 }
+const finalizer = fs.readFileSync(path.join(__dirname, "..", "supabase", "functions", "application-finalize", "index.ts"), "utf8");
+const mappedFields = new Set([
+  ...[...finalizer.matchAll(/(?:drawField|markYesNo|markYesNoGpa|markCheckbox)\(\s*\w+\s*,\s*data\s*,\s*"([^"]+)"/g)].map((match) => match[1]),
+  ...[...finalizer.matchAll(/\bdata\.([A-Za-z_][A-Za-z0-9_]*)/g)].map((match) => match[1]),
+]);
+for (const [type, schema] of Object.entries(schemas)) {
+  for (const section of schema.sections) {
+    for (const field of section.fields) {
+      assert.ok(mappedFields.has(field.id), type + " field missing original PDF overlay: " + field.id);
+    }
+  }
+}
+const customerPortal = fs.readFileSync(path.join(__dirname, "..", "supabase", "functions", "customer-portal", "index.ts"), "utf8");
+for (const [type, schema] of Object.entries(schemas)) {
+  assert.ok(customerPortal.includes(type + ': "' + schema.version + '"'), type + " form version must match customer-portal");
+}
 const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const schemaIndex = html.indexOf('src="./form-schemas.js');
 const appIndex = html.indexOf('src="./app.js');
 assert.ok(schemaIndex >= 0 && appIndex >= 0, "form schema and app scripts must be present");
 assert.ok(schemaIndex < appIndex, "form schema must load before app.js");
-console.log("PASS: PI, PL and GPA schemas, required declarations and original PDF templates verified.");
+console.log("PASS: PI, PL and GPA schemas, required declarations, PDF field overlays, backend form versions and original templates verified.");

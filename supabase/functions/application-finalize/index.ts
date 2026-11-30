@@ -47,6 +47,16 @@ const labels: Record<string, string> = {
   companyRegistrationNo: "No. pendaftaran syarikat",
   sstRegistrationNo: "No. SST",
   proposalDate: "Tarikh cadangan",
+  priorDeclinedInsurance: "Pernah ditolak oleh insurer",
+  priorSpecialTerms: "Terma khas oleh insurer",
+  priorCancelledRenewal: "Pembatalan / tidak diperbaharui",
+  notifiedCircumstancesDetails: "Butiran keadaan yang boleh menimbulkan tuntutan",
+  proposerDesignation: "Jawatan penandatangan",
+  authorizedOfficerName: "Nama pegawai yang diberi kuasa",
+  authorizedOfficerDesignation: "Jawatan pegawai yang diberi kuasa",
+  witnessName: "Nama saksi",
+  witnessLocation: "Tempat tandatangan",
+  witnessDate: "Tarikh tandatangan",
   ppkkmMember: "Keahlian PPKKM",
   ppkkmRef: "No. keahlian PPKKM",
   managementDetails: "Pengurusan dan pengalaman",
@@ -264,16 +274,38 @@ const markYesNoGpa = (page: any, data: Record<string, unknown>, key: string, yes
   }
 };
 
-const overlayOriginalForm = (pdf: PDFDocument, formType: string, data: Record<string, unknown>, coverPages: number) => {
+
+const markCheckbox = (page: any, data: Record<string, unknown>, key: string, x: number, y: number) => {
+  const value = data[key];
+  if (value === true || String(value || "").toLowerCase() === "true" || String(value || "").toLowerCase() === "yes") {
+    page.drawText("X", { x, y, size: 9, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+  }
+};
+const drawImageInBox = (page: any, image: any, x: number, y: number, maxWidth: number, maxHeight: number) => {
+  if (!image) return;
+  const scale = Math.min(maxWidth / image.width, maxHeight / image.height, 1);
+  page.drawImage(image, { x, y, width: image.width * scale, height: image.height * scale });
+};
+
+const overlayOriginalForm = (
+  pdf: PDFDocument,
+  formType: string,
+  data: Record<string, unknown>,
+  coverPages: number,
+  signatureImage?: any,
+  stampImage?: any,
+) => {
   const pages = pdf.getPages();
   for (const p of pages) {
     (p as any).__font = (pdf as any).__font;
     (p as any).__bold = (pdf as any).__bold;
   }
   const page = (n: number) => pages[coverPages + n - 1];
+
   if (formType === "PI") {
-    const p1 = page(1), p2 = page(2), p3 = page(3);
+    const p1 = page(1), p2 = page(2), p3 = page(3), p4 = page(4);
     if (p1) {
+      drawField(p1,data,"proposalDate",515,747,62,8,1);
       drawField(p1,data,"companyName",112,481,420,8,1);
       drawField(p1,data,"establishedDate",165,423,160,8,1);
       drawField(p1,data,"businessRegistrationNo",270,447,270,8,1);
@@ -326,10 +358,31 @@ const overlayOriginalForm = (pdf: PDFDocument, formType: string, data: Record<st
       drawField(p3,data,"excessOneClaim",175,228,75,7,1);
       drawField(p3,data,"excessAggregate",175,207,75,7,1);
       drawField(p3,data,"claimsLastFiveYears",235,178,300,7,3);
+      markYesNo(p3,data,"disciplinaryProceedings",518,552,187.66);
+      drawField(p3,data,"disciplinaryDetails",54,166,460,7,2);
+    }
+    if (p4) {
+      markYesNo(p4,data,"notifiedCircumstances",518,552,678.03);
+      drawField(p4,data,"notifiedCircumstancesDetails",54,655,460,7,3);
+      markYesNo(p4,data,"priorInsurance",518,552,578.26);
+      drawField(p4,data,"priorInsurer",150,545,350,7,1);
+      drawField(p4,data,"priorIndemnity",150,525,350,7,1);
+      drawField(p4,data,"priorExcess",150,506,350,7,1);
+      drawField(p4,data,"priorExpiry",150,487,350,7,1);
+      markYesNo(p4,data,"priorDeclinedInsurance",518,552,429.85);
+      markYesNo(p4,data,"priorSpecialTerms",518,552,408.81);
+      markYesNo(p4,data,"priorCancelledRenewal",518,552,386.85);
+      markCheckbox(p4,data,"declarationAccepted",31,245.53);
+      markCheckbox(p4,data,"marketingConsent",31,230.93);
+      drawField(p4,data,"proposerName",115,200.33,190,7,1);
+      drawField(p4,data,"proposalDate",350,200.33,90,7,1);
+      drawImageInBox(p4,signatureImage,118,151,135,42);
+      drawImageInBox(p4,stampImage,385,151,105,50);
     }
   } else if (formType === "PL") {
     const p1 = page(1), p2 = page(2), p3 = page(3);
     if (p1) {
+      drawField(p1,data,"proposalDate",515,747,62,8,1);
       drawField(p1,data,"proposerName",120,525,420,8,1);
       drawField(p1,data,"identityNo",120,486,420,8,1);
       drawField(p1,data,"postalAddress",120,448,420,7,3);
@@ -375,8 +428,16 @@ const overlayOriginalForm = (pdf: PDFDocument, formType: string, data: Record<st
       drawField(p3,data,"indemnityOneAccident",250,777,260,8,1);
       drawField(p3,data,"indemnityPolicyTerm",250,739,260,8,1);
       drawField(p3,data,"projectTitleDetails",190,700,350,7,3);
-      drawField(p3,data,"proposerName",140,439,260,8,1);
-      drawField(p3,data,"occupation",110,356,250,8,1);
+      drawField(p3,data,"proposalDate",220,459.56,180,7,1);
+      drawField(p3,data,"proposerName",140,439,140,8,1);
+      drawField(p3,data,"proposerDesignation",90,356.64,160,8,1);
+      markCheckbox(p3,data,"declarationAccepted",31,535.77);
+      markCheckbox(p3,data,"marketingConsent",31,521.17);
+      drawField(p3,data,"agentVerificationName",80,166.71,250,7,1);
+      drawField(p3,data,"agentVerificationNric",80,147.11,250,7,1);
+      drawField(p3,data,"agentVerificationDate",80,127.51,250,7,1);
+      drawImageInBox(p3,signatureImage,145,410,120,34);
+      drawImageInBox(p3,stampImage,380,360,110,55);
     }
   } else if (formType === "GPA") {
     const p1 = page(1), p2 = page(2), p3 = page(3), p7 = page(7);
@@ -411,12 +472,21 @@ const overlayOriginalForm = (pdf: PDFDocument, formType: string, data: Record<st
       drawField(p2,data,"insuranceTo",330,635,90,7,1);
     }
     if (p3) {
+      drawField(p3,data,"witnessName",90,500.33,260,7,1);
+      drawField(p3,data,"witnessLocation",465,427.66,30,7,1);
+      drawField(p3,data,"witnessDate",500,427.66,60,7,1);
+      drawField(p3,data,"authorizedOfficerName",235,398.86,160,7,1);
+      drawField(p3,data,"authorizedOfficerDesignation",255,379.66,180,7,1);
       drawField(p3,data,"agentNameCode",125,324,250,7,1);
       drawField(p3,data,"premiumAmount",175,235,100,8,1);
       drawField(p3,data,"paymentMethod",80,127,180,7,1);
       drawField(p3,data,"bank",220,184,90,7,1);
       drawField(p3,data,"chequeNo",360,184,90,7,1);
       drawField(p3,data,"chequeAmount",485,184,70,7,1);
+      markCheckbox(p3,data,"declarationAccepted",31,590.42);
+      markCheckbox(p3,data,"marketingConsent",31,561.62);
+      drawImageInBox(p3,signatureImage,325,410,110,36);
+      drawImageInBox(p3,stampImage,430,480,105,55);
     }
     if (p7 && typeof data.insuredPersons === "string") {
       const rows = data.insuredPersons.split(/\r?\n/).filter(Boolean).slice(0, 8);
@@ -432,7 +502,6 @@ const overlayOriginalForm = (pdf: PDFDocument, formType: string, data: Record<st
     }
   }
 };
-
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json(405, { ok: false, code: "METHOD_NOT_ALLOWED" });
@@ -534,7 +603,23 @@ Deno.serve(async (req: Request) => {
       (page as any).__font = font;
       (page as any).__bold = bold;
     }
-    overlayOriginalForm(pdf, formType, formData, coverPages);
+    let signatureImage: any;
+    let stampImage: any;
+    try {
+      if (signatureBytes && signatureMime) {
+        signatureImage = signatureMime === "image/png"
+          ? await pdf.embedPng(signatureBytes)
+          : await pdf.embedJpg(signatureBytes);
+      }
+    } catch { /* The submission summary still retains the uploaded signature image. */ }
+    try {
+      if (stampBytes && stampMime) {
+        stampImage = stampMime === "image/png"
+          ? await pdf.embedPng(stampBytes)
+          : await pdf.embedJpg(stampBytes);
+      }
+    } catch { /* The submission summary still retains the uploaded company stamp. */ }
+    overlayOriginalForm(pdf, formType, formData, coverPages, signatureImage, stampImage);
     const pdfBytes = await pdf.save();
     const bucket = "private-application-files";
     const storagePath = application.id + "/completed_form_" + application.reference_no + ".pdf";
