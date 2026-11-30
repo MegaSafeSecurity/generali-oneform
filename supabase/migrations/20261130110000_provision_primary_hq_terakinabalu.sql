@@ -1,7 +1,54 @@
--- Generali OneForm: provision the one designated HQ identity safely.
--- Idempotent: can be re-run without creating duplicate profile rows.
--- Does not delete application, customer, or agent data.
--- Run only after reviewing the live role constraint and confirming this exact Auth identity.
+-- Generali OneForm: repair legacy application columns and provision the one HQ identity.
+-- Idempotent. Preserves all existing application/customer rows and profile IDs.
+-- Does not truncate, drop, or delete production records.
+
+-- The security hardening migration expects these delivery fields. Add only if missing.
+ALTER TABLE public.applications
+  ADD COLUMN IF NOT EXISTS email_status text NOT NULL DEFAULT 'pending',
+  ADD COLUMN IF NOT EXISTS pdf_storage_path text,
+  ADD COLUMN IF NOT EXISTS submitted_at timestamptz;
+
+-- Keep the existing schema's form-type naming intact. Some deployments use
+-- insurance_type while the original scaffold used form_type. The update guard
+-- below compares JSON fields so it does not fail when either optional column
+-- is absent.
+
+-- Recreate the protected-field update guard without direct references to
+-- optional legacy columns (form_type/reference_no/email_status/etc.).
+CREATE OR REPLACE FUNCTION public.guard_application_update()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $guard$
+DECLARE
+  old_row jsonb := to_jsonb(OLD);
+  new_row jsonb := to_jsonb(NEW);
+BEGIN
+  IF auth.role() = 'service_role' OR public.is_hq_admin() THEN
+    RETURN NEW;
+  END IF;
+
+  IF auth.uid() IS NULL
+     OR OLD.agent_id <> auth.uid()
+     OR OLD.status <> 'draft' THEN
+    RAISE EXCEPTION 'not authorized';
+  END IF;
+
+  IF new_row->>'agent_id' IS DISTINCT FROM old_row->>'agent_id'
+     OR new_row->>'reference_no' IS DISTINCT FROM old_row->>'reference_no'
+     OR new_row->>'form_type' IS DISTINCT FROM old_row->>'form_type'
+     OR new_row->>'insurance_type' IS DISTINCT FROM old_row->>'insurance_type'
+     OR new_row->>'status' IS DISTINCT FROM old_row->>'status'
+     OR new_row->>'pdf_storage_path' IS DISTINCT FROM old_row->>'pdf_storage_path'
+     OR new_row->>'email_status' IS DISTINCT FROM old_row->>'email_status'
+     OR new_row->>'submitted_at' IS DISTINCT FROM old_row->>'submitted_at' THEN
+    RAISE EXCEPTION 'protected application fields cannot be changed by agents';
+  END IF;
+
+  RETURN NEW;
+END;
+$guard$;
 
 DO $provision_hq$
 DECLARE
@@ -10,9 +57,8 @@ DECLARE
   target_email text := 'terakinabalu@gmail.com';
   target_full_name text;
   role_check_sql text;
-  enum_labels text;
-  target_role text;
   role_column_type text;
+  target_role text;
 BEGIN
   SELECT count(*), (array_agg(u.id ORDER BY u.created_at))[1]
     INTO target_email_count, target_user_id
@@ -52,45 +98,23 @@ BEGIN
       WHERE a.attname = 'role'
     );
 
+  SELECT format_type(a.atttypid, a.atttypmod)
+    INTO role_column_type
+  FROM pg_attribute AS a
+  WHERE a.attrelid = 'public.profiles'::regclass
+    AND a.attname = 'role'
+    AND NOT a.attisdropped;
+
   IF strpos(coalesce(role_check_sql, ''), '''admin''') > 0 THEN
     target_role := 'admin';
   ELSIF strpos(coalesce(role_check_sql, ''), '''hq_admin''') > 0 THEN
     target_role := 'hq_admin';
+  ELSIF role_column_type IN ('text', 'character varying', 'character') THEN
+    -- The live HQ setup notes identify 'admin' as the current production role.
+    target_role := 'admin';
   ELSE
-    SELECT format_type(a.atttypid, a.atttypmod)
-      INTO role_column_type
-    FROM pg_attribute AS a
-    WHERE a.attrelid = 'public.profiles'::regclass
-      AND a.attname = 'role'
-      AND NOT a.attisdropped;
-
-    IF EXISTS (
-      SELECT 1
-      FROM pg_type AS t
-      JOIN pg_enum AS e ON e.enumtypid = t.oid
-      JOIN pg_attribute AS a ON a.atttypid = t.oid
-      WHERE a.attrelid = 'public.profiles'::regclass
-        AND a.attname = 'role'
-        AND e.enumlabel = 'admin'
-    ) THEN
-      target_role := 'admin';
-    ELSIF EXISTS (
-      SELECT 1
-      FROM pg_type AS t
-      JOIN pg_enum AS e ON e.enumtypid = t.oid
-      JOIN pg_attribute AS a ON a.atttypid = t.oid
-      WHERE a.attrelid = 'public.profiles'::regclass
-        AND a.attname = 'role'
-        AND e.enumlabel = 'hq_admin'
-    ) THEN
-      target_role := 'hq_admin';
-    ELSIF role_check_sql IS NULL AND role_column_type IN ('text', 'character varying', 'character') THEN
-      -- Current HQ setup documentation identifies 'admin' as the live role.
-      target_role := 'admin';
-    ELSE
-      RAISE EXCEPTION
-        'HQ provisioning stopped: cannot safely determine an allowed HQ role from profiles.role';
-    END IF;
+    RAISE EXCEPTION
+      'HQ provisioning stopped: cannot safely determine an allowed HQ role from profiles.role';
   END IF;
 
   SELECT coalesce(
@@ -100,7 +124,7 @@ BEGIN
     nullif(split_part(u.email, '@', 1), ''),
     'Generali HQ'
   )
-  INTO target_full_name
+    INTO target_full_name
   FROM auth.users AS u
   LEFT JOIN public.profiles AS p ON p.id = u.id
   WHERE u.id = target_user_id;
@@ -109,10 +133,11 @@ BEGIN
     INSERT INTO public.profiles (id, full_name, role, is_active)
     VALUES ($1, $2, %L, true)
     ON CONFLICT (id) DO UPDATE
-      SET full_name = coalesce(
-            nullif(btrim(public.profiles.full_name), ''),
-            EXCLUDED.full_name
-          ),
+      SET full_name = CASE
+            WHEN nullif(btrim(public.profiles.full_name), '') IS NULL
+              THEN EXCLUDED.full_name
+            ELSE public.profiles.full_name
+          END,
           role = EXCLUDED.role,
           is_active = true
   $sql$, target_role)
@@ -122,7 +147,7 @@ BEGIN
 END
 $provision_hq$;
 
--- Run after the migration to verify the exact account:
+-- Verify after applying:
 -- SELECT u.email, p.full_name, p.role, p.is_active
 -- FROM auth.users AS u
 -- JOIN public.profiles AS p ON p.id = u.id
