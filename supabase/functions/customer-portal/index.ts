@@ -216,19 +216,27 @@ Deno.serve(async (req: Request) => {
       const tokenHash = await sha256(rawToken);
       const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
       const now = new Date().toISOString();
+      const { data: activeLinks, error: activeLinksError } = await admin.from("guest_links")
+        .select("id").eq("application_id", application.id).is("revoked_at", null);
+      if (activeLinksError) return json(500, { ok: false, code: "OLD_LINK_LOOKUP_FAILED" });
+      const previousLinkIds = (activeLinks || []).map((link) => link.id);
       const { error: revokeError } = await admin.from("guest_links")
         .update({ revoked_at: now }).eq("application_id", application.id).is("revoked_at", null);
       if (revokeError) return json(500, { ok: false, code: "OLD_LINK_REVOCATION_FAILED" });
       const { error: linkError } = await admin.from("guest_links").insert({
         application_id: application.id, token_hash: tokenHash, expires_at: expiresAt, max_uses: 1, use_count: 0,
       });
-      if (linkError) return json(500, { ok: false, code: "CORRECTION_LINK_CREATE_FAILED" });
+      if (linkError) {
+        if (previousLinkIds.length) await admin.from("guest_links").update({ revoked_at: null }).in("id", previousLinkIds);
+        return json(500, { ok: false, code: "CORRECTION_LINK_CREATE_FAILED" });
+      }
       const { error: updateError } = await admin.from("applications").update({
         status: "needs_correction", updated_at: now,
       }).eq("id", application.id);
       if (updateError) {
         await admin.from("guest_links").update({ revoked_at: new Date().toISOString() })
           .eq("application_id", application.id).eq("token_hash", tokenHash);
+        if (previousLinkIds.length) await admin.from("guest_links").update({ revoked_at: null }).in("id", previousLinkIds);
         return json(500, { ok: false, code: "CORRECTION_STATUS_UPDATE_FAILED" });
       }
       await admin.from("application_events").insert({
