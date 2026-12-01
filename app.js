@@ -343,7 +343,16 @@
       body: JSON.stringify({ action, applicationId }),
     });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok || result.ok !== true) throw new Error(result.code || "Tindakan permohonan gagal.");
+    if (!response.ok || result.ok !== true) {
+      const errors = {
+        PDF_METADATA_FAILED: formText("PDF telah dijana tetapi metadata tidak dapat disimpan. Cuba sekali lagi; PDF terdahulu masih dikekalkan.", "The PDF was generated but its metadata could not be saved. Retry; the previous PDF is retained."),
+        PDF_STORAGE_FAILED: formText("PDF tidak dapat disimpan ke storan selamat. Cuba sekali lagi.", "The PDF could not be saved to secure storage. Please retry."),
+        EMAIL_RECORD_FAILED: formText("Rekod e-mel tidak dapat disediakan. Cuba sekali lagi.", "The email record could not be prepared. Please retry."),
+        EMAIL_DOCUMENT_METADATA_FAILED: formText("Lampiran PDF belum berjaya dipautkan kepada e-mel. Cuba sekali lagi.", "The PDF attachment could not be linked to the email. Please retry."),
+        EMAIL_OUTBOX_METADATA_FAILED: formText("Barisan penghantaran e-mel tidak dapat disediakan. Cuba sekali lagi.", "The email delivery queue could not be prepared. Please retry."),
+      };
+      throw new Error(errors[result.code] || result.code || formText("Tindakan permohonan gagal.", "Application action failed."));
+    }
     if (action === "download") {
       const anchor = document.createElement("a");
       anchor.href = result.url;
@@ -352,7 +361,15 @@
       anchor.download = result.fileName || "Generali-OneForm.pdf";
       document.body.appendChild(anchor); anchor.click(); anchor.remove();
     } else {
-      notify(result.emailStatus === "sent" ? "E-mel berjaya dihantar." : "PDF dijana. Status e-mel: " + (result.emailStatus || "menunggu konfigurasi Gmail."));
+      const status = result.emailStatus || "queued";
+      const message = status === "sent"
+        ? formText("E-mel berjaya dihantar.", "Email sent successfully.")
+        : status === "delivery_failed"
+          ? formText("PDF tersedia tetapi penghantaran e-mel gagal. Tekan Cuba E-mel untuk mencuba semula.", "The PDF is ready but email delivery failed. Press Retry email to try again.")
+          : status === "pending_setup"
+            ? formText("PDF tersedia tetapi konfigurasi Gmail OAuth belum lengkap.", "The PDF is ready but Gmail OAuth is not fully configured.")
+            : formText("PDF berjaya dijana. Status e-mel: ", "PDF generated. Email status: ") + status;
+      notify(message);
     }
     return result;
   };
