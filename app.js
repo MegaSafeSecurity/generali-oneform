@@ -95,6 +95,7 @@
   let authMode = "login";
   let supabaseClient = null;
   let customerState = null;
+  let pendingCreateKey = null;
   let hasSignature = false;
   let signatureUploaded = false;
   let stampUploaded = false;
@@ -470,8 +471,10 @@
     const button = $("createLink");
     if (button) button.disabled = true;
     try {
+      const idempotencyKey = pendingCreateKey || (pendingCreateKey = crypto.randomUUID());
       const result = await customerPortalRequest({
         action: "create",
+        idempotencyKey,
         formType: $("linkForm")?.value || "PI",
         customerEmail: $("customerEmail")?.value.trim() || null,
       }, session.access_token);
@@ -491,7 +494,8 @@
       }
       share.href = "https://wa.me/?text=" + encodeURIComponent("Sila lengkapkan borang Generali OneForm " + result.referenceNo + ": " + url);
       await loadApplications();
-      notify("Pautan pelanggan berjaya dicipta.");
+      pendingCreateKey = null;
+      notify(formText("Pautan pelanggan berjaya dicipta.", "Customer link created successfully."));
     } catch (error) {
       notify(error.message);
     } finally {
@@ -984,6 +988,8 @@
   ["logoutBtn","pendingLogout"].forEach((id) => $(id)?.addEventListener("click", logout));
   $("pendingRefresh")?.addEventListener("click", async () => { try { await loadProfile(); } catch (e) { notify(e.message); } });
   $("createLink")?.addEventListener("click", createCustomerLink);
+  $("linkForm")?.addEventListener("change", () => { pendingCreateKey = null; });
+  $("customerEmail")?.addEventListener("input", () => { pendingCreateKey = null; });
   $("copyLink")?.addEventListener("click", async () => {
     const value = $("guestUrl")?.value;
     if (!value) return;
