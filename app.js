@@ -221,34 +221,46 @@
     } finally { if (button) button.disabled = false; }
   };
 
-  const loadApplications = async () => {
-    const rows = await api("/rest/v1/applications?select=id,reference_no,insurance_type,status,customer_email,created_at&order=created_at.desc&limit=50");
+  const loadApplications = async (archived = false) => {
+    const archiveFilter = archived ? "not.is.null" : "is.null";
+    const rows = await api("/rest/v1/applications?select=id,reference_no,insurance_type,status,customer_email,created_at,archived_at&archived_at=" + archiveFilter + "&order=created_at.desc&limit=100");
     const host = $("appList");
     if (!host) return;
     if (!rows.length) {
-      host.innerHTML = '<p class="muted">Belum ada permohonan. Cipta pautan pelanggan untuk memulakan permohonan baharu.</p>';
+      host.textContent = archived
+        ? formText("Tiada permohonan dalam arkib.", "No archived applications.")
+        : formText("Belum ada permohonan. Cipta pautan pelanggan untuk memulakan permohonan baharu.", "No applications yet. Create a customer link to start a new application.");
       return;
     }
     host.innerHTML = rows.map((row) => {
       const status = String(row.status || "draft");
       const ref = row.reference_no || String(row.id).slice(0,8).toUpperCase();
-      const retry = ["delivery_failed","email_queued"].includes(status)
-        ? '<button class="row-btn neutral" type="button" data-app-retry="' + safeText(row.id) + '">Cuba e-mel</button>' : "";
-      const pdf = ["submitted","under_review","needs_correction","approved_by_agent","email_queued","email_sent","delivery_failed","hq_acknowledged","hq_reference_received","closed"].includes(status)
+      const retry = !archived && ["delivery_failed","email_queued"].includes(status)
+        ? '<button class="row-btn neutral" type="button" data-app-retry="' + safeText(row.id) + '">' + formText("Cuba e-mel","Retry email") + '</button>' : "";
+      const pdf = !archived && ["submitted","under_review","needs_correction","approved_by_agent","email_queued","email_sent","delivery_failed","hq_acknowledged","hq_reference_received","closed"].includes(status)
         ? '<button class="row-pdf" type="button" data-app-pdf="' + safeText(row.id) + '">PDF</button>' : "";
+      const edit = !archived && status !== "closed" && status !== "email_queued"
+        ? '<button class="row-btn neutral" type="button" data-app-edit="' + safeText(row.id) + '">' + formText("Edit / Pembetulan","Edit / Correction") + '</button>' : "";
+      const archive = !archived
+        ? '<button class="row-btn neutral" type="button" data-app-archive="' + safeText(row.id) + '">' + formText("Padam (Arkib)","Delete (Archive)") + '</button>'
+        : '<button class="row-btn neutral" type="button" data-app-restore="' + safeText(row.id) + '">' + formText("Pulihkan","Restore") + '</button>';
       return '<article class="app-row">' +
         '<b>' + safeText(ref) + '</b>' +
         '<span>' + safeText(row.insurance_type) + '</span>' +
         '<span class="pill st-' + safeText(status) + '">' + safeText(status.replaceAll("_"," ")) + '</span>' +
-        '<small>' + safeText(row.customer_email || "Tiada e-mel pelanggan") + '</small>' +
-        '<small>' + safeText(new Date(row.created_at).toLocaleDateString("ms-MY")) + '</small>' +
-        '<div class="row-actions">' + pdf + retry + '<button class="row-btn neutral" type="button" data-app-docs="' + safeText(row.id) + '">Dokumen</button></div>' +
+        '<small>' + safeText(row.customer_email || formText("Tiada e-mel pelanggan","No customer email")) + '</small>' +
+        '<small>' + safeText(new Date(row.created_at).toLocaleDateString(currentLanguage === "en" ? "en-MY" : "ms-MY")) + '</small>' +
+        '<div class="row-actions">' + pdf + retry + edit + archive +
+        '<button class="row-btn neutral" type="button" data-app-docs="' + safeText(row.id) + '">' + formText("Dokumen","Documents") + '</button></div>' +
       '</article>';
     }).join("");
     host.onclick = async (event) => {
       const docsButton = event.target.closest("[data-app-docs]");
       const pdfButton = event.target.closest("[data-app-pdf]");
       const retryButton = event.target.closest("[data-app-retry]");
+      const editButton = event.target.closest("[data-app-edit]");
+      const archiveButton = event.target.closest("[data-app-archive]");
+      const restoreButton = event.target.closest("[data-app-restore]");
       if (docsButton) {
         const row = docsButton.closest(".app-row");
         let panel = row.querySelector(".staff-documents");
@@ -263,9 +275,46 @@
         finally { pdfButton.disabled = false; }
       } else if (retryButton) {
         retryButton.disabled = true;
-        try { await applicationAction(retryButton.dataset.appRetry, "finalize"); await loadApplications(); }
+        try { await applicationAction(retryButton.dataset.appRetry, "finalize"); await loadApplications(archived); }
         catch (error) { notify(error.message); }
         finally { retryButton.disabled = false; }
+      } else if (editButton) {
+        editButton.disabled = true;
+        try {
+          const result = await customerPortalRequest({ action: "create_correction_link", applicationId: editButton.dataset.appEdit }, session.access_token);
+          const url = location.origin + location.pathname + "#customer=" + result.token;
+          $("guestUrl").value = url;
+          $("linkResult").classList.remove("hidden");
+          $("linkLabel").textContent = formText("Pautan pembetulan untuk ", "Correction link for ") + result.referenceNo +
+            formText(" (sah sehingga ", " (valid until ") + new Date(result.expiresAt).toLocaleString(currentLanguage === "en" ? "en-MY" : "ms-MY") + ")";
+          let share = $("shareWhatsapp");
+          if (!share) {
+            share = document.createElement("a"); share.id = "shareWhatsapp"; share.className = "secondary file-btn";
+            share.target = "_blank"; share.rel = "noopener noreferrer"; share.textContent = formText("Kongsi WhatsApp","Share on WhatsApp");
+            $("linkResult").appendChild(share);
+          }
+          share.href = "https://wa.me/?text=" + encodeURIComponent(formText("Sila buat pembetulan borang Generali OneForm ", "Please update your Generali OneForm application ") + result.referenceNo + ": " + url);
+          notify(formText("Pautan pembetulan baharu berjaya dicipta. Kongsi dengan pelanggan.", "A new correction link was created. Share it with the customer."));
+          await loadApplications(archived);
+        } catch (error) { notify(error.message); }
+        finally { editButton.disabled = false; }
+      } else if (archiveButton) {
+        if (!window.confirm(formText("Arkibkan permohonan ini? Rekod dan PDF akan disimpan dan boleh dipulihkan; data tidak dipadam kekal.", "Archive this application? Its records and PDFs will be retained and can be restored; no data will be permanently deleted."))) return;
+        archiveButton.disabled = true;
+        try {
+          await customerPortalRequest({ action: "archive_application", applicationId: archiveButton.dataset.appArchive, reason: "Archived from staff portal" }, session.access_token);
+          notify(formText("Permohonan dipindahkan ke arkib. Rekod asal dikekalkan.", "Application archived. Original records are retained."));
+          await loadApplications(archived);
+        } catch (error) { notify(error.message); }
+        finally { archiveButton.disabled = false; }
+      } else if (restoreButton) {
+        restoreButton.disabled = true;
+        try {
+          await customerPortalRequest({ action: "restore_application", applicationId: restoreButton.dataset.appRestore }, session.access_token);
+          notify(formText("Permohonan berjaya dipulihkan.", "Application restored."));
+          await loadApplications(true);
+        } catch (error) { notify(error.message); }
+        finally { restoreButton.disabled = false; }
       }
     };
   };
@@ -873,6 +922,10 @@
   $("tabAgents")?.addEventListener("click", async () => {
     $("tabApps")?.setAttribute("aria-selected","false"); $("tabAgents").setAttribute("aria-selected","true");
     $("listTitle").textContent = "Senarai Ejen"; try { await loadAgents(); } catch (e) { notify(e.message); }
+  });
+  $("tabArchived")?.addEventListener("click", async () => {
+    $("listTitle").textContent = formText("Arkib Permohonan", "Archived Applications");
+    try { await loadApplications(true); } catch (e) { notify(e.message); }
   });
 
   // Public customer flow
