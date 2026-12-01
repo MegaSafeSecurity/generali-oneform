@@ -216,7 +216,8 @@ Deno.serve(async (req: Request) => {
       if (application.status === "closed" || application.status === "email_queued") {
         return json(409, { ok: false, code: "APPLICATION_NOT_READY_FOR_CORRECTION" });
       }
-      const idempotencyKey = typeof body.idempotencyKey === "string" ? body.idempotencyKey.trim() : "";
+      const suppliedIdempotencyKey = typeof body.idempotencyKey === "string" ? body.idempotencyKey.trim() : "";
+    const idempotencyKey = suppliedIdempotencyKey || crypto.randomUUID();
     if (!/^[a-zA-Z0-9-]{16,100}$/.test(idempotencyKey)) {
       return json(400, { ok: false, code: "INVALID_IDEMPOTENCY_KEY" });
     }
