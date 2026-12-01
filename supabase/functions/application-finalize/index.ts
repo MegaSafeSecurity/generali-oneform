@@ -15,7 +15,7 @@ const json = (status: number, body: Record<string, unknown>) =>
 const hex = (bytes: Uint8Array) =>
   Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 const sha256 = async (bytes: Uint8Array) =>
-  hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
+  hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
 const PDF_RENDER_VERSION = "5";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
@@ -452,8 +452,8 @@ const overlayOriginalForm = (
       drawField(p1,data,"gstRegistrationDate",410,222,110,7,1);
       drawField(p1,data,"gstTerminationDate",315,203,205,7,1);
       const purpose = String(data.purchasePurpose || "").toLowerCase();
-      if (purpose.includes("personal")) p1.drawText("X",{x:175,y:183,size:8,font:p1.__bold});
-      if (purpose.includes("business")) p1.drawText("X",{x:263,y:183,size:8,font:p1.__bold});
+      if (purpose.includes("personal")) p1.drawText("X",{x:175,y:183,size:8,font:(p1 as any).__bold});
+      if (purpose.includes("business")) p1.drawText("X",{x:263,y:183,size:8,font:(p1 as any).__bold});
     }
     if (p2) {
       drawField(p2,data,"premisesDescription",220,787,330,7,3);
@@ -511,8 +511,8 @@ const overlayOriginalForm = (
     if (p2) {
       drawField(p2,data,"subsidiaries",60,495,470,7,3);
       const separate = String(data.separateBilling || "").toLowerCase();
-      if (separate === "yes" || separate === "ya") p2.drawText("X",{x:205,y:586,size:8,font:p2.__bold});
-      if (separate === "no" || separate === "tidak") p2.drawText("X",{x:394,y:586,size:8,font:p2.__bold});
+      if (separate === "yes" || separate === "ya") p2.drawText("X",{x:205,y:586,size:8,font:(p2 as any).__bold});
+      if (separate === "no" || separate === "tidak") p2.drawText("X",{x:394,y:586,size:8,font:(p2 as any).__bold});
       markYesNoGpa(p2,data,"generalQuestion1",285,273);
       markYesNoGpa(p2,data,"generalQuestion2",237,225);
       markYesNoGpa(p2,data,"generalQuestion3",208,196);
@@ -536,10 +536,10 @@ const overlayOriginalForm = (
       drawField(p3,data,"agentNameCode",125,324,250,7,1);
       drawField(p3,data,"premiumAmount",175,235,100,8,1);
       const payment = String(data.paymentMethod || "").toLowerCase().replace(/\s+/g, " ");
-      if (payment.includes("online")) p3.drawText("X",{x:31,y:127,size:8,font:p3.__bold});
-      else if (payment.includes("credit") || payment.includes("debit")) p3.drawText("X",{x:31,y:112,size:8,font:p3.__bold});
-      else if (payment.includes("cash") || payment.includes("tunai")) p3.drawText("X",{x:98,y:210,size:8,font:p3.__bold});
-      else if (payment.includes("cheque") || payment.includes("cek")) p3.drawText("X",{x:143,y:210,size:8,font:p3.__bold});
+      if (payment.includes("online")) p3.drawText("X",{x:31,y:127,size:8,font:(p3 as any).__bold});
+      else if (payment.includes("credit") || payment.includes("debit")) p3.drawText("X",{x:31,y:112,size:8,font:(p3 as any).__bold});
+      else if (payment.includes("cash") || payment.includes("tunai")) p3.drawText("X",{x:98,y:210,size:8,font:(p3 as any).__bold});
+      else if (payment.includes("cheque") || payment.includes("cek")) p3.drawText("X",{x:143,y:210,size:8,font:(p3 as any).__bold});
       drawField(p3,data,"bank",220,184,90,7,1);
       drawField(p3,data,"chequeNo",360,184,90,7,1);
       drawField(p3,data,"chequeAmount",485,184,70,7,1);
@@ -565,8 +565,8 @@ const overlayOriginalForm = (
           if (cell) drawTableCell(p7, "insuredPersons", cell, columns[i].x, y, columns[i].w);
         });
       });
-      if (allRows.length > 8 && Array.isArray(p7.__overflow)) {
-        p7.__overflow.push({ key: "insuredPersons", label: labels.insuredPersons, text: allRows.slice(8).join("\n") });
+      if (allRows.length > 8 && Array.isArray((p7 as any).__overflow)) {
+        (p7 as any).__overflow.push({ key: "insuredPersons", label: labels.insuredPersons, text: allRows.slice(8).join("\n") });
       }
     }
   }
