@@ -145,7 +145,7 @@ Deno.serve(async (req: Request) => {
   }
 
   // Staff correction links and reversible application archiving.
-  if (["create_correction_link", "archive_application", "restore_application"].includes(action)) {
+  if (["staff_load", "staff_save", "create_correction_link", "archive_application", "restore_application"].includes(action)) {
     const authorization = req.headers.get("Authorization") || "";
     if (!authorization.startsWith("Bearer ")) return json(401, { ok: false, code: "AUTH_REQUIRED" });
     const authClient = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -159,10 +159,50 @@ Deno.serve(async (req: Request) => {
     const applicationId = String(body.applicationId || "");
     if (!/^[0-9a-f-]{36}$/i.test(applicationId)) return json(400, { ok: false, code: "INVALID_APPLICATION_ID" });
     let appQuery = admin.from("applications")
-      .select("id,agent_id,reference_no,status,archived_at").eq("id", applicationId);
+      .select("id,agent_id,reference_no,status,archived_at,insurance_type,form_data,customer_email").eq("id", applicationId);
     if (staff.role !== "admin") appQuery = appQuery.eq("agent_id", staff.id);
     const { data: application, error: appError } = await appQuery.maybeSingle();
     if (appError || !application) return json(404, { ok: false, code: "APPLICATION_NOT_FOUND" });
+
+    if (action === "staff_load") {
+      if (application.archived_at) return json(410, { ok: false, code: "APPLICATION_ARCHIVED" });
+      if (!["draft", "needs_correction"].includes(application.status)) {
+        return json(409, { ok: false, code: "STAFF_EDIT_NOT_ALLOWED" });
+      }
+      return json(200, {
+        ok: true, referenceNo: application.reference_no, formType: application.insurance_type,
+        formData: application.form_data || {}, customerEmail: application.customer_email || "",
+        status: application.status,
+      });
+    }
+
+    if (action === "staff_save") {
+      if (application.archived_at) return json(410, { ok: false, code: "APPLICATION_ARCHIVED" });
+      if (!["draft", "needs_correction"].includes(application.status)) {
+        return json(409, { ok: false, code: "STAFF_EDIT_NOT_ALLOWED" });
+      }
+      if (!validPayload(body.formData)) return json(400, { ok: false, code: "INVALID_FORM_DATA" });
+      const formData = body.formData as Record<string, unknown>;
+      const customerEmail = typeof body.customerEmail === "string" && body.customerEmail.length <= 254
+        ? body.customerEmail.trim() || null : application.customer_email;
+      const changedFields = Array.from(new Set([
+        ...Object.keys((application.form_data || {}) as Record<string, unknown>),
+        ...Object.keys(formData),
+      ])).filter((key) => JSON.stringify(((application.form_data || {}) as Record<string, unknown>)[key]) !== JSON.stringify(formData[key]));
+      const now = new Date().toISOString();
+      const { data: saved, error: saveError } = await admin.from("applications").update({
+        form_data: formData, customer_email: customerEmail, updated_at: now,
+      }).eq("id", application.id).in("status", ["draft", "needs_correction"])
+        .select("id,updated_at").maybeSingle();
+      if (saveError || !saved) return json(409, { ok: false, code: "STAFF_EDIT_SAVE_FAILED" });
+      const { error: eventError } = await admin.from("application_events").insert({
+        application_id: application.id, actor_id: staff.id, actor_type: staff.role,
+        event_type: "staff_application_edited",
+        metadata: { changed_fields: changedFields, status: application.status },
+      });
+      if (eventError) return json(500, { ok: false, code: "STAFF_EDIT_AUDIT_FAILED" });
+      return json(200, { ok: true, savedAt: saved.updated_at, changedFields });
+    }
 
     if (action === "create_correction_link") {
       if (application.archived_at) return json(409, { ok: false, code: "APPLICATION_ARCHIVED" });
