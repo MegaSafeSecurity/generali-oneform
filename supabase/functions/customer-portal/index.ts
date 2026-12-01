@@ -19,7 +19,7 @@ const sha256 = async (value: string) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
 
 const sha256Bytes = async (value: Uint8Array) =>
-  hex(new Uint8Array(await crypto.subtle.digest("SHA-256", value)));
+  hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(value).buffer as ArrayBuffer)));
 
 const validType = (value: unknown) => ["PI", "PL", "GPA"].includes(String(value));
 const PDF_RENDER_VERSION = "5";
