@@ -17,6 +17,9 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
 
+const PDF_RENDER_VERSION = "4";
+const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
+
 const templateFiles: Record<string, string> = {
   PI: "PI-Security-Guards-02-2025.pdf",
   PL: "Public-Liability-02-2025.pdf",
@@ -167,16 +170,26 @@ const displayValue = (value: unknown) => {
 };
 
 const wrapText = (text: string, font: any, size: number, maxWidth: number) => {
-  const words = text.split(/\s+/);
   const lines: string[] = [];
   let line = "";
-  for (const word of words) {
-    const next = line ? line + " " + word : word;
-    if (font.widthOfTextAtSize(next, size) > maxWidth && line) {
+  const pushWord = (word: string) => {
+    let chunk = "";
+    for (const character of Array.from(word)) {
+      const candidate = chunk + character;
+      if (chunk && font.widthOfTextAtSize(candidate, size) > maxWidth) {
+        if (line) { lines.push(line); line = ""; }
+        lines.push(chunk);
+        chunk = character;
+      } else chunk = candidate;
+    }
+    if (!chunk) return;
+    const candidate = line ? line + " " + chunk : chunk;
+    if (line && font.widthOfTextAtSize(candidate, size) > maxWidth) {
       lines.push(line);
-      line = word;
-    } else line = next;
-  }
+      line = chunk;
+    } else line = candidate;
+  };
+  for (const word of String(text).split(/\s+/).filter(Boolean)) pushWord(word);
   if (line) lines.push(line);
   return lines;
 };
@@ -260,26 +273,58 @@ const drawField = (page: any, data: Record<string, unknown>, key: string, x: num
   maxWidth = 330, size = 8, maxLines = 2) => {
   const text = displayValue(data[key]);
   if (!text) return;
-  const lines = wrapText(text, page.__font, size, maxWidth).slice(0, maxLines);
-  lines.forEach((line, index) => page.drawText(line, {
-    x, y: y - index * (size + 2), size, font: page.__font, color: rgb(0.05,0.08,0.12),
-  }));
+  const safeWidth = Math.max(12, Math.min(maxWidth, page.getWidth() - x - 8));
+  let fittedSize = size;
+  let lines = wrapText(text, page.__font, fittedSize, safeWidth);
+  while (lines.length > maxLines && fittedSize > 5) {
+    fittedSize = Math.max(5, fittedSize - 0.5);
+    lines = wrapText(text, page.__font, fittedSize, safeWidth);
+  }
+  if (lines.length > maxLines) {
+    lines = lines.slice(0, maxLines);
+    let last = lines[maxLines - 1] || "";
+    while (last && page.__font.widthOfTextAtSize(last + "…", fittedSize) > safeWidth) last = last.slice(0, -1);
+    lines[maxLines - 1] = last + "…";
+    if (Array.isArray(page.__overflow)) page.__overflow.push({ key, label: labels[key] || key, text });
+  }
+  lines.forEach((line, index) => {
+    const baseline = y - index * (fittedSize + 2);
+    const textWidth = Math.min(safeWidth, page.__font.widthOfTextAtSize(line, fittedSize) + 2);
+    page.drawRectangle({ x: x - 1, y: baseline - 2, width: textWidth, height: fittedSize + 3, color: rgb(1,1,1) });
+    page.drawText(line, { x, y: baseline, size: fittedSize, font: page.__font, color: rgb(0.05,0.08,0.12) });
+  });
+};
+
+const drawTableCell = (page: any, key: string, value: string, x: number, y: number, maxWidth: number) => {
+  const full = String(value || "").trim();
+  if (!full) return;
+  let size = 6.5;
+  while (size > 4.5 && page.__font.widthOfTextAtSize(full, size) > maxWidth) size = Math.max(4.5, size - 0.25);
+  let shown = full;
+  if (page.__font.widthOfTextAtSize(shown, size) > maxWidth) {
+    while (shown && page.__font.widthOfTextAtSize(shown + "…", size) > maxWidth) shown = shown.slice(0, -1);
+    shown += "…";
+    if (Array.isArray(page.__overflow)) page.__overflow.push({ key, label: labels[key] || key, text: full });
+  }
+  const textWidth = Math.min(maxWidth, page.__font.widthOfTextAtSize(shown, size) + 2);
+  page.drawRectangle({ x: x - 1, y: y - 2, width: textWidth, height: size + 3, color: rgb(1,1,1) });
+  page.drawText(shown, { x, y, size, font: page.__font, color: rgb(0.05,0.08,0.12) });
 };
 
 const markYesNo = (page: any, data: Record<string, unknown>, key: string, yesX: number, noX: number, y: number) => {
   const value = String(data[key] || "").toLowerCase();
   if (value === "yes" || value === "ya" || value === "true") {
-    page.drawText("X", { x: yesX, y, size: 9, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+    page.drawText("X", { x: yesX - 11, y, size: 8, font: page.__bold, color: rgb(0.05,0.08,0.12) });
   } else if (value === "no" || value === "tidak" || value === "false") {
-    page.drawText("X", { x: noX, y, size: 9, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+    page.drawText("X", { x: noX - 11, y, size: 8, font: page.__bold, color: rgb(0.05,0.08,0.12) });
   }
 };
 const markYesNoGpa = (page: any, data: Record<string, unknown>, key: string, yesY: number, noY: number) => {
   const value = String(data[key] || "").toLowerCase();
   if (value === "yes" || value === "ya" || value === "true") {
-    page.drawText("X", { x: 526, y: yesY, size: 8, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+    page.drawText("X", { x: 510, y: yesY, size: 8, font: page.__bold, color: rgb(0.05,0.08,0.12) });
   } else if (value === "no" || value === "tidak" || value === "false") {
-    page.drawText("X", { x: 526, y: noY, size: 8, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+    page.drawText("X", { x: 510, y: noY, size: 8, font: page.__bold, color: rgb(0.05,0.08,0.12) });
   }
 };
 
@@ -305,9 +350,11 @@ const overlayOriginalForm = (
   stampImage?: any,
 ) => {
   const pages = pdf.getPages();
+  const overflowItems: Array<{ key: string; label: string; text: string }> = [];
   for (const p of pages) {
     (p as any).__font = (pdf as any).__font;
     (p as any).__bold = (pdf as any).__bold;
+    (p as any).__overflow = overflowItems;
   }
   const page = (n: number) => pages[coverPages + n - 1];
 
@@ -317,13 +364,13 @@ const overlayOriginalForm = (
       drawField(p1,data,"proposalDate",515,747,62,8,1);
       drawField(p1,data,"companyName",112,481,420,8,1);
       drawField(p1,data,"establishedDate",165,423,160,8,1);
-      drawField(p1,data,"businessRegistrationNo",270,447,270,8,1);
+      drawField(p1,data,"businessRegistrationNo",275,447,265,8,1);
       drawField(p1,data,"headOfficeAddress",150,401,400,7,2);
-      drawField(p1,data,"branchAddresses",150,353,400,7,2);
+      drawField(p1,data,"branchAddresses",160,353,390,7,2);
       markYesNo(p1,data,"kdnLicensed",518,552,306);
       drawField(p1,data,"kdnLicenseNo",45,286,260,7,1);
       drawField(p1,data,"kdnLicenseExpiry",320,286,200,7,1);
-      drawField(p1,data,"coverFrom",165,264,95,8,1);
+      drawField(p1,data,"coverFrom",170,264,90,8,1);
       drawField(p1,data,"coverTo",290,264,95,8,1);
       drawField(p1,data,"staffDirector",235,205,60,8,1);
       drawField(p1,data,"staffManagers",235,178,60,8,1);
@@ -364,7 +411,7 @@ const overlayOriginalForm = (
       markYesNo(p3,data,"outsourcing",518,552,364);
       drawField(p3,data,"indemnityOneClaim",370,295,75,7,1);
       drawField(p3,data,"indemnityAggregate",370,274,75,7,1);
-      drawField(p3,data,"excessOneClaim",175,228,75,7,1);
+      drawField(p3,data,"excessOneClaim",180,228,70,7,1);
       drawField(p3,data,"excessAggregate",175,207,75,7,1);
       drawField(p3,data,"claimsLastFiveYears",235,178,300,7,3);
       markYesNo(p3,data,"disciplinaryProceedings",518,552,187.66);
@@ -401,12 +448,12 @@ const overlayOriginalForm = (
       drawField(p1,data,"insuranceTo",390,297,100,8,1);
       drawField(p1,data,"postcode",450,396,90,8,1);
       markYesNo(p1,data,"gstRegistrant",186,221,251);
-      drawField(p1,data,"gstRegistrationNo",185,222,150,7,1);
+      drawField(p1,data,"gstRegistrationNo",215,222,120,7,1);
       drawField(p1,data,"gstRegistrationDate",410,222,110,7,1);
-      drawField(p1,data,"gstTerminationDate",250,203,270,7,1);
+      drawField(p1,data,"gstTerminationDate",315,203,205,7,1);
       const purpose = String(data.purchasePurpose || "").toLowerCase();
-      if (purpose.includes("personal")) p1.drawText("X",{x:186,y:183,size:9,font:p1.__bold});
-      if (purpose.includes("business")) p1.drawText("X",{x:274,y:183,size:9,font:p1.__bold});
+      if (purpose.includes("personal")) p1.drawText("X",{x:175,y:183,size:8,font:p1.__bold});
+      if (purpose.includes("business")) p1.drawText("X",{x:263,y:183,size:8,font:p1.__bold});
     }
     if (p2) {
       drawField(p2,data,"premisesDescription",220,787,330,7,3);
@@ -437,7 +484,7 @@ const overlayOriginalForm = (
       drawField(p3,data,"indemnityOneAccident",250,777,260,8,1);
       drawField(p3,data,"indemnityPolicyTerm",250,739,260,8,1);
       drawField(p3,data,"projectTitleDetails",190,700,350,7,3);
-      drawField(p3,data,"proposalDate",220,459.56,180,7,1);
+      drawField(p3,data,"proposalDate",240,459.56,160,7,1);
       drawField(p3,data,"proposerName",140,439,140,8,1);
       drawField(p3,data,"proposerDesignation",90,356.64,160,8,1);
       markCheckbox(p3,data,"declarationAccepted",31,535.77);
@@ -454,7 +501,7 @@ const overlayOriginalForm = (
       drawField(p1,data,"companyName",105,178,430,8,1);
       drawField(p1,data,"companyRegistrationNo",205,152,100,7,1);
       drawField(p1,data,"sstRegistrationNo",400,152,145,7,1);
-      drawField(p1,data,"companyAddress",105,112,430,7,3);
+      drawField(p1,data,"companyAddress",105,90,430,7,2);
       drawField(p1,data,"postcode",90,72,110,8,1);
       drawField(p1,data,"telephone",390,72,150,8,1);
       drawField(p1,data,"email",90,51,190,8,1);
@@ -464,13 +511,13 @@ const overlayOriginalForm = (
     if (p2) {
       drawField(p2,data,"subsidiaries",60,495,470,7,3);
       const separate = String(data.separateBilling || "").toLowerCase();
-      if (separate === "yes" || separate === "ya") p2.drawText("X",{x:221,y:586,size:9,font:p2.__bold});
-      if (separate === "no" || separate === "tidak") p2.drawText("X",{x:410,y:586,size:9,font:p2.__bold});
+      if (separate === "yes" || separate === "ya") p2.drawText("X",{x:205,y:586,size:8,font:p2.__bold});
+      if (separate === "no" || separate === "tidak") p2.drawText("X",{x:394,y:586,size:8,font:p2.__bold});
       markYesNoGpa(p2,data,"generalQuestion1",285,273);
       markYesNoGpa(p2,data,"generalQuestion2",237,225);
       markYesNoGpa(p2,data,"generalQuestion3",208,196);
       markYesNoGpa(p2,data,"generalQuestion4",180,168);
-      drawField(p2,data,"generalQuestionDetails",80,114,460,4,4);
+      drawField(p2,data,"generalQuestionDetails",32,95,510,6.5,3);
       drawField(p2,data,"contactPerson1Name",150,805,140,7,1);
       drawField(p2,data,"contactPerson1Designation",355,805,160,7,1);
       drawField(p2,data,"contactPerson1Phone",355,763,160,7,1);
@@ -483,12 +530,16 @@ const overlayOriginalForm = (
     if (p3) {
       drawField(p3,data,"witnessName",90,500.33,260,7,1);
       drawField(p3,data,"witnessLocation",465,427.66,30,7,1);
-      drawField(p3,data,"witnessDate",500,427.66,60,7,1);
-      drawField(p3,data,"authorizedOfficerName",235,398.86,160,7,1);
-      drawField(p3,data,"authorizedOfficerDesignation",255,379.66,180,7,1);
+      drawField(p3,data,"witnessDate",494,427.66,60,7,1);
+      drawField(p3,data,"authorizedOfficerName",238,398.86,157,7,1);
+      drawField(p3,data,"authorizedOfficerDesignation",260,379.66,175,7,1);
       drawField(p3,data,"agentNameCode",125,324,250,7,1);
       drawField(p3,data,"premiumAmount",175,235,100,8,1);
-      drawField(p3,data,"paymentMethod",80,127,180,7,1);
+      const payment = String(data.paymentMethod || "").toLowerCase().replace(/\s+/g, " ");
+      if (payment.includes("online")) p3.drawText("X",{x:31,y:127,size:8,font:p3.__bold});
+      else if (payment.includes("credit") || payment.includes("debit")) p3.drawText("X",{x:31,y:112,size:8,font:p3.__bold});
+      else if (payment.includes("cash") || payment.includes("tunai")) p3.drawText("X",{x:98,y:210,size:8,font:p3.__bold});
+      else if (payment.includes("cheque") || payment.includes("cek")) p3.drawText("X",{x:143,y:210,size:8,font:p3.__bold});
       drawField(p3,data,"bank",220,184,90,7,1);
       drawField(p3,data,"chequeNo",360,184,90,7,1);
       drawField(p3,data,"chequeAmount",485,184,70,7,1);
@@ -498,16 +549,51 @@ const overlayOriginalForm = (
       drawImageInBox(p3,stampImage,430,480,105,55);
     }
     if (p7 && typeof data.insuredPersons === "string") {
-      const rows = data.insuredPersons.split(/\r?\n/).filter(Boolean).slice(0, 8);
-      const columns = [97,230,326,390,446,486,588,646,674,763];
+      const allRows = data.insuredPersons.split(/\r?\n/).filter(Boolean);
+      const rows = allRows.slice(0, 8);
+      // Official table order: Name, NRIC, DOB, Gender, Plan, Occupation, Class, Nationality, Benefits, Premium.
+      const columns = [
+        { x: 97, w: 125 }, { x: 230, w: 92 }, { x: 326, w: 58 }, { x: 447, w: 32 },
+        { x: 647, w: 34 }, { x: 487, w: 96 }, { x: 588, w: 45 }, { x: 391, w: 52 },
+        { x: 675, w: 80 }, { x: 763, w: 65 },
+      ];
       const yStart = 485;
       rows.forEach((row, rowIndex) => {
         const cells = row.split("|").map((v) => v.trim());
         const y = yStart - rowIndex * 27;
         cells.slice(0, columns.length).forEach((cell, i) => {
-          if (cell) p7.drawText(cell.slice(0, 28), { x: columns[i], y, size: 6.5, font: p7.__font });
+          if (cell) drawTableCell(p7, "insuredPersons", cell, columns[i].x, y, columns[i].w);
         });
       });
+      if (allRows.length > 8 && Array.isArray(p7.__overflow)) {
+        p7.__overflow.push({ key: "insuredPersons", label: labels.insuredPersons, text: allRows.slice(8).join("\n") });
+      }
+    }
+  }
+
+  // Keep full answers that cannot fit safely in the original boxes on a continuation sheet.
+  if (overflowItems.length) {
+    let continuation = pdf.addPage([595.28, 841.89]);
+    let cursorY = 790;
+    const addContinuationPage = () => { continuation = pdf.addPage([595.28, 841.89]); cursorY = 790; };
+    continuation.drawText("CONTINUATION OF ANSWERS / LAMPIRAN JAWAPAN", {
+      x: 42, y: cursorY, size: 12, font: (pdf as any).__bold, color: rgb(0.12,0.16,0.22),
+    });
+    cursorY -= 28;
+    for (const item of overflowItems) {
+      const labelLines = wrapText(item.label, (pdf as any).__bold, 9, 510);
+      const valueLines = wrapText(item.text, (pdf as any).__font, 8, 510);
+      if (cursorY < 75 + (labelLines.length + valueLines.length) * 11) addContinuationPage();
+      for (const line of labelLines) {
+        continuation.drawText(line, { x: 42, y: cursorY, size: 9, font: (pdf as any).__bold });
+        cursorY -= 12;
+      }
+      for (const line of valueLines) {
+        if (cursorY < 55) addContinuationPage();
+        continuation.drawText(line, { x: 42, y: cursorY, size: 8, font: (pdf as any).__font });
+        cursorY -= 11;
+      }
+      cursorY -= 8;
     }
   }
 };
@@ -527,7 +613,8 @@ Deno.serve(async (req: Request) => {
   const applicationId = typeof body.applicationId === "string" ? body.applicationId : "";
   const action = String(body.action || "finalize");
   if (!/^[0-9a-f-]{36}$/i.test(applicationId)) return json(400, { ok: false, code: "INVALID_APPLICATION_ID" });
-  if (!["finalize", "download"].includes(action)) return json(400, { ok: false, code: "INVALID_ACTION" });
+  if (!["finalize", "download", "regenerate"].includes(action)) return json(400, { ok: false, code: "INVALID_ACTION" });
+  if (action === "regenerate" && !isServiceRole) return json(403, { ok: false, code: "INTERNAL_ONLY" });
 
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
   let actorId: string | null = null;
@@ -555,18 +642,42 @@ Deno.serve(async (req: Request) => {
   }
 
   if (action === "download") {
-    const { data: document } = await admin.from("application_documents")
+    const lookup = async () => admin.from("application_documents")
       .select("storage_bucket,storage_path,original_filename")
       .eq("application_id", application.id).eq("document_type", "completed_form_pdf")
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (!document) return json(404, { ok: false, code: "PDF_NOT_FOUND" });
-    const { data: signed, error: signedError } = await admin.storage.from(document.storage_bucket)
-      .createSignedUrl(document.storage_path, 3600);
+    let { data: document, error: lookupError } = await lookup();
+    if (lookupError) return json(500, { ok: false, code: "PDF_METADATA_LOOKUP_FAILED" });
+    let signed: any = null;
+    let signedError: any = null;
+    if (document) {
+      const result = await admin.storage.from(document.storage_bucket).createSignedUrl(document.storage_path, 3600);
+      signed = result.data; signedError = result.error;
+    }
+    if (!document || signedError || !signed?.signedUrl || !document.original_filename?.endsWith("-completed" + PDF_RENDER_SUFFIX + ".pdf")) {
+      const recoveryResponse = await fetch(url + "/functions/v1/application-finalize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: anon, "x-oneform-internal": service },
+        body: JSON.stringify({ applicationId, action: "regenerate" }),
+      });
+      const recovery = await recoveryResponse.json().catch(() => ({}));
+      if (!recoveryResponse.ok || recovery.ok !== true || recovery.pdfReady !== true) {
+        const status = recovery.code === "APPLICATION_NOT_SUBMITTED" ? 409 : 503;
+        return json(status, { ok: false, code: recovery.code || "PDF_REGENERATION_FAILED" });
+      }
+      const retry = await lookup();
+      document = retry.data;
+      if (retry.error || !document) return json(503, { ok: false, code: "PDF_REGENERATION_FAILED" });
+      const result = await admin.storage.from(document.storage_bucket).createSignedUrl(document.storage_path, 3600);
+      signed = result.data; signedError = result.error;
+    }
     if (signedError || !signed?.signedUrl) return json(500, { ok: false, code: "PDF_LINK_FAILED" });
-    return json(200, { ok: true, url: signed.signedUrl, fileName: document.original_filename });
+    return json(200, { ok: true, url: signed.signedUrl, fileName: document.original_filename.replace("-completed" + PDF_RENDER_SUFFIX + ".pdf", "-completed.pdf") });
   }
 
-  if (!["submitted", "email_queued", "delivery_failed", "email_sent"].includes(application.status)) {
+  const finalizable = ["submitted", "email_queued", "delivery_failed", "email_sent"];
+  const regenerable = [...finalizable, "under_review", "needs_correction", "approved_by_agent", "hq_acknowledged", "hq_reference_received", "closed"];
+  if (action === "regenerate" ? !regenerable.includes(application.status) : !finalizable.includes(application.status)) {
     return json(409, { ok: false, code: "APPLICATION_NOT_SUBMITTED" });
   }
 
@@ -628,17 +739,15 @@ Deno.serve(async (req: Request) => {
     overlayOriginalForm(pdf, formType, formData, 0, signatureImage, stampImage);
     const pdfBytes = await pdf.save();
     const bucket = "private-application-files";
-    const storagePath = application.id + "/completed_form_" + application.reference_no + ".pdf";
+    const storagePath = application.id + "/completed_form_" + application.reference_no + PDF_RENDER_SUFFIX + ".pdf";
     const { data: existing } = await admin.from("application_documents")
       .select("id,storage_bucket,storage_path")
       .eq("application_id", application.id).eq("document_type", "completed_form_pdf")
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
 
     let documentId: string;
-    if (existing) {
-      await admin.storage.from(existing.storage_bucket).remove([existing.storage_path]);
-      await admin.from("application_documents").delete().eq("id", existing.id);
-    }
+    // Upload the new renderer version first. Keep the previous working PDF until
+    // both the new object and its metadata row have been committed successfully.
     const { error: uploadError } = await admin.storage.from(bucket).upload(storagePath, pdfBytes, {
       contentType: "application/pdf",
       upsert: true,
@@ -651,7 +760,7 @@ Deno.serve(async (req: Request) => {
       document_type: "completed_form_pdf",
       storage_bucket: bucket,
       storage_path: storagePath,
-      original_filename: application.reference_no + "-" + formType + "-completed.pdf",
+      original_filename: application.reference_no + "-" + formType + "-completed" + PDF_RENDER_SUFFIX + ".pdf",
       mime_type: "application/pdf",
       byte_size: pdfBytes.byteLength,
       sha256: await sha256(new Uint8Array(pdfBytes)),
@@ -659,6 +768,12 @@ Deno.serve(async (req: Request) => {
     }).select("id").single();
     if (docError || !doc) throw new Error("PDF_METADATA_FAILED");
     documentId = doc.id;
+    if (existing) {
+      if (existing.storage_bucket !== bucket || existing.storage_path !== storagePath) {
+        await admin.storage.from(existing.storage_bucket).remove([existing.storage_path]);
+      }
+      await admin.from("application_documents").delete().eq("id", existing.id);
+    }
 
     const hqEmail = Deno.env.get("HQ_EMAIL") || "terakinabalu@gmail.com";
     const sender = Deno.env.get("GMAIL_SENDER") || "mymegasafe.security@gmail.com";
@@ -694,14 +809,17 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    await admin.from("applications").update({ status: "email_queued", updated_at: new Date().toISOString() })
-      .eq("id", application.id);
+    if (action !== "regenerate") {
+      await admin.from("applications").update({ status: "email_queued", updated_at: new Date().toISOString() })
+        .eq("id", application.id);
+    }
     await admin.from("application_events").insert({
       application_id: application.id,
       actor_type: "system",
-      event_type: "pdf_generated_email_queued",
-      metadata: { document_id: documentId, submission_id: submissionId },
+      event_type: action === "regenerate" ? "pdf_regenerated_on_download" : "pdf_generated_email_queued",
+      metadata: { document_id: documentId, regenerated: action === "regenerate" },
     });
+    if (action === "regenerate") return json(200, { ok: true, pdfReady: true, recovered: true });
 
     const gmailReady = Boolean(
       Deno.env.get("GOOGLE_CLIENT_ID") &&
@@ -730,8 +848,10 @@ Deno.serve(async (req: Request) => {
     });
   } catch (error) {
     console.error("application finalize failed", error instanceof Error ? error.message : "UNKNOWN");
-    await admin.from("applications").update({ status: "delivery_failed", updated_at: new Date().toISOString() })
-      .eq("id", application.id);
+    if (action !== "regenerate") {
+      await admin.from("applications").update({ status: "delivery_failed", updated_at: new Date().toISOString() })
+        .eq("id", application.id);
+    }
     await admin.from("application_events").insert({
       application_id: application.id,
       actor_type: "system",

@@ -22,6 +22,8 @@ const sha256Bytes = async (value: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", value)));
 
 const validType = (value: unknown) => ["PI", "PL", "GPA"].includes(String(value));
+const PDF_RENDER_VERSION = "4";
+const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 const validPayload = (value: unknown) =>
   value !== null && typeof value === "object" && !Array.isArray(value)
   && JSON.stringify(value).length <= 200_000;
@@ -36,7 +38,7 @@ const validMagic = (bytes: Uint8Array, mime: string) => {
   return false;
 };
 
-const invokeFinalize = async (url: string, anon: string, service: string, applicationId: string) => {
+const invokeFinalize = async (url: string, anon: string, service: string, applicationId: string, action = "finalize") => {
   const response = await fetch(url + "/functions/v1/application-finalize", {
     method: "POST",
     headers: {
@@ -44,7 +46,7 @@ const invokeFinalize = async (url: string, anon: string, service: string, applic
       apikey: anon,
       "x-oneform-internal": service,
     },
-    body: JSON.stringify({ applicationId }),
+    body: JSON.stringify({ applicationId, action }),
   });
   const result = await response.json().catch(() => ({}));
   return { ok: response.ok && result.ok === true, status: response.status, result };
@@ -263,7 +265,7 @@ Deno.serve(async (req: Request) => {
       .limit(1).maybeSingle();
     if (!document) {
       // Recover older submitted applications whose PDF generation did not finish.
-      const regenerated = await invokeFinalize(url, anon, service, application.id);
+      const regenerated = await invokeFinalize(url, anon, service, application.id, "regenerate");
       if (!regenerated.ok || regenerated.result?.pdfReady !== true) {
         console.error("customer PDF regeneration failed", regenerated.result?.code || regenerated.status);
         return json(503, { ok: false, code: "PDF_GENERATION_FAILED" });
@@ -278,10 +280,25 @@ Deno.serve(async (req: Request) => {
       document = retry.data;
     }
     if (!document) return json(503, { ok: false, code: "PDF_GENERATION_FAILED" });
-    const { data: signed, error: signedError } = await admin.storage
+    let { data: signed, error: signedError } = await admin.storage
       .from(document.storage_bucket).createSignedUrl(document.storage_path, 3600);
+    if (signedError || !signed?.signedUrl || !document.original_filename?.endsWith("-completed" + PDF_RENDER_SUFFIX + ".pdf")) {
+      const regenerated = await invokeFinalize(url, anon, service, application.id, "regenerate");
+      if (!regenerated.ok || regenerated.result?.pdfReady !== true) {
+        return json(503, { ok: false, code: regenerated.result?.code || "PDF_GENERATION_FAILED" });
+      }
+      const retry = await admin.from("application_documents")
+        .select("storage_bucket,storage_path,original_filename")
+        .eq("application_id", application.id)
+        .eq("document_type", "completed_form_pdf")
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (retry.error || !retry.data) return json(503, { ok: false, code: "PDF_GENERATION_FAILED" });
+      document = retry.data;
+      const second = await admin.storage.from(document.storage_bucket).createSignedUrl(document.storage_path, 3600);
+      signed = second.data; signedError = second.error;
+    }
     if (signedError || !signed?.signedUrl) return json(500, { ok: false, code: "PDF_LINK_FAILED" });
-    return json(200, { ok: true, url: signed.signedUrl, fileName: document.original_filename });
+    return json(200, { ok: true, url: signed.signedUrl, fileName: document.original_filename.replace("-completed" + PDF_RENDER_SUFFIX + ".pdf", "-completed.pdf") });
   }
 
   if (!["draft", "needs_correction"].includes(application.status)) {
