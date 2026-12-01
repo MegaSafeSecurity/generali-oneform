@@ -240,7 +240,7 @@
       const pdf = !archived && ["submitted","under_review","needs_correction","approved_by_agent","email_queued","email_sent","delivery_failed","hq_acknowledged","hq_reference_received","closed"].includes(status)
         ? '<button class="row-pdf" type="button" data-app-pdf="' + safeText(row.id) + '">PDF</button>' : "";
       const edit = !archived && status !== "closed" && status !== "email_queued"
-        ? '<button class="row-btn neutral" type="button" data-app-edit="' + safeText(row.id) + '">' + formText("Edit / Pembetulan","Edit / Correction") + '</button>' : "";
+        ? '<button class="row-btn neutral" type="button" data-app-edit="' + safeText(row.id) + '" data-app-status="' + safeText(status) + '">' + formText("Edit / Pembetulan","Edit / Correction") + '</button>' : "";
       const archive = !archived
         ? '<button class="row-btn neutral" type="button" data-app-archive="' + safeText(row.id) + '">' + formText("Padam (Arkib)","Delete (Archive)") + '</button>'
         : '<button class="row-btn neutral" type="button" data-app-restore="' + safeText(row.id) + '">' + formText("Pulihkan","Restore") + '</button>';
@@ -281,7 +281,20 @@
       } else if (editButton) {
         editButton.disabled = true;
         try {
-          const result = await customerPortalRequest({ action: "create_correction_link", applicationId: editButton.dataset.appEdit }, session.access_token);
+          const applicationId = editButton.dataset.appEdit;
+          if (["draft", "needs_correction"].includes(editButton.dataset.appStatus)) {
+            const result = await customerPortalRequest({ action: "staff_load", applicationId }, session.access_token);
+            customerState = {
+              token: null, staffEdit: true, applicationId,
+              formType: result.formType, formData: result.formData || {},
+              customerEmail: result.customerEmail || "", referenceNo: result.referenceNo,
+              editable: true, status: result.status,
+            };
+            renderCustomerForm();
+            notify(formText("Mod suntingan staf dibuka. Simpan perubahan selepas selesai.", "Staff edit mode opened. Save your changes when finished."));
+            return;
+          }
+          const result = await customerPortalRequest({ action: "create_correction_link", applicationId }, session.access_token);
           const url = location.origin + location.pathname + "#customer=" + result.token;
           $("guestUrl").value = url;
           $("linkResult").classList.remove("hidden");
@@ -670,7 +683,9 @@
     if (!schema) return notify("Definisi borang tidak ditemui. Sila hubungi HQ.");
     const translatedTitle = formTitleLabel(customerState.formType, schema.title);
     $("formTitle").textContent = translatedTitle;
-    $("formSubtitle").textContent = formText("Rujukan ", "Reference ") + customerState.referenceNo + formText(" · Sila lengkapkan semua maklumat yang berkenaan.", " · Complete all applicable information.");
+    $("formSubtitle").textContent = customerState.staffEdit
+      ? formText("Suntingan staf · Rujukan ", "Staff edit · Reference ") + customerState.referenceNo
+      : formText("Rujukan ", "Reference ") + customerState.referenceNo + formText(" · Sila lengkapkan semua maklumat yang berkenaan.", " · Complete all applicable information.");
     $("stepEyebrow").textContent = formText("BORANG PELANGGAN", "CUSTOMER FORM");
     $("stepTitle").textContent = translatedTitle;
     $("stepDescription").textContent = formText("Maklumat disimpan dengan pautan selamat. Medan bertanda * wajib diisi.", "Your information is saved using a secure link. Fields marked * are required.");
@@ -743,6 +758,12 @@
       list.append(dt, dd);
     });
     host.appendChild(list);
+    const staffEdit = Boolean(customerState.staffEdit);
+    document.querySelectorAll("#reviewView .signature-grid, #reviewView .document-library-upload, #reviewView .consent, #reviewView #downloadPdfReview")
+      .forEach((element) => element.classList.toggle("hidden", staffEdit));
+    $("submitApplication").textContent = staffEdit
+      ? formText("Simpan perubahan", "Save changes")
+      : formText("Hantar permohonan", "Submit application");
     showOnly("reviewView");
   };
 
@@ -810,6 +831,15 @@
   };
 
   const saveCustomer = async () => {
+    if (customerState.staffEdit) {
+      await customerPortalRequest({
+        action: "staff_save",
+        applicationId: customerState.applicationId,
+        formData: customerState.formData,
+        customerEmail: customerState.customerEmail,
+      }, session.access_token);
+      return;
+    }
     await customerPortalRequest({
       action: "save",
       token: customerState.token,
@@ -819,6 +849,14 @@
   };
 
   const submitCustomer = async () => {
+    if (customerState.staffEdit) {
+      await saveCustomer();
+      notify(formText("Perubahan berjaya disimpan.", "Changes saved successfully."));
+      customerState = null;
+      showOnly("dashView");
+      await loadApplications();
+      return;
+    }
     if (!$("confirmAccuracy")?.checked) throw new Error("Sila sahkan pengakuan sebelum menghantar.");
     await uploadReviewFiles();
     const result = await customerPortalRequest({
@@ -945,7 +983,13 @@
     catch (error) { notify(error.message); }
   });
   $("backForm")?.addEventListener("click", () => showOnly("formView"));
-  $("backHome")?.addEventListener("click", () => showOnly("custHomeView"));
+  $("backHome")?.addEventListener("click", async () => {
+    if (customerState?.staffEdit) {
+      customerState = null;
+      showOnly("dashView");
+      try { await loadApplications(); } catch (error) { notify(error.message); }
+    } else showOnly("custHomeView");
+  });
   $("submitApplication")?.addEventListener("click", async () => {
     const button = $("submitApplication"); button.disabled = true;
     try { await submitCustomer(); }
