@@ -144,6 +144,88 @@ Deno.serve(async (req: Request) => {
     return json(200, { ok: true, referenceNo: ownedApp.reference_no, documents });
   }
 
+  // Staff correction links and reversible application archiving.
+  if (["create_correction_link", "archive_application", "restore_application"].includes(action)) {
+    const authorization = req.headers.get("Authorization") || "";
+    if (!authorization.startsWith("Bearer ")) return json(401, { ok: false, code: "AUTH_REQUIRED" });
+    const authClient = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: userData, error: userError } = await authClient.auth.getUser(authorization.slice(7));
+    if (userError || !userData.user) return json(401, { ok: false, code: "INVALID_SESSION" });
+    const { data: staff, error: staffError } = await admin.from("profiles")
+      .select("id,role,is_active").eq("id", userData.user.id).maybeSingle();
+    if (staffError || !staff || !staff.is_active || !["admin", "agent"].includes(staff.role)) {
+      return json(403, { ok: false, code: "STAFF_ACCESS_REQUIRED" });
+    }
+    const applicationId = String(body.applicationId || "");
+    if (!/^[0-9a-f-]{36}$/i.test(applicationId)) return json(400, { ok: false, code: "INVALID_APPLICATION_ID" });
+    let appQuery = admin.from("applications")
+      .select("id,agent_id,reference_no,status,archived_at").eq("id", applicationId);
+    if (staff.role !== "admin") appQuery = appQuery.eq("agent_id", staff.id);
+    const { data: application, error: appError } = await appQuery.maybeSingle();
+    if (appError || !application) return json(404, { ok: false, code: "APPLICATION_NOT_FOUND" });
+
+    if (action === "create_correction_link") {
+      if (application.archived_at) return json(409, { ok: false, code: "APPLICATION_ARCHIVED" });
+      if (application.status === "closed" || application.status === "email_queued") {
+        return json(409, { ok: false, code: "APPLICATION_NOT_READY_FOR_CORRECTION" });
+      }
+      const rawToken = hex(crypto.getRandomValues(new Uint8Array(32)));
+      const tokenHash = await sha256(rawToken);
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const now = new Date().toISOString();
+      const { error: revokeError } = await admin.from("guest_links")
+        .update({ revoked_at: now }).eq("application_id", application.id).is("revoked_at", null);
+      if (revokeError) return json(500, { ok: false, code: "OLD_LINK_REVOCATION_FAILED" });
+      const { error: linkError } = await admin.from("guest_links").insert({
+        application_id: application.id, token_hash: tokenHash, expires_at: expiresAt, max_uses: 1, use_count: 0,
+      });
+      if (linkError) return json(500, { ok: false, code: "CORRECTION_LINK_CREATE_FAILED" });
+      const { error: updateError } = await admin.from("applications").update({
+        status: "needs_correction", updated_at: now,
+      }).eq("id", application.id);
+      if (updateError) {
+        await admin.from("guest_links").update({ revoked_at: new Date().toISOString() })
+          .eq("application_id", application.id).eq("token_hash", tokenHash);
+        return json(500, { ok: false, code: "CORRECTION_STATUS_UPDATE_FAILED" });
+      }
+      await admin.from("application_events").insert({
+        application_id: application.id, actor_id: staff.id,
+        actor_type: staff.role, event_type: "customer_correction_link_created",
+        metadata: { expires_at: expiresAt, previous_status: application.status },
+      });
+      return json(201, { ok: true, token: rawToken, referenceNo: application.reference_no, expiresAt });
+    }
+
+    if (action === "archive_application") {
+      if (application.archived_at) return json(200, { ok: true, archived: true, alreadyArchived: true });
+      const now = new Date().toISOString();
+      const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 200) : null;
+      const { error: archiveError } = await admin.from("applications").update({
+        archived_at: now, archived_by: staff.id, archive_reason: reason, updated_at: now,
+      }).eq("id", application.id).is("archived_at", null);
+      if (archiveError) return json(500, { ok: false, code: "APPLICATION_ARCHIVE_FAILED" });
+      const { error: revokeError } = await admin.from("guest_links").update({ revoked_at: now })
+        .eq("application_id", application.id).is("revoked_at", null);
+      if (revokeError) return json(500, { ok: false, code: "APPLICATION_ARCHIVED_LINK_REVOCATION_FAILED" });
+      await admin.from("application_events").insert({
+        application_id: application.id, actor_id: staff.id, actor_type: staff.role,
+        event_type: "application_archived", metadata: { reason },
+      });
+      return json(200, { ok: true, archived: true });
+    }
+
+    if (!application.archived_at) return json(409, { ok: false, code: "APPLICATION_NOT_ARCHIVED" });
+    const { error: restoreError } = await admin.from("applications").update({
+      archived_at: null, archived_by: null, archive_reason: null, updated_at: new Date().toISOString(),
+    }).eq("id", application.id);
+    if (restoreError) return json(500, { ok: false, code: "APPLICATION_RESTORE_FAILED" });
+    await admin.from("application_events").insert({
+      application_id: application.id, actor_id: staff.id, actor_type: staff.role,
+      event_type: "application_restored", metadata: {},
+    });
+    return json(200, { ok: true, archived: false });
+  }
+
   // Agent/HQ creates a draft and a single-use capability link.
   if (action === "create") {
     const authorization = req.headers.get("Authorization") || "";
@@ -233,9 +315,10 @@ Deno.serve(async (req: Request) => {
   }
 
   const { data: application, error: appError } = await admin.from("applications")
-    .select("id,reference_no,insurance_type,form_data,status,customer_email,updated_at")
+    .select("id,reference_no,insurance_type,form_data,status,customer_email,updated_at,archived_at")
     .eq("id", link.application_id).maybeSingle();
   if (appError || !application) return json(404, { ok: false, code: "APPLICATION_NOT_FOUND" });
+  if (application.archived_at) return json(410, { ok: false, code: "APPLICATION_ARCHIVED" });
 
   if (action === "load") {
     const { data: docs } = await admin.from("application_documents")
