@@ -35,5 +35,7 @@ assert.ok(app.includes('data-app-restore='));
 assert.ok(app.includes('customerPortalRequest({ action: "create_correction_link"'));
 assert.ok(app.includes('customerPortalRequest({ action: "archive_application"'));
 assert.ok(app.includes('customerPortalRequest({ action: "restore_application"'));
+assert.ok(app.includes('formText("Buat pembetulan", "Make corrections")'));
+assert.ok(app.includes('formText("Pembetulan diminta · Sila semak dan kemas kini maklumat yang diperlukan.'));
 assert.ok(html.includes('id="tabArchived"'));
 console.log("PASS: correction links, staff role checks, reversible archive/restore and portal controls.");
