@@ -206,7 +206,12 @@ Deno.serve(async (req: Request) => {
       if (archiveError) return json(500, { ok: false, code: "APPLICATION_ARCHIVE_FAILED" });
       const { error: revokeError } = await admin.from("guest_links").update({ revoked_at: now })
         .eq("application_id", application.id).is("revoked_at", null);
-      if (revokeError) return json(500, { ok: false, code: "APPLICATION_ARCHIVED_LINK_REVOCATION_FAILED" });
+      if (revokeError) {
+        await admin.from("applications").update({
+          archived_at: null, archived_by: null, archive_reason: null, updated_at: new Date().toISOString(),
+        }).eq("id", application.id);
+        return json(500, { ok: false, code: "APPLICATION_ARCHIVED_LINK_REVOCATION_FAILED" });
+      }
       await admin.from("application_events").insert({
         application_id: application.id, actor_id: staff.id, actor_type: staff.role,
         event_type: "application_archived", metadata: { reason },
