@@ -288,7 +288,7 @@
               token: null, staffEdit: true, applicationId,
               formType: result.formType, formData: result.formData || {},
               customerEmail: result.customerEmail || "", referenceNo: result.referenceNo,
-              editable: true, status: result.status,
+              editable: true, status: result.status, updatedAt: result.updatedAt,
             };
             renderCustomerForm();
             notify(formText("Mod suntingan staf dibuka. Simpan perubahan selepas selesai.", "Staff edit mode opened. Save your changes when finished."));
@@ -452,6 +452,7 @@
         APPLICATION_NOT_ARCHIVED: currentLanguage === "en" ? "This application is not archived." : "Permohonan ini bukan dalam arkib.",
         STAFF_EDIT_NOT_ALLOWED: currentLanguage === "en" ? "This application cannot be edited directly in its current status. Use the customer correction link instead." : "Permohonan ini tidak boleh disunting terus dalam status semasa. Gunakan pautan pembetulan pelanggan.",
         STAFF_EDIT_SAVE_FAILED: currentLanguage === "en" ? "The changes could not be saved. Refresh and try again." : "Perubahan tidak dapat disimpan. Muat semula dan cuba lagi.",
+        STAFF_EDIT_CONFLICT: currentLanguage === "en" ? "This application was changed by another user. Reload it before editing again." : "Permohonan ini telah diubah oleh pengguna lain. Muat semula sebelum menyunting semula.",
         INVALID_FORM_DATA: currentLanguage === "en" ? "The form data is invalid." : "Maklumat borang tidak sah.",
         ACCOUNT_NOT_ACTIVE: "Akaun ejen belum aktif.",
         PDF_NOT_READY: currentLanguage === "en" ? "The application has not been submitted yet. Complete and submit the form first." : "Permohonan belum dihantar. Sila lengkapkan dan hantar borang dahulu.",
@@ -857,7 +858,9 @@
         applicationId: customerState.applicationId,
         formData: customerState.formData,
         customerEmail: customerState.customerEmail,
+        expectedUpdatedAt: customerState.updatedAt,
       }, session.access_token);
+      customerState.updatedAt = result.updatedAt;
       return;
     }
     await customerPortalRequest({

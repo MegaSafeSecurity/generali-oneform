@@ -159,7 +159,7 @@ Deno.serve(async (req: Request) => {
     const applicationId = String(body.applicationId || "");
     if (!/^[0-9a-f-]{36}$/i.test(applicationId)) return json(400, { ok: false, code: "INVALID_APPLICATION_ID" });
     let appQuery = admin.from("applications")
-      .select("id,agent_id,reference_no,status,archived_at,insurance_type,form_data,customer_email").eq("id", applicationId);
+      .select("id,agent_id,reference_no,status,archived_at,insurance_type,form_data,customer_email,updated_at").eq("id", applicationId);
     if (staff.role !== "admin") appQuery = appQuery.eq("agent_id", staff.id);
     const { data: application, error: appError } = await appQuery.maybeSingle();
     if (appError || !application) return json(404, { ok: false, code: "APPLICATION_NOT_FOUND" });
@@ -172,7 +172,7 @@ Deno.serve(async (req: Request) => {
       return json(200, {
         ok: true, referenceNo: application.reference_no, formType: application.insurance_type,
         formData: application.form_data || {}, customerEmail: application.customer_email || "",
-        status: application.status,
+        status: application.status, updatedAt: application.updated_at,
       });
     }
 
@@ -190,11 +190,15 @@ Deno.serve(async (req: Request) => {
         ...Object.keys(formData),
       ])).filter((key) => JSON.stringify(((application.form_data || {}) as Record<string, unknown>)[key]) !== JSON.stringify(formData[key]));
       if (application.customer_email !== customerEmail) changedFields.push("customerEmail");
+      const expectedUpdatedAt = typeof body.expectedUpdatedAt === "string" ? body.expectedUpdatedAt : "";
+      if (expectedUpdatedAt && expectedUpdatedAt !== application.updated_at) {
+        return json(409, { ok: false, code: "STAFF_EDIT_CONFLICT" });
+      }
       const now = new Date().toISOString();
       const { data: saved, error: saveError } = await admin.from("applications").update({
         form_data: formData, customer_email: customerEmail, updated_at: now,
-      }).eq("id", application.id).in("status", ["draft", "needs_correction"])
-        .select("id,updated_at").maybeSingle();
+      }).eq("id", application.id).eq("updated_at", application.updated_at)
+        .in("status", ["draft", "needs_correction"]).select("id,updated_at").maybeSingle();
       if (saveError || !saved) return json(409, { ok: false, code: "STAFF_EDIT_SAVE_FAILED" });
       if (changedFields.length) {
         const { error: eventError } = await admin.from("application_events").insert({
