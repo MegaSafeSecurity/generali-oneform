@@ -15,9 +15,9 @@ const json = (status: number, body: Record<string, unknown>) =>
 const hex = (bytes: Uint8Array) =>
   Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 const sha256 = async (bytes: Uint8Array) =>
-  hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
+  hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "4";
+const PDF_RENDER_VERSION = "6";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -270,61 +270,52 @@ const drawSummaryPages = async (target: PDFDocument, formType: string, reference
 };
 
 const drawField = (page: any, data: Record<string, unknown>, key: string, x: number, y: number,
-  maxWidth = 330, size = 8, maxLines = 2) => {
+  maxWidth = 330, _size = 9, maxLines = 2) => {
   const text = displayValue(data[key]);
   if (!text) return;
   const safeWidth = Math.max(12, Math.min(maxWidth, page.getWidth() - x - 8));
-  let fittedSize = size;
-  let lines = wrapText(text, page.__font, fittedSize, safeWidth);
-  while (lines.length > maxLines && fittedSize > 5) {
-    fittedSize = Math.max(5, fittedSize - 0.5);
-    lines = wrapText(text, page.__font, fittedSize, safeWidth);
+  // All entered answers use a consistent 9pt Helvetica face. Never paint a
+  // white rectangle: the official Generali artwork, labels and rules must stay visible.
+  const lines = wrapText(text, page.__font, 9, safeWidth);
+  const visibleLines = lines.slice(0, maxLines);
+  if (lines.length > maxLines && Array.isArray(page.__overflow)) {
+    page.__overflow.push({ key, label: labels[key] || key, text });
   }
-  if (lines.length > maxLines) {
-    lines = lines.slice(0, maxLines);
-    let last = lines[maxLines - 1] || "";
-    while (last && page.__font.widthOfTextAtSize(last + "…", fittedSize) > safeWidth) last = last.slice(0, -1);
-    lines[maxLines - 1] = last + "…";
-    if (Array.isArray(page.__overflow)) page.__overflow.push({ key, label: labels[key] || key, text });
-  }
-  lines.forEach((line, index) => {
-    const baseline = y - index * (fittedSize + 2);
-    const textWidth = Math.min(safeWidth, page.__font.widthOfTextAtSize(line, fittedSize) + 2);
-    page.drawRectangle({ x: x - 1, y: baseline - 2, width: textWidth, height: fittedSize + 3, color: rgb(1,1,1) });
-    page.drawText(line, { x, y: baseline, size: fittedSize, font: page.__font, color: rgb(0.05,0.08,0.12) });
+  visibleLines.forEach((line, index) => {
+    const baseline = y - index * 11;
+    page.drawText(line, { x, y: baseline, size: 9, font: page.__font, color: rgb(0.05,0.08,0.12) });
   });
 };
 
 const drawTableCell = (page: any, key: string, value: string, x: number, y: number, maxWidth: number) => {
   const full = String(value || "").trim();
   if (!full) return;
-  let size = 6.5;
-  while (size > 4.5 && page.__font.widthOfTextAtSize(full, size) > maxWidth) size = Math.max(4.5, size - 0.25);
-  let shown = full;
-  if (page.__font.widthOfTextAtSize(shown, size) > maxWidth) {
-    while (shown && page.__font.widthOfTextAtSize(shown + "…", size) > maxWidth) shown = shown.slice(0, -1);
-    shown += "…";
-    if (Array.isArray(page.__overflow)) page.__overflow.push({ key, label: labels[key] || key, text: full });
+  // Keep table answers at 9pt and wrap inside the cell. Anything that cannot
+  // fit in the two available lines is reproduced in the continuation sheet.
+  const lines = wrapText(full, page.__font, 9, maxWidth);
+  const visibleLines = lines.slice(0, 2);
+  if (lines.length > 2 && Array.isArray(page.__overflow)) {
+    page.__overflow.push({ key, label: labels[key] || key, text: full });
   }
-  const textWidth = Math.min(maxWidth, page.__font.widthOfTextAtSize(shown, size) + 2);
-  page.drawRectangle({ x: x - 1, y: y - 2, width: textWidth, height: size + 3, color: rgb(1,1,1) });
-  page.drawText(shown, { x, y, size, font: page.__font, color: rgb(0.05,0.08,0.12) });
+  visibleLines.forEach((line, index) => {
+    page.drawText(line, { x, y: y - index * 10, size: 9, font: page.__font, color: rgb(0.05,0.08,0.12) });
+  });
 };
 
 const markYesNo = (page: any, data: Record<string, unknown>, key: string, yesX: number, noX: number, y: number) => {
   const value = String(data[key] || "").toLowerCase();
   if (value === "yes" || value === "ya" || value === "true") {
-    page.drawText("X", { x: yesX - 11, y, size: 8, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+    page.drawText("X", { x: yesX - 11, y, size: 9, font: page.__bold, color: rgb(0.05,0.08,0.12) });
   } else if (value === "no" || value === "tidak" || value === "false") {
-    page.drawText("X", { x: noX - 11, y, size: 8, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+    page.drawText("X", { x: noX - 11, y, size: 9, font: page.__bold, color: rgb(0.05,0.08,0.12) });
   }
 };
 const markYesNoGpa = (page: any, data: Record<string, unknown>, key: string, yesY: number, noY: number) => {
   const value = String(data[key] || "").toLowerCase();
   if (value === "yes" || value === "ya" || value === "true") {
-    page.drawText("X", { x: 510, y: yesY, size: 8, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+    page.drawText("X", { x: 510, y: yesY, size: 9, font: page.__bold, color: rgb(0.05,0.08,0.12) });
   } else if (value === "no" || value === "tidak" || value === "false") {
-    page.drawText("X", { x: 510, y: noY, size: 8, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+    page.drawText("X", { x: 510, y: noY, size: 9, font: page.__bold, color: rgb(0.05,0.08,0.12) });
   }
 };
 
@@ -452,8 +443,8 @@ const overlayOriginalForm = (
       drawField(p1,data,"gstRegistrationDate",410,222,110,7,1);
       drawField(p1,data,"gstTerminationDate",315,203,205,7,1);
       const purpose = String(data.purchasePurpose || "").toLowerCase();
-      if (purpose.includes("personal")) p1.drawText("X",{x:175,y:183,size:8,font:p1.__bold});
-      if (purpose.includes("business")) p1.drawText("X",{x:263,y:183,size:8,font:p1.__bold});
+      if (purpose.includes("personal")) p1.drawText("X",{x:175,y:183,size:9,font:(p1 as any).__bold});
+      if (purpose.includes("business")) p1.drawText("X",{x:263,y:183,size:9,font:(p1 as any).__bold});
     }
     if (p2) {
       drawField(p2,data,"premisesDescription",220,787,330,7,3);
@@ -511,8 +502,8 @@ const overlayOriginalForm = (
     if (p2) {
       drawField(p2,data,"subsidiaries",60,495,470,7,3);
       const separate = String(data.separateBilling || "").toLowerCase();
-      if (separate === "yes" || separate === "ya") p2.drawText("X",{x:205,y:586,size:8,font:p2.__bold});
-      if (separate === "no" || separate === "tidak") p2.drawText("X",{x:394,y:586,size:8,font:p2.__bold});
+      if (separate === "yes" || separate === "ya") p2.drawText("X",{x:205,y:586,size:9,font:(p2 as any).__bold});
+      if (separate === "no" || separate === "tidak") p2.drawText("X",{x:394,y:586,size:9,font:(p2 as any).__bold});
       markYesNoGpa(p2,data,"generalQuestion1",285,273);
       markYesNoGpa(p2,data,"generalQuestion2",237,225);
       markYesNoGpa(p2,data,"generalQuestion3",208,196);
@@ -536,10 +527,10 @@ const overlayOriginalForm = (
       drawField(p3,data,"agentNameCode",125,324,250,7,1);
       drawField(p3,data,"premiumAmount",175,235,100,8,1);
       const payment = String(data.paymentMethod || "").toLowerCase().replace(/\s+/g, " ");
-      if (payment.includes("online")) p3.drawText("X",{x:31,y:127,size:8,font:p3.__bold});
-      else if (payment.includes("credit") || payment.includes("debit")) p3.drawText("X",{x:31,y:112,size:8,font:p3.__bold});
-      else if (payment.includes("cash") || payment.includes("tunai")) p3.drawText("X",{x:98,y:210,size:8,font:p3.__bold});
-      else if (payment.includes("cheque") || payment.includes("cek")) p3.drawText("X",{x:143,y:210,size:8,font:p3.__bold});
+      if (payment.includes("online")) p3.drawText("X",{x:31,y:127,size:9,font:(p3 as any).__bold});
+      else if (payment.includes("credit") || payment.includes("debit")) p3.drawText("X",{x:31,y:112,size:9,font:(p3 as any).__bold});
+      else if (payment.includes("cash") || payment.includes("tunai")) p3.drawText("X",{x:98,y:210,size:9,font:(p3 as any).__bold});
+      else if (payment.includes("cheque") || payment.includes("cek")) p3.drawText("X",{x:143,y:210,size:9,font:(p3 as any).__bold});
       drawField(p3,data,"bank",220,184,90,7,1);
       drawField(p3,data,"chequeNo",360,184,90,7,1);
       drawField(p3,data,"chequeAmount",485,184,70,7,1);
@@ -565,8 +556,8 @@ const overlayOriginalForm = (
           if (cell) drawTableCell(p7, "insuredPersons", cell, columns[i].x, y, columns[i].w);
         });
       });
-      if (allRows.length > 8 && Array.isArray(p7.__overflow)) {
-        p7.__overflow.push({ key: "insuredPersons", label: labels.insuredPersons, text: allRows.slice(8).join("\n") });
+      if (allRows.length > 8 && Array.isArray((p7 as any).__overflow)) {
+        (p7 as any).__overflow.push({ key: "insuredPersons", label: labels.insuredPersons, text: allRows.slice(8).join("\n") });
       }
     }
   }
@@ -590,7 +581,7 @@ const overlayOriginalForm = (
       }
       for (const line of valueLines) {
         if (cursorY < 55) addContinuationPage();
-        continuation.drawText(line, { x: 42, y: cursorY, size: 8, font: (pdf as any).__font });
+        continuation.drawText(line, { x: 42, y: cursorY, size: 9, font: (pdf as any).__font });
         cursorY -= 11;
       }
       cursorY -= 8;
@@ -657,7 +648,12 @@ Deno.serve(async (req: Request) => {
     if (!document || signedError || !signed?.signedUrl || !document.original_filename?.endsWith("-completed" + PDF_RENDER_SUFFIX + ".pdf")) {
       const recoveryResponse = await fetch(url + "/functions/v1/application-finalize", {
         method: "POST",
-        headers: { "Content-Type": "application/json", apikey: anon, "x-oneform-internal": service },
+        headers: {
+          "Content-Type": "application/json",
+          apikey: anon,
+          Authorization: "Bearer " + service,
+          "x-oneform-internal": service,
+        },
         body: JSON.stringify({ applicationId, action: "regenerate" }),
       });
       const recovery = await recoveryResponse.json().catch(() => ({}));
@@ -686,6 +682,7 @@ Deno.serve(async (req: Request) => {
   const template = templateFiles[formType];
   if (!template) return json(400, { ok: false, code: "UNKNOWN_FORM_TYPE" });
 
+  let activeSubmissionId: string | null = null;
   try {
     const templateUrl = "https://raw.githubusercontent.com/MegaSafeSecurity/generali-oneform/main/templates/" + template;
     const templateResponse = await fetch(templateUrl);
@@ -739,22 +736,9 @@ Deno.serve(async (req: Request) => {
     overlayOriginalForm(pdf, formType, formData, 0, signatureImage, stampImage);
     const pdfBytes = await pdf.save();
     const bucket = "private-application-files";
-    const storagePath = application.id + "/completed_form_" + application.reference_no + PDF_RENDER_SUFFIX + ".pdf";
-    const { data: existing } = await admin.from("application_documents")
-      .select("id,storage_bucket,storage_path")
-      .eq("application_id", application.id).eq("document_type", "completed_form_pdf")
-      .order("created_at", { ascending: false }).limit(1).maybeSingle();
-
-    let documentId: string;
-    // Upload the new renderer version first. Keep the previous working PDF until
-    // both the new object and its metadata row have been committed successfully.
-    const { error: uploadError } = await admin.storage.from(bucket).upload(storagePath, pdfBytes, {
-      contentType: "application/pdf",
-      upsert: true,
-    });
-    if (uploadError) throw new Error("PDF_STORAGE_FAILED");
-
-    const { data: doc, error: docError } = await admin.from("application_documents").insert({
+    // Immutable, unique PDF versions: never overwrite or delete a previously generated customer document.
+    const storagePath = application.id + "/completed_form_" + application.reference_no + PDF_RENDER_SUFFIX + "-" + crypto.randomUUID() + ".pdf";
+    const metadata = {
       application_id: application.id,
       uploaded_by: application.agent_id,
       document_type: "completed_form_pdf",
@@ -765,27 +749,47 @@ Deno.serve(async (req: Request) => {
       byte_size: pdfBytes.byteLength,
       sha256: await sha256(new Uint8Array(pdfBytes)),
       scan_status: "clean",
-    }).select("id").single();
-    if (docError || !doc) throw new Error("PDF_METADATA_FAILED");
-    documentId = doc.id;
-    if (existing) {
-      if (existing.storage_bucket !== bucket || existing.storage_path !== storagePath) {
-        await admin.storage.from(existing.storage_bucket).remove([existing.storage_path]);
-      }
-      await admin.from("application_documents").delete().eq("id", existing.id);
+    };
+    const { error: uploadError } = await admin.storage.from(bucket).upload(storagePath, pdfBytes, {
+      contentType: "application/pdf",
+      upsert: false,
+    });
+    if (uploadError) throw new Error("PDF_STORAGE_FAILED");
+
+    const { data: inserted, error: insertError } = await admin.from("application_documents")
+      .insert(metadata).select("id").single();
+    if (insertError || !inserted) {
+      await admin.storage.from(bucket).remove([storagePath]);
+      throw new Error("PDF_METADATA_FAILED");
+    }
+    const documentId = inserted.id;
+
+    // Download recovery is read-only apart from creating a new immutable PDF version.
+    // It must not create email submissions or enqueue a new message.
+    if (action === "regenerate") {
+      await admin.from("application_events").insert({
+        application_id: application.id,
+        actor_type: "system",
+        event_type: "pdf_regenerated_on_download",
+        metadata: { document_id: documentId, renderer_version: PDF_RENDER_VERSION },
+      });
+      return json(200, { ok: true, pdfReady: true, recovered: true });
     }
 
     const hqEmail = Deno.env.get("HQ_EMAIL") || "terakinabalu@gmail.com";
     const sender = Deno.env.get("GMAIL_SENDER") || "mymegasafe.security@gmail.com";
     const subject = "Generali OneForm — " + formType + " Application " + application.reference_no;
     let submissionId: string;
-    const { data: prior } = await admin.from("email_submissions")
+    let priorStatus: string | null = null;
+    const { data: prior, error: priorError } = await admin.from("email_submissions")
       .select("id,status").eq("application_id", application.id)
       .in("status", ["queued", "sending", "sent", "delivery_failed"])
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (priorError) throw new Error("EMAIL_RECORD_LOOKUP_FAILED");
 
-    if (prior && prior.status !== "delivery_failed") {
+    if (prior && prior.status !== "delivery_failed" && !(prior.status === "sent" && application.status === "submitted")) {
       submissionId = prior.id;
+      priorStatus = prior.status;
     } else {
       const { data: submission, error: submissionError } = await admin.from("email_submissions").insert({
         application_id: application.id,
@@ -798,28 +802,41 @@ Deno.serve(async (req: Request) => {
       }).select("id").single();
       if (submissionError || !submission) throw new Error("EMAIL_RECORD_FAILED");
       submissionId = submission.id;
-      await admin.from("email_submission_documents").insert({
+    }
+    activeSubmissionId = submissionId;
+
+    // Keep only the current PDF attached to a retryable message. Historical PDF
+    // records and their storage objects remain untouched in application_documents.
+    if (!["sent", "sending"].includes(priorStatus || "")) {
+      const { error: attachmentDeleteError } = await admin.from("email_submission_documents")
+        .delete().eq("submission_id", submissionId);
+      if (attachmentDeleteError) throw new Error("EMAIL_DOCUMENT_METADATA_FAILED");
+      const { error: attachmentInsertError } = await admin.from("email_submission_documents").insert({
         submission_id: submissionId,
         document_id: documentId,
       });
-      await admin.from("email_outbox").insert({
+      if (attachmentInsertError) throw new Error("EMAIL_DOCUMENT_METADATA_FAILED");
+    }
+    const { data: outbox, error: outboxLookupError } = await admin.from("email_outbox")
+      .select("submission_id").eq("submission_id", submissionId).maybeSingle();
+    if (outboxLookupError) throw new Error("EMAIL_OUTBOX_LOOKUP_FAILED");
+    if (!outbox) {
+      const { error: outboxInsertError } = await admin.from("email_outbox").insert({
         submission_id: submissionId,
-        idempotency_key: "oneform:" + application.id + ":" + submission.id,
+        idempotency_key: "oneform:" + application.id + ":" + submissionId,
         status: "queued",
       });
+      if (outboxInsertError) throw new Error("EMAIL_OUTBOX_METADATA_FAILED");
     }
 
-    if (action !== "regenerate") {
-      await admin.from("applications").update({ status: "email_queued", updated_at: new Date().toISOString() })
-        .eq("id", application.id);
-    }
+    await admin.from("applications").update({ status: "email_queued", updated_at: new Date().toISOString() })
+      .eq("id", application.id);
     await admin.from("application_events").insert({
       application_id: application.id,
       actor_type: "system",
-      event_type: action === "regenerate" ? "pdf_regenerated_on_download" : "pdf_generated_email_queued",
-      metadata: { document_id: documentId, regenerated: action === "regenerate" },
+      event_type: "pdf_generated_email_queued",
+      metadata: { document_id: documentId, renderer_version: PDF_RENDER_VERSION },
     });
-    if (action === "regenerate") return json(200, { ok: true, pdfReady: true, recovered: true });
 
     const gmailReady = Boolean(
       Deno.env.get("GOOGLE_CLIENT_ID") &&
@@ -840,10 +857,23 @@ Deno.serve(async (req: Request) => {
       body: JSON.stringify({ submissionId }),
     });
     const sendResult = await sendResponse.json().catch(() => ({}));
+    const emailStatus = sendResult.status || (sendResponse.ok ? "queued" : "delivery_failed");
+    if (!sendResponse.ok || emailStatus === "delivery_failed") {
+      await admin.from("email_submissions").update({ status: "delivery_failed" }).eq("id", submissionId);
+      await admin.from("applications").update({ status: "delivery_failed", updated_at: new Date().toISOString() })
+        .eq("id", application.id);
+      await admin.from("application_events").insert({
+        application_id: application.id,
+        actor_type: "system",
+        event_type: "email_delivery_failed",
+        metadata: { submission_id: submissionId, pdf_ready: true },
+      });
+      return json(200, { ok: true, pdfReady: true, emailStatus: "delivery_failed", submissionId });
+    }
     return json(200, {
       ok: true,
       pdfReady: true,
-      emailStatus: sendResult.status || (sendResponse.ok ? "queued" : "pending_setup"),
+      emailStatus,
       submissionId,
     });
   } catch (error) {
@@ -851,6 +881,9 @@ Deno.serve(async (req: Request) => {
     if (action !== "regenerate") {
       await admin.from("applications").update({ status: "delivery_failed", updated_at: new Date().toISOString() })
         .eq("id", application.id);
+      if (activeSubmissionId) {
+        await admin.from("email_submissions").update({ status: "delivery_failed" }).eq("id", activeSubmissionId);
+      }
     }
     await admin.from("application_events").insert({
       application_id: application.id,

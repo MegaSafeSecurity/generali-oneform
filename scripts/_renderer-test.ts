@@ -1,0 +1,604 @@
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import fs from 'node:fs';
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Content-Type": "application/json",
+  "Cache-Control": "no-store",
+};
+const json = (status: number, body: Record<string, unknown>) =>
+  new Response(JSON.stringify(body), { status, headers: cors });
+
+const hex = (bytes: Uint8Array) =>
+  Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+const sha256 = async (bytes: Uint8Array) =>
+  hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
+
+const PDF_RENDER_VERSION = "6";
+const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
+
+const templateFiles: Record<string, string> = {
+  PI: "PI-Security-Guards-02-2025.pdf",
+  PL: "Public-Liability-02-2025.pdf",
+  GPA: "Biz-PA-Proposal-12-2025.pdf",
+};
+const labels: Record<string, string> = {
+  companyName: "Nama syarikat",
+  establishedDate: "Tarikh ditubuhkan",
+  businessRegistrationNo: "No. pendaftaran perniagaan",
+  headOfficeAddress: "Alamat ibu pejabat",
+  branchAddresses: "Alamat cawangan",
+  kdnLicensed: "Lesen KDN",
+  kdnLicenseNo: "No. lesen KDN",
+  kdnLicenseExpiry: "Tarikh tamat lesen KDN",
+  coverFrom: "Perlindungan dari",
+  coverTo: "Perlindungan hingga",
+  proposerName: "Nama pencadang / pegawai",
+  identityNo: "No. KP / syarikat",
+  postalAddress: "Alamat surat-menyurat",
+  occupation: "Pekerjaan / perniagaan",
+  telephone: "No. telefon",
+  insuranceFrom: "Insurans dari",
+  insuranceTo: "Insurans hingga",
+  postcode: "Poskod",
+  email: "E-mel",
+  natureOfBusiness: "Sifat perniagaan",
+  companyAddress: "Alamat syarikat",
+  companyRegistrationNo: "No. pendaftaran syarikat",
+  sstRegistrationNo: "No. SST",
+  proposalDate: "Tarikh cadangan",
+  priorDeclinedInsurance: "Pernah ditolak oleh insurer",
+  priorSpecialTerms: "Terma khas oleh insurer",
+  priorCancelledRenewal: "Pembatalan / tidak diperbaharui",
+  notifiedCircumstancesDetails: "Butiran keadaan yang boleh menimbulkan tuntutan",
+  proposerDesignation: "Jawatan penandatangan",
+  authorizedOfficerName: "Nama pegawai yang diberi kuasa",
+  authorizedOfficerDesignation: "Jawatan pegawai yang diberi kuasa",
+  witnessName: "Nama saksi",
+  witnessLocation: "Tempat tandatangan",
+  witnessDate: "Tarikh tandatangan",
+  ppkkmMember: "Keahlian PPKKM",
+  ppkkmRef: "No. keahlian PPKKM",
+  managementDetails: "Pengurusan dan pengalaman",
+  organisationStructure: "Struktur organisasi",
+  majorClients: "Pelanggan utama",
+  firearmsEquipped: "Pengawal bersenjata",
+  firearmsDetails: "Butiran senjata",
+  trainingProvided: "Latihan pengawal",
+  trainingDetails: "Butiran latihan",
+  backgroundCheck: "Semakan latar belakang",
+  backgroundCheckDetails: "Butiran semakan",
+  drugTesting: "Ujian dadah",
+  sopReviewed: "Semakan SOP",
+  sopReviewFrequency: "Kekerapan semakan SOP",
+  codeOfEthics: "Kod etika",
+  codeOfEthicsDetails: "Butiran kod etika",
+  turnoverLastYear: "Hasil tahun lepas",
+  turnoverCurrentYear: "Anggaran hasil semasa",
+  turnoverNextYear: "Anggaran hasil tahun depan",
+  financialYearFrom: "Tahun kewangan dari",
+  financialYearTo: "Tahun kewangan hingga",
+  activityBreakdown: "Pecahan aktiviti",
+  ppkkmAgreement: "Kontrak standard PPKKM",
+  screeningProcess: "Proses saringan",
+  sopCompliance: "Pematuhan SOP",
+  armedGuardDocumentation: "Dokumen pengawal bersenjata",
+  outsourcing: "Penggunaan pengawal luar",
+  indemnityOneClaim: "Indemniti satu tuntutan",
+  indemnityAggregate: "Indemniti keseluruhan",
+  excessOneClaim: "Excess satu tuntutan",
+  excessAggregate: "Excess keseluruhan",
+  claimsLastFiveYears: "Tuntutan lima tahun",
+  priorInsurance: "Insurans terdahulu",
+  priorInsurer: "Insurer terdahulu",
+  priorIndemnity: "Indemniti terdahulu",
+  priorExcess: "Excess terdahulu",
+  priorExpiry: "Tamat polisi terdahulu",
+  notifiedCircumstances: "Keadaan dimaklumkan kepada insurer",
+  disciplinaryProceedings: "Tindakan tatatertib",
+  disciplinaryDetails: "Butiran tindakan tatatertib",
+  gstRegistrant: "Pendaftaran GST",
+  gstRegistrationNo: "No. GST",
+  gstRegistrationDate: "Tarikh GST",
+  gstTerminationDate: "Tarikh tamat GST",
+  purchasePurpose: "Tujuan pembelian",
+  premisesDescription: "Penerangan premis",
+  liftsCranes: "Lif / kren / hoist",
+  vehicles: "Kenderaan",
+  locomotives: "Lokomotif",
+  premisesGoodRepair: "Keadaan premis dan mesin",
+  activitiesAway: "Aktiviti luar premis",
+  diggingDepth: "Kedalaman kerja menggali",
+  employeesAtPremises: "Pekerja di premis",
+  payrollAtPremises: "Gaji di premis",
+  employeesElsewhere: "Pekerja di lokasi lain",
+  payrollElsewhere: "Gaji di lokasi lain",
+  subcontractorNature: "Kerja subkontraktor",
+  subcontractorPayments: "Bayaran subkontraktor",
+  radioactive: "Bahan radioaktif",
+  explosives: "Bahan letupan / mudah terbakar",
+  effluent: "Efluen / asap",
+  currentlyInsured: "Insurans liabiliti awam",
+  currentInsurer: "Nama insurer semasa",
+  declinedInsurance: "Pernah ditolak",
+  specialTerms: "Terma khas",
+  cancelledRenewal: "Pembatalan / pembaharuan",
+  otherInsurance: "Insurans lain",
+  indemnityOneAccident: "Indemniti satu kemalangan",
+  indemnityPolicyTerm: "Indemniti sepanjang polisi",
+  projectTitleDetails: "Butiran projek / kontrak",
+  subsidiaries: "Anak syarikat",
+  separateBilling: "Bil berasingan",
+  generalQuestion1: "Soalan umum 1",
+  generalQuestion2: "Soalan umum 2",
+  generalQuestion3: "Soalan umum 3",
+  generalQuestion4: "Soalan umum 4",
+  generalQuestionDetails: "Butiran jawapan Ya",
+  contactPerson1Name: "Orang untuk dihubungi 1",
+  contactPerson1Designation: "Jawatan kontak 1",
+  contactPerson1Phone: "Telefon kontak 1",
+  contactPerson2Name: "Orang untuk dihubungi 2",
+  contactPerson2Designation: "Jawatan kontak 2",
+  contactPerson2Phone: "Telefon kontak 2",
+  agentNameCode: "Nama / kod ejen",
+  paymentMethod: "Kaedah bayaran",
+  premiumAmount: "Anggaran jumlah premium Biz PA (RM)",
+  bizPaPlan: "Pelan Biz PA dipilih",
+  bizPaClass12Count: "Bilangan ahli Class 1 & 2",
+  bizPaClass3Count: "Bilangan ahli Class 3",
+  bizPaWeeklyComp: "Weekly Compensation",
+  bizPaCashless: "Cashless Hospital Facility",
+  bizPaPremiumBeforeTax: "Premium asas sebelum cukai (RM)",
+  bizPaServiceTax: "Service Tax 8% (RM)",
+  bizPaStampDuty: "Stamp Duty (RM)",
+  bizPaEstimatedTotal: "Anggaran jumlah premium termasuk cukai dan duti (RM)",
+  bank: "Bank",
+  chequeNo: "No. cek",
+  chequeAmount: "Jumlah cek",
+  insuredPersons: "Senarai orang diinsuranskan",
+};
+
+const displayValue = (value: unknown) => {
+  if (value === true) return "Ya";
+  if (value === false) return "Tidak";
+  if (value === null || value === undefined) return "";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value).trim();
+};
+
+const wrapText = (text: string, font: any, size: number, maxWidth: number) => {
+  const lines: string[] = [];
+  let line = "";
+  const pushWord = (word: string) => {
+    let chunk = "";
+    for (const character of Array.from(word)) {
+      const candidate = chunk + character;
+      if (chunk && font.widthOfTextAtSize(candidate, size) > maxWidth) {
+        if (line) { lines.push(line); line = ""; }
+        lines.push(chunk);
+        chunk = character;
+      } else chunk = candidate;
+    }
+    if (!chunk) return;
+    const candidate = line ? line + " " + chunk : chunk;
+    if (line && font.widthOfTextAtSize(candidate, size) > maxWidth) {
+      lines.push(line);
+      line = chunk;
+    } else line = candidate;
+  };
+  for (const word of String(text).split(/\s+/).filter(Boolean)) pushWord(word);
+  if (line) lines.push(line);
+  return lines;
+};
+
+const drawSummaryPages = async (target: PDFDocument, formType: string, reference: string,
+  customerEmail: string | null, agentName: string, formData: Record<string, unknown>,
+  signatureBytes?: Uint8Array, signatureMime?: string, stampBytes?: Uint8Array, stampMime?: string) => {
+  const cover = await PDFDocument.create();
+  const regular = await cover.embedFont(StandardFonts.Helvetica);
+  const bold = await cover.embedFont(StandardFonts.HelveticaBold);
+  let page = cover.addPage([595.28, 841.89]);
+  let y = 795;
+  const addPage = () => { page = cover.addPage([595.28, 841.89]); y = 795; };
+  const line = (text: string, size = 9, font = regular, x = 42, color = rgb(0.12,0.16,0.22)) => {
+    page.drawText(text, { x, y, size, font, color });
+    y -= size + 5;
+  };
+
+  page.drawText("GENERALI ONEFORM", { x: 42, y, size: 10, font: bold, color: rgb(0.69,0.15,0.10) });
+  y -= 28;
+  page.drawText("CUSTOMER SUBMISSION SUMMARY", { x: 42, y, size: 18, font: bold, color: rgb(0.12,0.16,0.22) });
+  y -= 26;
+  line("Jenis borang: " + formType + "  |  Rujukan: " + reference, 10, bold);
+  line("E-mel pelanggan: " + (customerEmail || "-"));
+  line("Ejen: " + agentName);
+  line("Tarikh hantar: " + new Date().toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur" }));
+  y -= 10;
+  page.drawLine({ start: { x: 42, y }, end: { x: 553, y }, thickness: 1, color: rgb(0.82,0.84,0.88) });
+  y -= 20;
+
+  const entries = Object.entries(formData).filter(([key, value]) =>
+    !key.startsWith("__") && value !== null && value !== undefined && String(value).trim() !== ""
+  );
+  for (const [key, raw] of entries) {
+    const label = labels[key] || key.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
+    const value = displayValue(raw);
+    const lines = wrapText(value, regular, 8.5, 490);
+    const needed = 15 + lines.length * 11;
+    if (y < 75 + needed) addPage();
+    page.drawText(label, { x: 42, y, size: 8.5, font: bold, color: rgb(0.12,0.16,0.22) });
+    y -= 11;
+    for (const part of lines) {
+      if (y < 55) addPage();
+      page.drawText(part, { x: 42, y, size: 8.5, font: regular, color: rgb(0.20,0.24,0.30) });
+      y -= 11;
+    }
+    y -= 4;
+  }
+
+  if (signatureBytes || stampBytes) {
+    if (y < 175) addPage();
+    y -= 8;
+    page.drawLine({ start: { x: 42, y }, end: { x: 553, y }, thickness: 1, color: rgb(0.82,0.84,0.88) });
+    y -= 24;
+    page.drawText("PENGESAHAN DAN SOKONGAN", { x: 42, y, size: 10, font: bold });
+    y -= 18;
+    if (signatureBytes) {
+      try {
+        const image = signatureMime === "image/png" ? await cover.embedPng(signatureBytes) : await cover.embedJpg(signatureBytes);
+        const scale = Math.min(145 / image.width, 54 / image.height, 1);
+        page.drawImage(image, { x: 48, y: y - image.height * scale, width: image.width * scale, height: image.height * scale });
+        page.drawText("Tandatangan pemohon", { x: 48, y: y - 64, size: 8, font: regular });
+      } catch { /* Keep the signed document summary even if a supplied image cannot be embedded. */ }
+    }
+    if (stampBytes) {
+      try {
+        const image = stampMime === "image/png" ? await cover.embedPng(stampBytes) : await cover.embedJpg(stampBytes);
+        const scale = Math.min(110 / image.width, 65 / image.height, 1);
+        page.drawImage(image, { x: 340, y: y - image.height * scale, width: image.width * scale, height: image.height * scale });
+        page.drawText("Cop syarikat", { x: 340, y: y - 74, size: 8, font: regular });
+      } catch { /* optional stamp */ }
+    }
+  }
+
+  const pages = await target.copyPages(cover, cover.getPageIndices());
+  for (let i = pages.length - 1; i >= 0; i--) target.insertPage(0, pages[i]);
+  return pages.length;
+};
+
+const drawField = (page: any, data: Record<string, unknown>, key: string, x: number, y: number,
+  maxWidth = 330, _size = 9, maxLines = 2) => {
+  const text = displayValue(data[key]);
+  if (!text) return;
+  const safeWidth = Math.max(12, Math.min(maxWidth, page.getWidth() - x - 8));
+  const lines = wrapText(text, page.__font, 9, safeWidth);
+  const visibleLines = lines.slice(0, maxLines);
+  if (lines.length > maxLines && Array.isArray(page.__overflow)) {
+    page.__overflow.push({ key, label: labels[key] || key, text });
+  }
+  visibleLines.forEach((line, index) => {
+    const baseline = y - index * 11;
+    page.drawText(line, { x, y: baseline, size: 9, font: page.__font, color: rgb(0.05,0.08,0.12) });
+  });
+};
+
+const drawTableCell = (page: any, key: string, value: string, x: number, y: number, maxWidth: number) => {
+  const full = String(value || "").trim();
+  if (!full) return;
+  const lines = wrapText(full, page.__font, 9, maxWidth);
+  const visibleLines = lines.slice(0, 2);
+  if (lines.length > 2 && Array.isArray(page.__overflow)) {
+    page.__overflow.push({ key, label: labels[key] || key, text: full });
+  }
+  visibleLines.forEach((line, index) => {
+    page.drawText(line, { x, y: y - index * 10, size: 9, font: page.__font, color: rgb(0.05,0.08,0.12) });
+  });
+};
+
+const markYesNo = (page: any, data: Record<string, unknown>, key: string, yesX: number, noX: number, y: number) => {
+  const value = String(data[key] || "").toLowerCase();
+  if (value === "yes" || value === "ya" || value === "true") {
+    page.drawText("X", { x: yesX - 11, y, size: 9, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+  } else if (value === "no" || value === "tidak" || value === "false") {
+    page.drawText("X", { x: noX - 11, y, size: 9, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+  }
+};
+const markYesNoGpa = (page: any, data: Record<string, unknown>, key: string, yesY: number, noY: number) => {
+  const value = String(data[key] || "").toLowerCase();
+  if (value === "yes" || value === "ya" || value === "true") {
+    page.drawText("X", { x: 510, y: yesY, size: 9, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+  } else if (value === "no" || value === "tidak" || value === "false") {
+    page.drawText("X", { x: 510, y: noY, size: 9, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+  }
+};
+
+
+const markCheckbox = (page: any, data: Record<string, unknown>, key: string, x: number, y: number) => {
+  const value = data[key];
+  if (value === true || String(value || "").toLowerCase() === "true" || String(value || "").toLowerCase() === "yes") {
+    page.drawText("X", { x, y, size: 9, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+  }
+};
+const drawImageInBox = (page: any, image: any, x: number, y: number, maxWidth: number, maxHeight: number) => {
+  if (!image) return;
+  const scale = Math.min(maxWidth / image.width, maxHeight / image.height, 1);
+  page.drawImage(image, { x, y, width: image.width * scale, height: image.height * scale });
+};
+
+const overlayOriginalForm = (
+  pdf: PDFDocument,
+  formType: string,
+  data: Record<string, unknown>,
+  coverPages: number,
+  signatureImage?: any,
+  stampImage?: any,
+) => {
+  const pages = pdf.getPages();
+  const overflowItems: Array<{ key: string; label: string; text: string }> = [];
+  for (const p of pages) {
+    (p as any).__font = (pdf as any).__font;
+    (p as any).__bold = (pdf as any).__bold;
+    (p as any).__overflow = overflowItems;
+  }
+  const page = (n: number) => pages[coverPages + n - 1];
+
+  if (formType === "PI") {
+    const p1 = page(1), p2 = page(2), p3 = page(3), p4 = page(4);
+    if (p1) {
+      drawField(p1,data,"proposalDate",515,747,62,8,1);
+      drawField(p1,data,"companyName",112,481,420,8,1);
+      drawField(p1,data,"establishedDate",165,423,160,8,1);
+      drawField(p1,data,"businessRegistrationNo",275,447,265,8,1);
+      drawField(p1,data,"headOfficeAddress",150,401,400,7,2);
+      drawField(p1,data,"branchAddresses",160,353,390,7,2);
+      markYesNo(p1,data,"kdnLicensed",518,552,306);
+      drawField(p1,data,"kdnLicenseNo",45,286,260,7,1);
+      drawField(p1,data,"kdnLicenseExpiry",320,286,200,7,1);
+      drawField(p1,data,"coverFrom",170,264,90,8,1);
+      drawField(p1,data,"coverTo",290,264,95,8,1);
+      drawField(p1,data,"staffDirector",235,205,60,8,1);
+      drawField(p1,data,"staffManagers",235,178,60,8,1);
+      drawField(p1,data,"staffAdmin",235,148,60,8,1);
+      drawField(p1,data,"staffGuardsArmed",235,119,60,8,1);
+      drawField(p1,data,"staffGuardsUnarmed",235,90,60,8,1);
+      drawField(p1,data,"staffOthers",235,62,60,8,1);
+    }
+    if (p2) {
+      drawField(p2,data,"managementDetails",320,776,230,7,2);
+      drawField(p2,data,"organisationStructure",320,754,230,7,2);
+      drawField(p2,data,"majorClients",320,733,230,7,2);
+      markYesNo(p2,data,"ppkkmMember",518,552,705);
+      drawField(p2,data,"ppkkmRef",180,686,300,7,1);
+      markYesNo(p2,data,"firearmsEquipped",518,552,647);
+      drawField(p2,data,"firearmsDetails",180,635,350,7,1);
+      markYesNo(p2,data,"trainingProvided",518,552,452);
+      drawField(p2,data,"trainingDetails",54,433,460,7,2);
+      markYesNo(p2,data,"backgroundCheck",518,552,354);
+      drawField(p2,data,"backgroundCheckDetails",54,344,460,7,2);
+      markYesNo(p2,data,"drugTesting",518,552,255);
+      markYesNo(p2,data,"sopReviewed",518,552,228);
+      drawField(p2,data,"sopReviewFrequency",54,218,400,7,1);
+      markYesNo(p2,data,"codeOfEthics",518,552,149);
+      drawField(p2,data,"codeOfEthicsDetails",54,140,460,7,1);
+      drawField(p2,data,"turnoverLastYear",280,522,175,7,1);
+      drawField(p2,data,"turnoverCurrentYear",280,500,175,7,1);
+      drawField(p2,data,"turnoverNextYear",280,479,175,7,1);
+      drawField(p2,data,"financialYearFrom",230,590,95,7,1);
+      drawField(p2,data,"financialYearTo",350,590,95,7,1);
+    }
+    if (p3) {
+      drawField(p3,data,"activityBreakdown",230,776,300,7,8);
+      markYesNo(p3,data,"ppkkmAgreement",518,552,571);
+      drawField(p3,data,"screeningProcess",45,505,490,7,3);
+      drawField(p3,data,"sopCompliance",45,458,490,7,3);
+      drawField(p3,data,"armedGuardDocumentation",45,410,490,7,3);
+      markYesNo(p3,data,"outsourcing",518,552,364);
+      drawField(p3,data,"indemnityOneClaim",370,295,75,7,1);
+      drawField(p3,data,"indemnityAggregate",370,274,75,7,1);
+      drawField(p3,data,"excessOneClaim",180,228,70,7,1);
+      drawField(p3,data,"excessAggregate",175,207,75,7,1);
+      drawField(p3,data,"claimsLastFiveYears",235,178,300,7,3);
+      markYesNo(p3,data,"disciplinaryProceedings",518,552,187.66);
+      drawField(p3,data,"disciplinaryDetails",54,166,460,7,2);
+    }
+    if (p4) {
+      markYesNo(p4,data,"notifiedCircumstances",518,552,678.03);
+      drawField(p4,data,"notifiedCircumstancesDetails",54,655,460,7,3);
+      markYesNo(p4,data,"priorInsurance",518,552,578.26);
+      drawField(p4,data,"priorInsurer",150,545,350,7,1);
+      drawField(p4,data,"priorIndemnity",150,525,350,7,1);
+      drawField(p4,data,"priorExcess",150,506,350,7,1);
+      drawField(p4,data,"priorExpiry",150,487,350,7,1);
+      markYesNo(p4,data,"priorDeclinedInsurance",518,552,429.85);
+      markYesNo(p4,data,"priorSpecialTerms",518,552,408.81);
+      markYesNo(p4,data,"priorCancelledRenewal",518,552,386.85);
+      markCheckbox(p4,data,"declarationAccepted",31,245.53);
+      markCheckbox(p4,data,"marketingConsent",31,230.93);
+      drawField(p4,data,"proposerName",115,200.33,190,7,1);
+      drawField(p4,data,"proposalDate",350,200.33,90,7,1);
+      drawImageInBox(p4,signatureImage,118,151,135,42);
+      drawImageInBox(p4,stampImage,385,151,105,50);
+    }
+  } else if (formType === "PL") {
+    const p1 = page(1), p2 = page(2), p3 = page(3);
+    if (p1) {
+      drawField(p1,data,"proposalDate",515,747,62,8,1);
+      drawField(p1,data,"proposerName",120,525,420,8,1);
+      drawField(p1,data,"identityNo",120,486,420,8,1);
+      drawField(p1,data,"postalAddress",120,448,420,7,3);
+      drawField(p1,data,"occupation",120,378,300,8,1);
+      drawField(p1,data,"telephone",120,337,180,8,1);
+      drawField(p1,data,"insuranceFrom",260,297,100,8,1);
+      drawField(p1,data,"insuranceTo",390,297,100,8,1);
+      drawField(p1,data,"postcode",450,396,90,8,1);
+      markYesNo(p1,data,"gstRegistrant",186,221,251);
+      drawField(p1,data,"gstRegistrationNo",215,222,120,7,1);
+      drawField(p1,data,"gstRegistrationDate",410,222,110,7,1);
+      drawField(p1,data,"gstTerminationDate",315,203,205,7,1);
+      const purpose = String(data.purchasePurpose || "").toLowerCase();
+      if (purpose.includes("personal")) p1.drawText("X",{x:175,y:183,size:9,font:(p1 as any).__bold});
+      if (purpose.includes("business")) p1.drawText("X",{x:263,y:183,size:9,font:(p1 as any).__bold});
+    }
+    if (p2) {
+      drawField(p2,data,"premisesDescription",220,787,330,7,3);
+      drawField(p2,data,"liftsCranes",220,739,330,7,2);
+      drawField(p2,data,"vehicles",220,700,330,7,2);
+      drawField(p2,data,"locomotives",220,662,330,7,2);
+      markYesNo(p2,data,"premisesGoodRepair",518,552,624);
+      drawField(p2,data,"activitiesAway",220,605,330,7,2);
+      drawField(p2,data,"diggingDepth",220,566,330,7,1);
+      drawField(p2,data,"employeesAtPremises",260,509,70,7,1);
+      drawField(p2,data,"payrollAtPremises",380,509,100,7,1);
+      drawField(p2,data,"employeesElsewhere",260,489,70,7,1);
+      drawField(p2,data,"payrollElsewhere",380,489,100,7,1);
+      drawField(p2,data,"subcontractorNature",220,451,330,7,2);
+      drawField(p2,data,"subcontractorPayments",220,432,330,7,1);
+      drawField(p2,data,"radioactive",220,393,330,7,2);
+      drawField(p2,data,"explosives",220,355,330,7,2);
+      drawField(p2,data,"effluent",220,316,330,7,2);
+      markYesNo(p2,data,"currentlyInsured",518,552,278);
+      drawField(p2,data,"currentInsurer",165,268,350,7,1);
+      markYesNo(p2,data,"declinedInsurance",518,552,211);
+      markYesNo(p2,data,"specialTerms",518,552,192);
+      markYesNo(p2,data,"cancelledRenewal",518,552,173);
+      drawField(p2,data,"claimsLastFiveYears",275,153,270,7,2);
+      drawField(p2,data,"otherInsurance",275,115,270,7,2);
+    }
+    if (p3) {
+      drawField(p3,data,"indemnityOneAccident",250,777,260,8,1);
+      drawField(p3,data,"indemnityPolicyTerm",250,739,260,8,1);
+      drawField(p3,data,"projectTitleDetails",190,700,350,7,3);
+      drawField(p3,data,"proposalDate",240,459.56,160,7,1);
+      drawField(p3,data,"proposerName",140,439,140,8,1);
+      drawField(p3,data,"proposerDesignation",90,356.64,160,8,1);
+      markCheckbox(p3,data,"declarationAccepted",31,535.77);
+      markCheckbox(p3,data,"marketingConsent",31,521.17);
+      drawField(p3,data,"agentVerificationName",80,166.71,250,7,1);
+      drawField(p3,data,"agentVerificationNric",80,147.11,250,7,1);
+      drawField(p3,data,"agentVerificationDate",80,127.51,250,7,1);
+      drawImageInBox(p3,signatureImage,145,410,120,34);
+      drawImageInBox(p3,stampImage,380,360,110,55);
+    }
+  } else if (formType === "GPA") {
+    const p1 = page(1), p2 = page(2), p3 = page(3), p7 = page(7);
+    if (p1) {
+      drawField(p1,data,"companyName",105,178,430,8,1);
+      drawField(p1,data,"companyRegistrationNo",205,152,100,7,1);
+      drawField(p1,data,"sstRegistrationNo",400,152,145,7,1);
+      drawField(p1,data,"companyAddress",105,90,430,7,2);
+      drawField(p1,data,"postcode",90,72,110,8,1);
+      drawField(p1,data,"telephone",390,72,150,8,1);
+      drawField(p1,data,"email",90,51,190,8,1);
+      drawField(p1,data,"natureOfBusiness",390,51,160,7,1);
+      drawField(p1,data,"proposalDate",515,739,60,8,1);
+    }
+    if (p2) {
+      drawField(p2,data,"subsidiaries",60,495,470,7,3);
+      const separate = String(data.separateBilling || "").toLowerCase();
+      if (separate === "yes" || separate === "ya") p2.drawText("X",{x:205,y:586,size:9,font:(p2 as any).__bold});
+      if (separate === "no" || separate === "tidak") p2.drawText("X",{x:394,y:586,size:9,font:(p2 as any).__bold});
+      markYesNoGpa(p2,data,"generalQuestion1",285,273);
+      markYesNoGpa(p2,data,"generalQuestion2",237,225);
+      markYesNoGpa(p2,data,"generalQuestion3",208,196);
+      markYesNoGpa(p2,data,"generalQuestion4",180,168);
+      drawField(p2,data,"generalQuestionDetails",32,95,510,6.5,3);
+      drawField(p2,data,"contactPerson1Name",150,805,140,7,1);
+      drawField(p2,data,"contactPerson1Designation",355,805,160,7,1);
+      drawField(p2,data,"contactPerson1Phone",355,763,160,7,1);
+      drawField(p2,data,"contactPerson2Name",150,721,140,7,1);
+      drawField(p2,data,"contactPerson2Designation",355,721,160,7,1);
+      drawField(p2,data,"contactPerson2Phone",355,679,160,7,1);
+      drawField(p2,data,"insuranceFrom",180,635,90,7,1);
+      drawField(p2,data,"insuranceTo",330,635,90,7,1);
+    }
+    if (p3) {
+      drawField(p3,data,"witnessName",90,500.33,260,7,1);
+      drawField(p3,data,"witnessLocation",465,427.66,30,7,1);
+      drawField(p3,data,"witnessDate",494,427.66,60,7,1);
+      drawField(p3,data,"authorizedOfficerName",238,398.86,157,7,1);
+      drawField(p3,data,"authorizedOfficerDesignation",260,379.66,175,7,1);
+      drawField(p3,data,"agentNameCode",125,324,250,7,1);
+      drawField(p3,data,"premiumAmount",175,235,100,8,1);
+      const payment = String(data.paymentMethod || "").toLowerCase().replace(/\s+/g, " ");
+      if (payment.includes("online")) p3.drawText("X",{x:31,y:127,size:9,font:(p3 as any).__bold});
+      else if (payment.includes("credit") || payment.includes("debit")) p3.drawText("X",{x:31,y:112,size:9,font:(p3 as any).__bold});
+      else if (payment.includes("cash") || payment.includes("tunai")) p3.drawText("X",{x:98,y:210,size:9,font:(p3 as any).__bold});
+      else if (payment.includes("cheque") || payment.includes("cek")) p3.drawText("X",{x:143,y:210,size:9,font:(p3 as any).__bold});
+      drawField(p3,data,"bank",220,184,90,7,1);
+      drawField(p3,data,"chequeNo",360,184,90,7,1);
+      drawField(p3,data,"chequeAmount",485,184,70,7,1);
+      markCheckbox(p3,data,"declarationAccepted",31,590.42);
+      markCheckbox(p3,data,"marketingConsent",31,561.62);
+      drawImageInBox(p3,signatureImage,325,410,110,36);
+      drawImageInBox(p3,stampImage,430,480,105,55);
+    }
+    if (p7 && typeof data.insuredPersons === "string") {
+      const allRows = data.insuredPersons.split(/\r?\n/).filter(Boolean);
+      const rows = allRows.slice(0, 8);
+      // Official table order: Name, NRIC, DOB, Gender, Plan, Occupation, Class, Nationality, Benefits, Premium.
+      const columns = [
+        { x: 97, w: 125 }, { x: 230, w: 92 }, { x: 326, w: 58 }, { x: 447, w: 32 },
+        { x: 647, w: 34 }, { x: 487, w: 96 }, { x: 588, w: 45 }, { x: 391, w: 52 },
+        { x: 675, w: 80 }, { x: 763, w: 65 },
+      ];
+      const yStart = 485;
+      rows.forEach((row, rowIndex) => {
+        const cells = row.split("|").map((v) => v.trim());
+        const y = yStart - rowIndex * 27;
+        cells.slice(0, columns.length).forEach((cell, i) => {
+          if (cell) drawTableCell(p7, "insuredPersons", cell, columns[i].x, y, columns[i].w);
+        });
+      });
+      if (allRows.length > 8 && Array.isArray((p7 as any).__overflow)) {
+        (p7 as any).__overflow.push({ key: "insuredPersons", label: labels.insuredPersons, text: allRows.slice(8).join("\n") });
+      }
+    }
+  }
+
+  // Keep full answers that cannot fit safely in the original boxes on a continuation sheet.
+  if (overflowItems.length) {
+    let continuation = pdf.addPage([595.28, 841.89]);
+    let cursorY = 790;
+    const addContinuationPage = () => { continuation = pdf.addPage([595.28, 841.89]); cursorY = 790; };
+    continuation.drawText("CONTINUATION OF ANSWERS / LAMPIRAN JAWAPAN", {
+      x: 42, y: cursorY, size: 12, font: (pdf as any).__bold, color: rgb(0.12,0.16,0.22),
+    });
+    cursorY -= 28;
+    for (const item of overflowItems) {
+      const labelLines = wrapText(item.label, (pdf as any).__bold, 9, 510);
+      const valueLines = wrapText(item.text, (pdf as any).__font, 8, 510);
+      if (cursorY < 75 + (labelLines.length + valueLines.length) * 11) addContinuationPage();
+      for (const line of labelLines) {
+        continuation.drawText(line, { x: 42, y: cursorY, size: 9, font: (pdf as any).__bold });
+        cursorY -= 12;
+      }
+      for (const line of valueLines) {
+        if (cursorY < 55) addContinuationPage();
+        continuation.drawText(line, { x: 42, y: cursorY, size: 9, font: (pdf as any).__font });
+        cursorY -= 11;
+      }
+      cursorY -= 8;
+    }
+  }
+};
+
+const values: Record<string, unknown> = Object.fromEntries(Object.keys(labels).map((key) => [key, 'TEST ' + key]));
+for (const key of ['kdnLicensed','ppkkmMember','firearmsEquipped','trainingProvided','backgroundCheck','drugTesting','sopReviewed','codeOfEthics','ppkkmAgreement','outsourcing','disciplinaryProceedings','notifiedCircumstances','priorInsurance','priorDeclinedInsurance','priorSpecialTerms','priorCancelledRenewal','gstRegistrant','premisesGoodRepair','currentlyInsured','declinedInsurance','specialTerms','cancelledRenewal','separateBilling','generalQuestion1','generalQuestion2','generalQuestion3','generalQuestion4','declarationAccepted','marketingConsent']) values[key]='yes';
+values.activityBreakdown='10%\n20%\n5%\n5%\n10%\n10%\n15%\n15%\n10%\n10%';
+values.insuredPersons='JOHN DOE|123456-78-9012|01/01/1990|M|Plan 1|Security Guard|Class 1|Malaysian|A|RM 100.00\nJANE DOE|234567-89-0123|02/02/1991|F|Plan 2|Supervisor|Class 2|Malaysian|B|RM 200.00';
+async function build(type, template, out) {
+ const pdf=await PDFDocument.load(new Uint8Array(fs.readFileSync(template)));
+ const font=await pdf.embedFont(StandardFonts.Helvetica);
+ const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
+ pdf.__font=font; pdf.__bold=bold;
+ for(const p of pdf.getPages()){p.__font=font;p.__bold=bold;}
+ overlayOriginalForm(pdf,type,values,0);
+ fs.writeFileSync(out,await pdf.save());
+ console.log('WROTE',out,'pages',pdf.getPageCount());
+}
+(async()=>{
+ await build('PI','E:/GitHub/generali-oneform/templates/PI-Security-Guards-02-2025.pdf','C:/Users/User/Downloads/pdf-inspect/test-PI.pdf');
+ await build('PL','E:/GitHub/generali-oneform/templates/Public-Liability-02-2025.pdf','C:/Users/User/Downloads/pdf-inspect/test-PL.pdf');
+ await build('GPA','E:/GitHub/generali-oneform/templates/Biz-PA-Proposal-12-2025.pdf','C:/Users/User/Downloads/pdf-inspect/test-GPA.pdf');
+})().catch(e=>{console.error(e);process.exit(1)});
