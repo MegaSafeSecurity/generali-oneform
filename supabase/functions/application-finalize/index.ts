@@ -17,7 +17,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
 
-const PDF_RENDER_VERSION = "4";
+const PDF_RENDER_VERSION = "5";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -686,6 +686,7 @@ Deno.serve(async (req: Request) => {
   const template = templateFiles[formType];
   if (!template) return json(400, { ok: false, code: "UNKNOWN_FORM_TYPE" });
 
+  let activeSubmissionId: string | null = null;
   try {
     const templateUrl = "https://raw.githubusercontent.com/MegaSafeSecurity/generali-oneform/main/templates/" + template;
     const templateResponse = await fetch(templateUrl);
@@ -739,22 +740,15 @@ Deno.serve(async (req: Request) => {
     overlayOriginalForm(pdf, formType, formData, 0, signatureImage, stampImage);
     const pdfBytes = await pdf.save();
     const bucket = "private-application-files";
-    const storagePath = application.id + "/completed_form_" + application.reference_no + PDF_RENDER_SUFFIX + ".pdf";
-    const { data: existing } = await admin.from("application_documents")
+    // Unique object paths preserve the last known-good PDF if metadata fails.
+    const storagePath = application.id + "/completed_form_" + application.reference_no + PDF_RENDER_SUFFIX + "-" + Date.now() + ".pdf";
+    const { data: existing, error: existingError } = await admin.from("application_documents")
       .select("id,storage_bucket,storage_path")
       .eq("application_id", application.id).eq("document_type", "completed_form_pdf")
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (existingError) throw new Error("PDF_METADATA_LOOKUP_FAILED");
 
-    let documentId: string;
-    // Upload the new renderer version first. Keep the previous working PDF until
-    // both the new object and its metadata row have been committed successfully.
-    const { error: uploadError } = await admin.storage.from(bucket).upload(storagePath, pdfBytes, {
-      contentType: "application/pdf",
-      upsert: true,
-    });
-    if (uploadError) throw new Error("PDF_STORAGE_FAILED");
-
-    const { data: doc, error: docError } = await admin.from("application_documents").insert({
+    const metadata = {
       application_id: application.id,
       uploaded_by: application.agent_id,
       document_type: "completed_form_pdf",
@@ -765,14 +759,34 @@ Deno.serve(async (req: Request) => {
       byte_size: pdfBytes.byteLength,
       sha256: await sha256(new Uint8Array(pdfBytes)),
       scan_status: "clean",
-    }).select("id").single();
-    if (docError || !doc) throw new Error("PDF_METADATA_FAILED");
-    documentId = doc.id;
+    };
+    const { error: uploadError } = await admin.storage.from(bucket).upload(storagePath, pdfBytes, {
+      contentType: "application/pdf",
+      upsert: false,
+    });
+    if (uploadError) throw new Error("PDF_STORAGE_FAILED");
+
+    let documentId: string;
     if (existing) {
-      if (existing.storage_bucket !== bucket || existing.storage_path !== storagePath) {
-        await admin.storage.from(existing.storage_bucket).remove([existing.storage_path]);
+      const { data: updated, error: updateError } = await admin.from("application_documents")
+        .update(metadata).eq("id", existing.id).select("id").single();
+      if (updateError || !updated) {
+        await admin.storage.from(bucket).remove([storagePath]);
+        throw new Error("PDF_METADATA_FAILED");
       }
-      await admin.from("application_documents").delete().eq("id", existing.id);
+      documentId = updated.id;
+      if (existing.storage_bucket !== bucket || existing.storage_path !== storagePath) {
+        const { error: removeError } = await admin.storage.from(existing.storage_bucket).remove([existing.storage_path]);
+        if (removeError) console.warn("old PDF cleanup deferred", removeError.message);
+      }
+    } else {
+      const { data: inserted, error: insertError } = await admin.from("application_documents")
+        .insert(metadata).select("id").single();
+      if (insertError || !inserted) {
+        await admin.storage.from(bucket).remove([storagePath]);
+        throw new Error("PDF_METADATA_FAILED");
+      }
+      documentId = inserted.id;
     }
 
     const hqEmail = Deno.env.get("HQ_EMAIL") || "terakinabalu@gmail.com";
@@ -798,15 +812,29 @@ Deno.serve(async (req: Request) => {
       }).select("id").single();
       if (submissionError || !submission) throw new Error("EMAIL_RECORD_FAILED");
       submissionId = submission.id;
-      await admin.from("email_submission_documents").insert({
+    }
+    activeSubmissionId = submissionId;
+
+    const { data: attachment, error: attachmentLookupError } = await admin.from("email_submission_documents")
+      .select("submission_id").eq("submission_id", submissionId).eq("document_id", documentId).maybeSingle();
+    if (attachmentLookupError) throw new Error("EMAIL_DOCUMENT_LOOKUP_FAILED");
+    if (!attachment) {
+      const { error: attachmentInsertError } = await admin.from("email_submission_documents").insert({
         submission_id: submissionId,
         document_id: documentId,
       });
-      await admin.from("email_outbox").insert({
+      if (attachmentInsertError) throw new Error("EMAIL_DOCUMENT_METADATA_FAILED");
+    }
+    const { data: outbox, error: outboxLookupError } = await admin.from("email_outbox")
+      .select("submission_id").eq("submission_id", submissionId).maybeSingle();
+    if (outboxLookupError) throw new Error("EMAIL_OUTBOX_LOOKUP_FAILED");
+    if (!outbox) {
+      const { error: outboxInsertError } = await admin.from("email_outbox").insert({
         submission_id: submissionId,
-        idempotency_key: "oneform:" + application.id + ":" + submission.id,
+        idempotency_key: "oneform:" + application.id + ":" + submissionId,
         status: "queued",
       });
+      if (outboxInsertError) throw new Error("EMAIL_OUTBOX_METADATA_FAILED");
     }
 
     if (action !== "regenerate") {
@@ -851,6 +879,9 @@ Deno.serve(async (req: Request) => {
     if (action !== "regenerate") {
       await admin.from("applications").update({ status: "delivery_failed", updated_at: new Date().toISOString() })
         .eq("id", application.id);
+      if (activeSubmissionId) {
+        await admin.from("email_submissions").update({ status: "delivery_failed" }).eq("id", activeSubmissionId);
+      }
     }
     await admin.from("application_events").insert({
       application_id: application.id,
