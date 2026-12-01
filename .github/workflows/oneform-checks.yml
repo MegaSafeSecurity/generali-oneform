@@ -1,0 +1,35 @@
+name: Generali OneForm checks
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - fix/pdf-email-metadata-recovery
+
+permissions:
+  contents: read
+
+jobs:
+  app-and-workflow-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run application and regression tests
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Edge Functions
+        run: |
+          deno check --no-lock supabase/functions/application-finalize/index.ts
+          deno check --no-lock supabase/functions/customer-portal/index.ts
+          deno check --no-lock supabase/functions/email-notify/index.ts
