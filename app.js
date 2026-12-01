@@ -714,8 +714,8 @@
   // are stored locally, and only after the customer explicitly saves them.
   const SHARED_PROFILE_KEY = "generali_oneform_shared_company_profile_v1";
   const sharedProfileFields = {
-    PI: { companyName: "companyName", registrationNo: "businessRegistrationNo", address: "headOfficeAddress", postcode: "postcode", telephone: "telephone", email: "email", natureOfBusiness: "natureOfBusiness" },
-    PL: { companyName: "proposerName", registrationNo: "identityNo", address: "postalAddress", postcode: "postcode", telephone: "telephone", email: "email", natureOfBusiness: "occupation" },
+    PI: { companyName: "companyName", registrationNo: "businessRegistrationNo", address: "headOfficeAddress" },
+    PL: { companyName: "proposerName", registrationNo: "identityNo", address: "postalAddress", postcode: "postcode", telephone: "telephone", natureOfBusiness: "occupation" },
     GPA: { companyName: "companyName", registrationNo: "companyRegistrationNo", address: "companyAddress", postcode: "postcode", telephone: "telephone", email: "email", natureOfBusiness: "natureOfBusiness" },
   };
   const readSharedProfile = () => {
