@@ -21,6 +21,7 @@ assert(finalizer.includes('crypto.randomUUID() + ".pdf"'));
 assert(finalizer.includes('.insert(metadata).select("id").single()'));
 assert(!finalizer.includes('.update(metadata).eq("id", existing.id)'));
 assert(finalizer.includes('Historical PDF'));
+assert(finalizer.includes('prior.status === "sent" && application.status === "submitted"'));
 assert(finalizer.includes('action === "regenerate"') && finalizer.includes('pdf_regenerated_on_download'));
 assert(finalizer.includes('x-oneform-internal": service'));
 assert(finalizer.includes('completed_form_" + application.reference_no + PDF_RENDER_SUFFIX'));

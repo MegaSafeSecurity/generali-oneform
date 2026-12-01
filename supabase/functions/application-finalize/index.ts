@@ -791,7 +791,7 @@ Deno.serve(async (req: Request) => {
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (priorError) throw new Error("EMAIL_RECORD_LOOKUP_FAILED");
 
-    if (prior && prior.status !== "delivery_failed") {
+    if (prior && prior.status !== "delivery_failed" && !(prior.status === "sent" && application.status === "submitted")) {
       submissionId = prior.id;
       priorStatus = prior.status;
     } else {
