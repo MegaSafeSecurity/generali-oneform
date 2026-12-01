@@ -9,6 +9,12 @@ for (const action of ["create_correction_link", "archive_application", "restore_
   assert.ok(portal.includes('"' + action + '"'), "missing staff action: " + action);
 }
 assert.ok(portal.includes('event_type: "customer_correction_link_created"'));
+assert.ok(portal.includes('if (action === "staff_load")'));
+assert.ok(portal.includes('if (action === "staff_save")'));
+assert.ok(portal.includes('event_type: "staff_application_edited"'));
+assert.ok(app.includes('action: "staff_load"'));
+assert.ok(app.includes('action: "staff_save"'));
+assert.ok(app.includes('formText("Simpan perubahan", "Save changes")'));
 assert.ok(portal.includes('event_type: "application_archived"'));
 assert.ok(portal.includes('event_type: "application_restored"'));
 assert.ok(portal.includes('if (application.archived_at) return json(410'), "archived links must be blocked");

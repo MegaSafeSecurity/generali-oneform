@@ -189,18 +189,21 @@ Deno.serve(async (req: Request) => {
         ...Object.keys((application.form_data || {}) as Record<string, unknown>),
         ...Object.keys(formData),
       ])).filter((key) => JSON.stringify(((application.form_data || {}) as Record<string, unknown>)[key]) !== JSON.stringify(formData[key]));
+      if (application.customer_email !== customerEmail) changedFields.push("customerEmail");
       const now = new Date().toISOString();
       const { data: saved, error: saveError } = await admin.from("applications").update({
         form_data: formData, customer_email: customerEmail, updated_at: now,
       }).eq("id", application.id).in("status", ["draft", "needs_correction"])
         .select("id,updated_at").maybeSingle();
       if (saveError || !saved) return json(409, { ok: false, code: "STAFF_EDIT_SAVE_FAILED" });
-      const { error: eventError } = await admin.from("application_events").insert({
-        application_id: application.id, actor_id: staff.id, actor_type: staff.role,
-        event_type: "staff_application_edited",
-        metadata: { changed_fields: changedFields, status: application.status },
-      });
-      if (eventError) return json(500, { ok: false, code: "STAFF_EDIT_AUDIT_FAILED" });
+      if (changedFields.length) {
+        const { error: eventError } = await admin.from("application_events").insert({
+          application_id: application.id, actor_id: staff.id, actor_type: staff.role,
+          event_type: "staff_application_edited",
+          metadata: { changed_fields: changedFields, status: application.status },
+        });
+        if (eventError) return json(500, { ok: false, code: "STAFF_EDIT_AUDIT_FAILED" });
+      }
       return json(200, { ok: true, savedAt: saved.updated_at, changedFields });
     }
 
