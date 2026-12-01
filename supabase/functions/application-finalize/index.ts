@@ -697,7 +697,8 @@ Deno.serve(async (req: Request) => {
     const { data: documents } = await admin.from("application_documents")
       .select("document_type,storage_bucket,storage_path,mime_type,scan_status")
       .eq("application_id", application.id)
-      .in("document_type", ["applicant_signature", "company_stamp"]);
+      .in("document_type", ["applicant_signature", "company_stamp"])
+      .order("created_at", { ascending: true });
 
     let signatureBytes: Uint8Array | undefined;
     let signatureMime: string | undefined;

@@ -214,7 +214,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "create_correction_link") {
       if (application.archived_at) return json(409, { ok: false, code: "APPLICATION_ARCHIVED" });
-      if (application.status === "closed" || application.status === "email_queued") {
+      if (application.status === "closed") {
         return json(409, { ok: false, code: "APPLICATION_NOT_READY_FOR_CORRECTION" });
       }
       const rawToken = hex(crypto.getRandomValues(new Uint8Array(32)));
@@ -229,7 +229,7 @@ Deno.serve(async (req: Request) => {
         .update({ revoked_at: now }).eq("application_id", application.id).is("revoked_at", null);
       if (revokeError) return json(500, { ok: false, code: "OLD_LINK_REVOCATION_FAILED" });
       const { error: linkError } = await admin.from("guest_links").insert({
-        application_id: application.id, token_hash: tokenHash, expires_at: expiresAt, max_uses: 1, use_count: 0,
+        application_id: application.id, token_hash: tokenHash, expires_at: expiresAt, max_uses: 100, use_count: 0,
       });
       if (linkError) {
         if (previousLinkIds.length) await admin.from("guest_links").update({ revoked_at: null }).in("id", previousLinkIds);
@@ -244,12 +244,25 @@ Deno.serve(async (req: Request) => {
         if (previousLinkIds.length) await admin.from("guest_links").update({ revoked_at: null }).in("id", previousLinkIds);
         return json(500, { ok: false, code: "CORRECTION_STATUS_UPDATE_FAILED" });
       }
+      const origin = req.headers.get("origin") || Deno.env.get("APP_BASE_URL") || "";
+      let emailStatus = "not_configured";
+      if (application.customer_email && /^https:\/\//i.test(origin)) {
+        try {
+          const customerUrl = new URL("/", origin).toString() + "#customer=" + rawToken;
+          const mailResponse = await fetch(url + "/functions/v1/email-notify", {
+            method: "POST", headers: { apikey: anon, Authorization: "Bearer " + service, "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "customer_link", customerEmail: application.customer_email, customerUrl, referenceNo: application.reference_no, formType: application.insurance_type, expiresAt }),
+          });
+          const mailResult = await mailResponse.json().catch(() => ({}));
+          emailStatus = mailResult.status === "sent" ? "sent" : (mailResult.code || "pending_setup");
+        } catch (error) { emailStatus = "delivery_failed"; console.error("customer correction email failed", error); }
+      }
       await admin.from("application_events").insert({
         application_id: application.id, actor_id: staff.id,
         actor_type: staff.role, event_type: "customer_correction_link_created",
-        metadata: { expires_at: expiresAt, previous_status: application.status },
+        metadata: { expires_at: expiresAt, previous_status: application.status, email_status: emailStatus },
       });
-      return json(201, { ok: true, token: rawToken, referenceNo: application.reference_no, expiresAt });
+      return json(201, { ok: true, token: rawToken, referenceNo: application.reference_no, expiresAt, emailStatus });
     }
 
     if (action === "archive_application") {
@@ -417,7 +430,7 @@ Deno.serve(async (req: Request) => {
     return json(404, { ok: false, code: "LINK_INVALID_OR_EXPIRED" });
   }
   const isReadOnlyAction = action === "load" || action === "download";
-  if (!isReadOnlyAction && (link.revoked_at || link.use_count >= link.max_uses)) {
+  if (!isReadOnlyAction && link.revoked_at) {
     return json(410, { ok: false, code: "LINK_ALREADY_USED" });
   }
 
@@ -440,7 +453,7 @@ Deno.serve(async (req: Request) => {
       customerEmail: application.customer_email,
       updatedAt: application.updated_at,
       expiresAt: link.expires_at,
-      editable: !link.revoked_at && ["draft", "needs_correction"].includes(application.status),
+      editable: !link.revoked_at && application.status !== "closed",
       documents: docs || [],
     });
   }
@@ -493,7 +506,7 @@ Deno.serve(async (req: Request) => {
     return json(200, { ok: true, url: signed.signedUrl, fileName: document.original_filename.replace("-completed" + PDF_RENDER_SUFFIX + ".pdf", "-completed.pdf") });
   }
 
-  if (!["draft", "needs_correction"].includes(application.status)) {
+  if (!["draft", "needs_correction", "submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received"].includes(application.status)) {
     return json(423, { ok: false, code: "APPLICATION_LOCKED" });
   }
 
@@ -515,7 +528,7 @@ Deno.serve(async (req: Request) => {
     } catch {
       return json(400, { ok: false, code: "INVALID_FILE_ENCODING" });
     }
-    const maxBytes = ["applicant_signature", "company_stamp"].includes(documentType) ? 2 * 1024 * 1024 : 4 * 1024 * 1024;
+    const maxBytes = 4 * 1024 * 1024;
     if (bytes.byteLength === 0 || bytes.byteLength > maxBytes || !validMagic(bytes, mimeType)) {
       return json(400, { ok: false, code: "FILE_SIZE_OR_TYPE_REJECTED" });
     }
@@ -573,12 +586,14 @@ Deno.serve(async (req: Request) => {
       customer_email: customerEmail,
       updated_at: new Date().toISOString(),
     }).eq("id", application.id).eq("updated_at", application.updated_at)
-      .in("status", ["draft", "needs_correction"]).select("id,updated_at").maybeSingle();
+      .in("status", ["draft", "needs_correction", "submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received"]).select("id,updated_at").maybeSingle();
     if (updateError || !saved) {
       console.error("customer save failed", updateError?.code);
       return json(409, { ok: false, code: "CUSTOMER_EDIT_CONFLICT" });
     }
-    return json(200, { ok: true, updatedAt: saved.updated_at });
+    const isSubmitted = ["submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received"].includes(application.status);
+    const refreshedPdf = isSubmitted ? await invokeFinalize(url, anon, service, application.id, "regenerate") : null;
+    return json(200, { ok: true, updatedAt: saved.updated_at, pdfReady: refreshedPdf ? refreshedPdf.ok && refreshedPdf.result?.pdfReady === true : null });
   }
 
   const expectedSubmitUpdatedAt = typeof body.expectedUpdatedAt === "string" ? body.expectedUpdatedAt : "";
@@ -598,10 +613,7 @@ Deno.serve(async (req: Request) => {
     .in("status", ["draft", "needs_correction"]).select("id").maybeSingle();
   if (lockError || !locked) return json(409, { ok: false, code: "SUBMIT_CONFLICT" });
 
-  await admin.from("guest_links").update({
-    use_count: 1,
-    revoked_at: now,
-  }).eq("id", link.id);
+  await admin.from("guest_links").update({ use_count: Math.max(1, Number(link.use_count || 0)) }).eq("id", link.id);
   await admin.from("application_events").insert({
     application_id: application.id,
     actor_type: "customer",

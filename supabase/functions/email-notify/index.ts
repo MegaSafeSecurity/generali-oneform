@@ -97,6 +97,43 @@ Deno.serve(async (req: Request) => {
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json(400, { ok: false, code: "INVALID_JSON" }); }
+  if (body.action === "customer_link") {
+    const recipient = typeof body.customerEmail === "string" ? body.customerEmail.trim() : "";
+    const customerUrl = typeof body.customerUrl === "string" ? body.customerUrl : "";
+    const referenceNo = typeof body.referenceNo === "string" ? safeHeader(body.referenceNo) : "";
+    const formType = typeof body.formType === "string" ? safeHeader(body.formType) : "";
+    const expiresAt = typeof body.expiresAt === "string" ? safeHeader(body.expiresAt) : "";
+    let parsedUrl: URL;
+    try { parsedUrl = new URL(customerUrl); } catch { return json(400, { ok: false, code: "INVALID_CUSTOMER_LINK" }); }
+    if (!validEmail(recipient) || !/^https:$/.test(parsedUrl.protocol) || !/^#customer=[a-f0-9]{64}$/.test(parsedUrl.hash)) {
+      return json(400, { ok: false, code: "INVALID_CUSTOMER_LINK" });
+    }
+    try {
+      const accessToken = await refreshGoogleAccessToken();
+      if (!accessToken) return json(503, { ok: false, code: "EMAIL_NOT_CONFIGURED", status: "queued" });
+      const bodyText = [
+        "Generali OneForm memerlukan tindakan anda.", "",
+        "No. Rujukan: " + referenceNo, "Jenis borang: " + formType, "",
+        "Sila buka pautan selamat di bawah untuk menyemak maklumat, melengkapkan tandatangan pemohon dan memuat naik cop syarikat:",
+        customerUrl, "", "Pautan ini sah sehingga: " + expiresAt,
+        "", "Jika anda tidak menjangkakan e-mel ini, sila hubungi ejen anda.",
+        "E-mel ini dijana secara automatik oleh Generali OneForm.",
+      ].join("\n");
+      const mime = buildMime(sender, [recipient], "Generali OneForm - Sila tandatangan dan cop - " + referenceNo, bodyText, []);
+      const gmailResponse = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+        method: "POST", headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
+        body: JSON.stringify({ raw: base64Url(new TextEncoder().encode(mime)) }),
+      });
+      const gmailResult = await gmailResponse.json().catch(() => ({}));
+      if (!gmailResponse.ok || typeof gmailResult.id !== "string") throw new Error("GMAIL_SEND_FAILED_" + gmailResponse.status);
+      return json(200, { ok: true, status: "sent", messageId: gmailResult.id });
+    } catch (error) {
+      const code = error instanceof Error ? error.message.slice(0, 120) : "EMAIL_SEND_FAILED";
+      console.error("customer correction email failed", code);
+      return json(502, { ok: false, code, status: "delivery_failed" });
+    }
+  }
+
   const submissionId = typeof body.submissionId === "string" ? body.submissionId : "";
   if (!/^[0-9a-f-]{36}$/i.test(submissionId)) return json(400, { ok: false, code: "INVALID_SUBMISSION_ID" });
 

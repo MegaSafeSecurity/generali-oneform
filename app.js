@@ -283,33 +283,16 @@
         editButton.disabled = true;
         try {
           const applicationId = editButton.dataset.appEdit;
-          if (["draft", "needs_correction"].includes(editButton.dataset.appStatus)) {
-            const result = await customerPortalRequest({ action: "staff_load", applicationId }, session.access_token);
-            customerState = {
-              token: null, staffEdit: true, applicationId,
-              formType: result.formType, formData: result.formData || {},
-              customerEmail: result.customerEmail || "", referenceNo: result.referenceNo,
-              editable: true, status: result.status, updatedAt: result.updatedAt,
-            };
-            renderCustomerForm();
-            notify(formText("Mod suntingan staf dibuka. Simpan perubahan selepas selesai.", "Staff edit mode opened. Save your changes when finished."));
-            return;
-          }
-          const result = await customerPortalRequest({ action: "create_correction_link", applicationId }, session.access_token);
-          const url = location.origin + location.pathname + "#customer=" + result.token;
-          $("guestUrl").value = url;
-          $("linkResult").classList.remove("hidden");
-          $("linkLabel").textContent = formText("Pautan pembetulan untuk ", "Correction link for ") + result.referenceNo +
-            formText(" (sah sehingga ", " (valid until ") + new Date(result.expiresAt).toLocaleString(currentLanguage === "en" ? "en-MY" : "ms-MY") + ")";
-          let share = $("shareWhatsapp");
-          if (!share) {
-            share = document.createElement("a"); share.id = "shareWhatsapp"; share.className = "secondary file-btn";
-            share.target = "_blank"; share.rel = "noopener noreferrer"; share.textContent = formText("Kongsi WhatsApp","Share on WhatsApp");
-            $("linkResult").appendChild(share);
-          }
-          share.href = "https://wa.me/?text=" + encodeURIComponent(formText("Sila buat pembetulan borang Generali OneForm ", "Please update your Generali OneForm application ") + result.referenceNo + ": " + url);
-          notify(formText("Pautan pembetulan baharu berjaya dicipta. Kongsi dengan pelanggan.", "A new correction link was created. Share it with the customer."));
-          await loadApplications(archived);
+          const result = await customerPortalRequest({ action: "staff_load", applicationId }, session.access_token);
+          customerState = {
+            token: null, staffEdit: true, applicationId,
+            formType: result.formType, formData: result.formData || {},
+            customerEmail: result.customerEmail || "", referenceNo: result.referenceNo,
+            editable: true, status: result.status, updatedAt: result.updatedAt,
+          };
+          renderCustomerForm();
+          notify(formText("Mod suntingan staf dibuka. Gunakan Simpan atau Simpan & Hantar kepada Customer selepas selesai.", "Staff edit mode opened. Use Save or Save & Send to Customer when finished."));
+          return;
         } catch (error) { notify(error.message); }
         finally { editButton.disabled = false; }
       } else if (archiveButton) {
@@ -521,6 +504,9 @@
       customerState.expiresAt = result.expiresAt;
       customerState.editable = result.editable;
       customerState.status = result.status;
+      customerState.documents = result.documents || [];
+      signatureUploaded = customerState.documents.some((doc) => doc.document_type === "applicant_signature");
+      stampUploaded = customerState.documents.some((doc) => doc.document_type === "company_stamp");
       customerState.updatedAt = result.updatedAt;
       const correction = result.status === "needs_correction";
       $("custTitle").textContent = (schemas[result.formType]?.title || result.formType) +
@@ -871,6 +857,7 @@
     });
     host.appendChild(list);
     const staffEdit = Boolean(customerState.staffEdit);
+    $("saveAndSendCustomer")?.classList.toggle("hidden", !staffEdit);
     document.querySelectorAll("#reviewView .signature-grid, #reviewView .document-library-upload, #reviewView .consent, #reviewView #downloadPdfReview")
       .forEach((element) => element.classList.toggle("hidden", staffEdit));
     $("submitApplication").textContent = staffEdit
@@ -886,7 +873,7 @@
     reader.readAsDataURL(file);
   });
   const uploadCustomerFile = async (file, documentType) => {
-    const limits = { applicant_signature: 2, company_stamp: 2, supporting_document: 4, company_registration: 4 };
+    const limits = { applicant_signature: 4, company_stamp: 4, supporting_document: 4, company_registration: 4 };
     const max = (limits[documentType] || 4) * 1024 * 1024;
     if (file.size > max) throw new Error("Fail " + file.name + " melebihi had " + (max / 1024 / 1024) + "MB.");
     if (!["image/png","image/jpeg","application/pdf"].includes(file.type)) throw new Error("Format fail tidak disokong: " + file.name);
@@ -940,6 +927,7 @@
       }
     }
     if (!hasSignature && !signatureUploaded) throw new Error("Sila lukis atau muat naik tandatangan pemohon.");
+    if (!stampUploaded) throw new Error("Sila muat naik cop syarikat sebelum menghantar.");
   };
 
   const saveCustomer = async () => {
@@ -964,6 +952,25 @@
     customerState.updatedAt = result.updatedAt;
   };
 
+  const sendCustomerForSignature = async () => {
+    if (!customerState?.staffEdit) return;
+    await saveCustomer();
+    const result = await customerPortalRequest({ action: "create_correction_link", applicationId: customerState.applicationId }, session.access_token);
+    const url = location.origin + location.pathname + "#customer=" + result.token;
+    const message = formText("Sila semak maklumat borang Generali OneForm ", "Please review your Generali OneForm application ") + result.referenceNo + formText(". Lengkapkan tandatangan dan cop syarikat di pautan ini: ", ". Please add the applicant signature and company stamp using this secure link: ") + url;
+    try { await navigator.clipboard.writeText(url); } catch (_) {}
+    const email = customerState.customerEmail.trim();
+    const mailto = email ? "mailto:" + encodeURIComponent(email) + "?subject=" + encodeURIComponent("Generali OneForm - Signature and Company Stamp - " + result.referenceNo) + "&body=" + encodeURIComponent(message) : "";
+    if (result.emailStatus === "sent") {
+      notify(formText("Borang disimpan dan pautan tandatangan/cap berjaya dihantar ke e-mel Customer.", "Form saved and the signature/stamp link was emailed to the customer."));
+    } else {
+      if (mailto) window.location.href = mailto;
+      else window.open("https://wa.me/?text=" + encodeURIComponent(message), "_blank", "noopener");
+      notify(formText("Borang disimpan. E-mel automatik belum tersedia; pautan dibuka untuk dihantar secara manual.", "Form saved. Automatic email is unavailable; a manual share draft has been opened."));
+    }
+    customerState = null; showOnly("dashView"); await loadApplications();
+  };
+
   const submitCustomer = async () => {
     if (customerState.staffEdit) {
       await saveCustomer();
@@ -975,6 +982,15 @@
     }
     if (!$("confirmAccuracy")?.checked) throw new Error("Sila sahkan pengakuan sebelum menghantar.");
     await uploadReviewFiles();
+    const postSubmitEdit = ["submitted","under_review","approved_by_agent","email_queued","email_sent","delivery_failed","hq_acknowledged","hq_reference_received"].includes(customerState.status);
+    if (postSubmitEdit) {
+      await saveCustomer();
+      $("referenceNo").textContent = customerState.referenceNo;
+      $("doneText").textContent = "Maklumat, tandatangan dan cop berjaya dikemas kini. PDF telah dijana semula jika servis PDF tersedia.";
+      $("downloadPdfDone").classList.remove("hidden");
+      showOnly("doneView");
+      return;
+    }
     const result = await customerPortalRequest({
       action: "submit",
       token: customerState.token,
@@ -1108,6 +1124,12 @@
       showOnly("dashView");
       try { await loadApplications(); } catch (error) { notify(error.message); }
     } else showOnly("custHomeView");
+  });
+  $("saveAndSendCustomer")?.addEventListener("click", async () => {
+    const button = $("saveAndSendCustomer"); button.disabled = true;
+    try { await sendCustomerForSignature(); }
+    catch (error) { notify(error.message); }
+    finally { button.disabled = false; }
   });
   $("submitApplication")?.addEventListener("click", async () => {
     const button = $("submitApplication"); button.disabled = true;
