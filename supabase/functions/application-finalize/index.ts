@@ -868,10 +868,23 @@ Deno.serve(async (req: Request) => {
       body: JSON.stringify({ submissionId }),
     });
     const sendResult = await sendResponse.json().catch(() => ({}));
+    const emailStatus = sendResult.status || (sendResponse.ok ? "queued" : "delivery_failed");
+    if (!sendResponse.ok || emailStatus === "delivery_failed") {
+      await admin.from("email_submissions").update({ status: "delivery_failed" }).eq("id", submissionId);
+      await admin.from("applications").update({ status: "delivery_failed", updated_at: new Date().toISOString() })
+        .eq("id", application.id);
+      await admin.from("application_events").insert({
+        application_id: application.id,
+        actor_type: "system",
+        event_type: "email_delivery_failed",
+        metadata: { submission_id: submissionId, pdf_ready: true },
+      });
+      return json(200, { ok: true, pdfReady: true, emailStatus: "delivery_failed", submissionId });
+    }
     return json(200, {
       ok: true,
       pdfReady: true,
-      emailStatus: sendResult.status || (sendResponse.ok ? "queued" : "pending_setup"),
+      emailStatus,
       submissionId,
     });
   } catch (error) {
