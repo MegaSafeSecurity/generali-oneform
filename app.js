@@ -515,12 +515,17 @@
       customerState.referenceNo = result.referenceNo;
       customerState.expiresAt = result.expiresAt;
       customerState.editable = result.editable;
-      $("custTitle").textContent = (schemas[result.formType]?.title || result.formType) + (result.editable ? "" : " · Telah dihantar");
+      customerState.status = result.status;
+      const correction = result.status === "needs_correction";
+      $("custTitle").textContent = (schemas[result.formType]?.title || result.formType) +
+        (correction ? formText(" · Pembetulan diperlukan", " · Correction requested") : result.editable ? "" : formText(" · Telah dihantar", " · Submitted"));
       $("custRef").textContent = result.referenceNo;
-      $("custValidDate").textContent = new Date(result.expiresAt).toLocaleString("ms-MY");
+      $("custValidDate").textContent = new Date(result.expiresAt).toLocaleString(currentLanguage === "en" ? "en-MY" : "ms-MY");
       $("custContinue").disabled = false;
-      $("custContinue").textContent = result.editable ? "Teruskan borang" : "Muat turun PDF akhir";
-      if (!result.editable) notify("Permohonan telah dihantar. Anda boleh memuat turun PDF akhir jika sudah tersedia.");
+      $("custContinue").textContent = result.editable
+        ? (correction ? formText("Buat pembetulan", "Make corrections") : formText("Teruskan borang", "Continue application"))
+        : formText("Muat turun PDF akhir", "Download final PDF");
+      if (!result.editable) notify(formText("Permohonan telah dihantar. Anda boleh memuat turun PDF akhir jika sudah tersedia.", "This application has been submitted. You can download the final PDF if it is ready."));
     } catch (error) {
       showOnly("authView");
       authMessage(error.message, true);
@@ -706,7 +711,9 @@
     $("formTitle").textContent = translatedTitle;
     $("formSubtitle").textContent = customerState.staffEdit
       ? formText("Suntingan staf · Rujukan ", "Staff edit · Reference ") + customerState.referenceNo
-      : formText("Rujukan ", "Reference ") + customerState.referenceNo + formText(" · Sila lengkapkan semua maklumat yang berkenaan.", " · Complete all applicable information.");
+      : customerState.status === "needs_correction"
+        ? formText("Pembetulan diminta · Sila semak dan kemas kini maklumat yang diperlukan. Rujukan ", "Correction requested · Review and update the required information. Reference ") + customerState.referenceNo
+        : formText("Rujukan ", "Reference ") + customerState.referenceNo + formText(" · Sila lengkapkan semua maklumat yang berkenaan.", " · Complete all applicable information.");
     $("stepEyebrow").textContent = formText("BORANG PELANGGAN", "CUSTOMER FORM");
     $("stepTitle").textContent = translatedTitle;
     $("stepDescription").textContent = formText("Maklumat disimpan dengan pautan selamat. Medan bertanda * wajib diisi.", "Your information is saved using a secure link. Fields marked * are required.");
