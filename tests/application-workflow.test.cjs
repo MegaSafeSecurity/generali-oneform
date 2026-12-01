@@ -44,6 +44,13 @@ assert.ok(app.includes('data-app-restore='));
 assert.ok(app.includes('customerPortalRequest({ action: "create_correction_link"'));
 assert.ok(app.includes('customerPortalRequest({ action: "archive_application"'));
 assert.ok(app.includes('customerPortalRequest({ action: "restore_application"'));
+assert.ok(app.includes('const SHARED_PROFILE_KEY = "generali_oneform_shared_company_profile_v1"'));
+assert.ok(app.includes("sharedProfileFields.PI") && app.includes("sharedProfileFields.PL") && app.includes("sharedProfileFields.GPA"));
+assert.ok(app.includes("const applySharedProfile = () =>"));
+assert.ok(app.includes("const saveSharedProfile = () =>"));
+assert.ok(app.includes("Save details for the next form"));
+assert.ok(app.includes("Anda masih boleh mengubah semua maklumat"));
+
 assert.ok(app.includes('formText("Buat pembetulan", "Make corrections")'));
 assert.ok(app.includes('formText("Pembetulan diminta · Sila semak dan kemas kini maklumat yang diperlukan.'));
 assert.ok(html.includes('id="tabArchived"'));
