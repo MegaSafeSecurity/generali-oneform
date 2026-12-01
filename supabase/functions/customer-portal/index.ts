@@ -44,6 +44,7 @@ const invokeFinalize = async (url: string, anon: string, service: string, applic
     headers: {
       "Content-Type": "application/json",
       apikey: anon,
+      Authorization: "Bearer " + service,
       "x-oneform-internal": service,
     },
     body: JSON.stringify({ applicationId, action }),

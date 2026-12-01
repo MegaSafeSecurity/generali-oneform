@@ -740,14 +740,8 @@ Deno.serve(async (req: Request) => {
     overlayOriginalForm(pdf, formType, formData, 0, signatureImage, stampImage);
     const pdfBytes = await pdf.save();
     const bucket = "private-application-files";
-    // Unique object paths preserve the last known-good PDF if metadata fails.
-    const storagePath = application.id + "/completed_form_" + application.reference_no + PDF_RENDER_SUFFIX + "-" + Date.now() + ".pdf";
-    const { data: existing, error: existingError } = await admin.from("application_documents")
-      .select("id,storage_bucket,storage_path")
-      .eq("application_id", application.id).eq("document_type", "completed_form_pdf")
-      .order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (existingError) throw new Error("PDF_METADATA_LOOKUP_FAILED");
-
+    // Immutable, unique PDF versions: never overwrite or delete a previously generated customer document.
+    const storagePath = application.id + "/completed_form_" + application.reference_no + PDF_RENDER_SUFFIX + "-" + crypto.randomUUID() + ".pdf";
     const metadata = {
       application_id: application.id,
       uploaded_by: application.agent_id,
@@ -766,40 +760,40 @@ Deno.serve(async (req: Request) => {
     });
     if (uploadError) throw new Error("PDF_STORAGE_FAILED");
 
-    let documentId: string;
-    if (existing) {
-      const { data: updated, error: updateError } = await admin.from("application_documents")
-        .update(metadata).eq("id", existing.id).select("id").single();
-      if (updateError || !updated) {
-        await admin.storage.from(bucket).remove([storagePath]);
-        throw new Error("PDF_METADATA_FAILED");
-      }
-      documentId = updated.id;
-      if (existing.storage_bucket !== bucket || existing.storage_path !== storagePath) {
-        const { error: removeError } = await admin.storage.from(existing.storage_bucket).remove([existing.storage_path]);
-        if (removeError) console.warn("old PDF cleanup deferred", removeError.message);
-      }
-    } else {
-      const { data: inserted, error: insertError } = await admin.from("application_documents")
-        .insert(metadata).select("id").single();
-      if (insertError || !inserted) {
-        await admin.storage.from(bucket).remove([storagePath]);
-        throw new Error("PDF_METADATA_FAILED");
-      }
-      documentId = inserted.id;
+    const { data: inserted, error: insertError } = await admin.from("application_documents")
+      .insert(metadata).select("id").single();
+    if (insertError || !inserted) {
+      await admin.storage.from(bucket).remove([storagePath]);
+      throw new Error("PDF_METADATA_FAILED");
+    }
+    const documentId = inserted.id;
+
+    // Download recovery is read-only apart from creating a new immutable PDF version.
+    // It must not create email submissions or enqueue a new message.
+    if (action === "regenerate") {
+      await admin.from("application_events").insert({
+        application_id: application.id,
+        actor_type: "system",
+        event_type: "pdf_regenerated_on_download",
+        metadata: { document_id: documentId, renderer_version: PDF_RENDER_VERSION },
+      });
+      return json(200, { ok: true, pdfReady: true, recovered: true });
     }
 
     const hqEmail = Deno.env.get("HQ_EMAIL") || "terakinabalu@gmail.com";
     const sender = Deno.env.get("GMAIL_SENDER") || "mymegasafe.security@gmail.com";
     const subject = "Generali OneForm — " + formType + " Application " + application.reference_no;
     let submissionId: string;
-    const { data: prior } = await admin.from("email_submissions")
+    let priorStatus: string | null = null;
+    const { data: prior, error: priorError } = await admin.from("email_submissions")
       .select("id,status").eq("application_id", application.id)
       .in("status", ["queued", "sending", "sent", "delivery_failed"])
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (priorError) throw new Error("EMAIL_RECORD_LOOKUP_FAILED");
 
     if (prior && prior.status !== "delivery_failed") {
       submissionId = prior.id;
+      priorStatus = prior.status;
     } else {
       const { data: submission, error: submissionError } = await admin.from("email_submissions").insert({
         application_id: application.id,
@@ -815,10 +809,12 @@ Deno.serve(async (req: Request) => {
     }
     activeSubmissionId = submissionId;
 
-    const { data: attachment, error: attachmentLookupError } = await admin.from("email_submission_documents")
-      .select("submission_id").eq("submission_id", submissionId).eq("document_id", documentId).maybeSingle();
-    if (attachmentLookupError) throw new Error("EMAIL_DOCUMENT_LOOKUP_FAILED");
-    if (!attachment) {
+    // Keep only the current PDF attached to a retryable message. Historical PDF
+    // records and their storage objects remain untouched in application_documents.
+    if (!["sent", "sending"].includes(priorStatus || "")) {
+      const { error: attachmentDeleteError } = await admin.from("email_submission_documents")
+        .delete().eq("submission_id", submissionId);
+      if (attachmentDeleteError) throw new Error("EMAIL_DOCUMENT_METADATA_FAILED");
       const { error: attachmentInsertError } = await admin.from("email_submission_documents").insert({
         submission_id: submissionId,
         document_id: documentId,
@@ -837,17 +833,14 @@ Deno.serve(async (req: Request) => {
       if (outboxInsertError) throw new Error("EMAIL_OUTBOX_METADATA_FAILED");
     }
 
-    if (action !== "regenerate") {
-      await admin.from("applications").update({ status: "email_queued", updated_at: new Date().toISOString() })
-        .eq("id", application.id);
-    }
+    await admin.from("applications").update({ status: "email_queued", updated_at: new Date().toISOString() })
+      .eq("id", application.id);
     await admin.from("application_events").insert({
       application_id: application.id,
       actor_type: "system",
-      event_type: action === "regenerate" ? "pdf_regenerated_on_download" : "pdf_generated_email_queued",
-      metadata: { document_id: documentId, regenerated: action === "regenerate" },
+      event_type: "pdf_generated_email_queued",
+      metadata: { document_id: documentId, renderer_version: PDF_RENDER_VERSION },
     });
-    if (action === "regenerate") return json(200, { ok: true, pdfReady: true, recovered: true });
 
     const gmailReady = Boolean(
       Deno.env.get("GOOGLE_CLIENT_ID") &&
