@@ -853,7 +853,7 @@
 
   const saveCustomer = async () => {
     if (customerState.staffEdit) {
-      await customerPortalRequest({
+      const result = await customerPortalRequest({
         action: "staff_save",
         applicationId: customerState.applicationId,
         formData: customerState.formData,

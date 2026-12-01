@@ -208,7 +208,7 @@ Deno.serve(async (req: Request) => {
         });
         if (eventError) return json(500, { ok: false, code: "STAFF_EDIT_AUDIT_FAILED" });
       }
-      return json(200, { ok: true, savedAt: saved.updated_at, changedFields });
+      return json(200, { ok: true, updatedAt: saved.updated_at, changedFields });
     }
 
     if (action === "create_correction_link") {
