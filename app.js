@@ -4,6 +4,67 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
+  const languagePack = {
+    ms: {
+      eyebrow: "PORTAL PERMOHONAN PELANGGAN", headline: "Borang insurans,<br><em>lebih mudah.</em>",
+      subheadline: "Lengkapkan permohonan insurans Generali secara dalam talian dengan mudah dan selamat.",
+      f1: "Permohonan dalam talian", f2: "Maklumat disimpan dengan selamat", f3: "Borang rasmi Generali",
+      tabLogin: "Log masuk", tabSignup: "Daftar", portal: "PORTAL EJEN & HQ", loginTitle: "Selamat kembali",
+      google: "Teruskan dengan Google", orWith: "atau", fullName: "Nama penuh", email: "Emel",
+      password: "Kata laluan", loginBtn: "Log masuk", forgot: "Lupa kata laluan?", custNote: "Akses selamat untuk ejen dan pasukan HQ.",
+      pendingTitle: "Akaun menunggu kelulusan", refresh: "Semak semula", logout: "Log keluar",
+      createTitle: "Cipta pautan pelanggan", createBtn: "Cipta pautan", custEmail: "Emel pelanggan (pilihan)",
+      linkLabel: "Pautan selamat (sah 7 hari)", copy: "Salin", linkNote: "Kongsi pautan ini dengan pelanggan untuk melengkapkan borang.",
+      tabApps: "Permohonan", tabAgents: "Ejen", recent: "Permohonan", custWelcome: "Selamat datang",
+      refLabel: "NOMBOR RUJUKAN", custValid: "Pautan sah sehingga", custContinue: "Teruskan borang",
+      back: "Kembali", sourcePdf: "Borang asal Generali", downloadBlank: "Muat turun template kosong",
+      previous: "Sebelumnya", nextBtn: "Seterusnya", backEdit: "Kembali ke borang",
+      reviewTitle: "Semak sebelum dihantar", reviewSub: "Pastikan maklumat betul. Tandatangan dan cop dimasukkan sebagai imej sokongan.",
+      signature: "Tandatangan pemohon", clear: "Padam", chooseFile: "Pilih imej", stamp: "Cop syarikat",
+      stampHelp: "Muat naik cop rasmi syarikat dalam format PNG/JPG.", uploadStamp: "Muat naik cop syarikat",
+      confirm: "Saya mengesahkan maklumat yang diberikan adalah tepat dan telah membaca notis serta persetujuan yang berkenaan dalam borang asal.",
+      downloadPdf: "Muat turun PDF lengkap", submit: "Hantar permohonan", received: "Permohonan diterima",
+      doneText: "Permohonan anda telah diterima.", navHome: "Utama", footer: "Portal permohonan insurans"
+    },
+    en: {
+      eyebrow: "CUSTOMER APPLICATION PORTAL", headline: "Insurance forms,<br><em>made easier.</em>",
+      subheadline: "Complete your Generali insurance application online with ease and security.",
+      f1: "Online application", f2: "Secure information handling", f3: "Official Generali forms",
+      tabLogin: "Sign in", tabSignup: "Register", portal: "AGENT & HQ PORTAL", loginTitle: "Welcome back",
+      google: "Continue with Google", orWith: "or", fullName: "Full name", email: "Email",
+      password: "Password", loginBtn: "Sign in", forgot: "Forgot password?", custNote: "Secure access for agents and the HQ team.",
+      pendingTitle: "Account pending approval", refresh: "Refresh", logout: "Sign out",
+      createTitle: "Create customer link", createBtn: "Create link", custEmail: "Customer email (optional)",
+      linkLabel: "Secure link (valid for 7 days)", copy: "Copy", linkNote: "Share this link with your customer to complete the form.",
+      tabApps: "Applications", tabAgents: "Agents", recent: "Applications", custWelcome: "Welcome",
+      refLabel: "REFERENCE NUMBER", custValid: "Link valid until", custContinue: "Continue application",
+      back: "Back", sourcePdf: "Original Generali form", downloadBlank: "Download blank template",
+      previous: "Previous", nextBtn: "Next", backEdit: "Back to application",
+      reviewTitle: "Review before submission", reviewSub: "Check your details. Your signature and company stamp will be added as supporting images.",
+      signature: "Applicant signature", clear: "Clear", chooseFile: "Choose image", stamp: "Company stamp",
+      stampHelp: "Upload the official company stamp in PNG/JPG format.", uploadStamp: "Upload company stamp",
+      confirm: "I confirm that the information provided is accurate and that I have read the notices and declarations in the original form.",
+      downloadPdf: "Download completed PDF", submit: "Submit application", received: "Application received",
+      doneText: "Your application has been received.", navHome: "Home", footer: "Insurance application portal"
+    }
+  };
+  let currentLanguage = "ms";
+  const applyLanguage = (language) => {
+    currentLanguage = language === "en" ? "en" : "ms";
+    const pack = languagePack[currentLanguage];
+    document.documentElement.lang = currentLanguage === "en" ? "en" : "ms";
+    document.querySelectorAll("[data-i18n]").forEach((element) => {
+      const value = pack[element.dataset.i18n];
+      if (value !== undefined) {
+        if (element.dataset.i18n === "headline") element.innerHTML = value;
+        else element.textContent = value;
+      }
+    });
+    const button = $("langBtn");
+    if (button) { button.textContent = currentLanguage === "ms" ? "EN" : "BM"; button.setAttribute("aria-label", currentLanguage === "ms" ? "Switch to English" : "Tukar ke Bahasa Melayu"); }
+    try { localStorage.setItem("generali_oneform_language", currentLanguage); } catch (_) {}
+  };
+
   const cfg = window.GENERALI_ONEFORM_CONFIG || {};
   const validConfig = /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(cfg.supabaseUrl || "") &&
     typeof cfg.supabaseAnonKey === "string" && cfg.supabaseAnonKey.length > 20 &&
@@ -289,6 +350,9 @@
         LINK_ALREADY_USED: "Pautan ini telah digunakan. Hubungi ejen jika perlu pembetulan.",
         APPLICATION_LOCKED: "Permohonan ini telah dihantar dan tidak boleh diubah.",
         ACCOUNT_NOT_ACTIVE: "Akaun ejen belum aktif.",
+        PDF_NOT_READY: currentLanguage === "en" ? "The application has not been submitted yet. Complete and submit the form first." : "Permohonan belum dihantar. Sila lengkapkan dan hantar borang dahulu.",
+        PDF_GENERATION_FAILED: currentLanguage === "en" ? "The completed PDF could not be generated. Please try again or contact your agent." : "PDF lengkap belum berjaya dijana. Sila cuba lagi atau hubungi ejen anda.",
+        PDF_LINK_FAILED: currentLanguage === "en" ? "The secure PDF link could not be created. Please try again." : "Pautan PDF selamat tidak dapat dibuat. Sila cuba lagi.",
       };
       throw new Error(messages[result.code] || result.message || result.code || "Permintaan pelanggan gagal.");
     }
@@ -701,7 +765,7 @@
         ? "PDF tersedia, tetapi penghantaran e-mel memerlukan konfigurasi Gmail OAuth."
         : "Status e-mel: " + (result.emailStatus || "menunggu");
     $("doneText").textContent = pdfText + " " + emailText;
-    $("downloadPdfDone").classList.toggle("hidden", !result.pdfReady);
+    $("downloadPdfDone").classList.remove("hidden");
     showOnly("doneView");
   };
 
@@ -859,7 +923,7 @@
     $("chooseSignature")?.classList.toggle("hidden", !upload);
   }));
 
-  $("langBtn")?.addEventListener("click", () => notify("Bahasa antara muka BM/EN akan dikemas kini berperingkat."));
+  $("langBtn")?.addEventListener("click", () => applyLanguage(currentLanguage === "ms" ? "en" : "ms"));
   $("downloadTemplate")?.addEventListener("click", () => {
     const type = customerState?.formType || $("linkForm")?.value || "PI";
     const template = schemas[type]?.template || ({ PI:"PI-Security-Guards-02-2025.pdf", PL:"Public-Liability-02-2025.pdf", GPA:"Biz-PA-Proposal-12-2025.pdf" })[type];
@@ -870,6 +934,9 @@
   });
 
   const start = async () => {
+    let savedLanguage = "ms";
+    try { savedLanguage = localStorage.getItem("generali_oneform_language") || "ms"; } catch (_) {}
+    applyLanguage(savedLanguage);
     if (!validConfig) {
       const note = document.createElement("div");
       note.setAttribute("role","status");

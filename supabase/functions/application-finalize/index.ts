@@ -520,7 +520,7 @@ Deno.serve(async (req: Request) => {
   const anon = Deno.env.get("SUPABASE_ANON_KEY");
   if (!url || !service || !anon) return json(503, { ok: false, code: "BACKEND_NOT_CONFIGURED" });
   const authorization = req.headers.get("Authorization") || "";
-  const isServiceRole = authorization === "Bearer " + service;
+  const isServiceRole = authorization === "Bearer " + service || req.headers.get("x-oneform-internal") === service;
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json(400, { ok: false, code: "INVALID_JSON" }); }

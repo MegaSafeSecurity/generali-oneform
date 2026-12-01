@@ -42,7 +42,7 @@ const invokeFinalize = async (url: string, anon: string, service: string, applic
     headers: {
       "Content-Type": "application/json",
       apikey: anon,
-      Authorization: "Bearer " + service,
+      "x-oneform-internal": service,
     },
     body: JSON.stringify({ applicationId }),
   });
@@ -255,13 +255,29 @@ Deno.serve(async (req: Request) => {
     if (!["submitted", "under_review", "needs_correction", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received", "closed"].includes(application.status)) {
       return json(409, { ok: false, code: "PDF_NOT_READY" });
     }
-    const { data: document } = await admin.from("application_documents")
+    let { data: document } = await admin.from("application_documents")
       .select("storage_bucket,storage_path,original_filename")
       .eq("application_id", application.id)
       .eq("document_type", "completed_form_pdf")
       .order("created_at", { ascending: false })
       .limit(1).maybeSingle();
-    if (!document) return json(404, { ok: false, code: "PDF_NOT_FOUND" });
+    if (!document) {
+      // Recover older submitted applications whose PDF generation did not finish.
+      const regenerated = await invokeFinalize(url, anon, service, application.id);
+      if (!regenerated.ok || regenerated.result?.pdfReady !== true) {
+        console.error("customer PDF regeneration failed", regenerated.result?.code || regenerated.status);
+        return json(503, { ok: false, code: "PDF_GENERATION_FAILED" });
+      }
+      const retry = await admin.from("application_documents")
+        .select("storage_bucket,storage_path,original_filename")
+        .eq("application_id", application.id)
+        .eq("document_type", "completed_form_pdf")
+        .order("created_at", { ascending: false })
+        .limit(1).maybeSingle();
+      if (retry.error) return json(500, { ok: false, code: "PDF_METADATA_LOOKUP_FAILED" });
+      document = retry.data;
+    }
+    if (!document) return json(503, { ok: false, code: "PDF_GENERATION_FAILED" });
     const { data: signed, error: signedError } = await admin.storage
       .from(document.storage_bucket).createSignedUrl(document.storage_path, 3600);
     if (signedError || !signed?.signedUrl) return json(500, { ok: false, code: "PDF_LINK_FAILED" });

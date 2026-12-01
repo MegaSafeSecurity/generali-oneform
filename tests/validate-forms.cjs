@@ -29,6 +29,12 @@ for (const [type, schema] of Object.entries(schemas)) {
   }
 }
 const customerPortal = fs.readFileSync(path.join(__dirname, "..", "supabase", "functions", "customer-portal", "index.ts"), "utf8");
+const downloadBranch = customerPortal.slice(customerPortal.indexOf('if (action === "download")'), customerPortal.indexOf('if (![\\"draft\\", \\"needs_correction\\"]'));
+assert.ok(downloadBranch.includes("invokeFinalize(url, anon, service, application.id)"), "customer download must regenerate a missing completed PDF for submitted applications");
+assert.ok(downloadBranch.includes("PDF_GENERATION_FAILED"), "customer download must return a clear generation error");
+const appSource = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+assert.ok(appSource.includes("applyLanguage") && appSource.includes("languagePack"), "BM/EN language switch must have a real translation implementation");
+assert.ok(!appSource.includes("Bahasa antara muka BM/EN akan dikemas kini berperingkat"), "language switch must not remain a placeholder");
 for (const [type, schema] of Object.entries(schemas)) {
   assert.ok(customerPortal.includes(type + ': "' + schema.version + '"'), type + " form version must match customer-portal");
 }
