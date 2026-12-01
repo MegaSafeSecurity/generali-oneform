@@ -453,6 +453,7 @@
         STAFF_EDIT_NOT_ALLOWED: currentLanguage === "en" ? "This application cannot be edited directly in its current status. Use the customer correction link instead." : "Permohonan ini tidak boleh disunting terus dalam status semasa. Gunakan pautan pembetulan pelanggan.",
         STAFF_EDIT_SAVE_FAILED: currentLanguage === "en" ? "The changes could not be saved. Refresh and try again." : "Perubahan tidak dapat disimpan. Muat semula dan cuba lagi.",
         STAFF_EDIT_CONFLICT: currentLanguage === "en" ? "This application was changed by another user. Reload it before editing again." : "Permohonan ini telah diubah oleh pengguna lain. Muat semula sebelum menyunting semula.",
+        CUSTOMER_EDIT_CONFLICT: currentLanguage === "en" ? "This application changed while you were editing. Reload the link and reapply your changes." : "Permohonan ini berubah semasa anda menyunting. Muat semula pautan dan masukkan semula perubahan anda.",
         INVALID_FORM_DATA: currentLanguage === "en" ? "The form data is invalid." : "Maklumat borang tidak sah.",
         ACCOUNT_NOT_ACTIVE: "Akaun ejen belum aktif.",
         PDF_NOT_READY: currentLanguage === "en" ? "The application has not been submitted yet. Complete and submit the form first." : "Permohonan belum dihantar. Sila lengkapkan dan hantar borang dahulu.",
@@ -516,6 +517,7 @@
       customerState.expiresAt = result.expiresAt;
       customerState.editable = result.editable;
       customerState.status = result.status;
+      customerState.updatedAt = result.updatedAt;
       const correction = result.status === "needs_correction";
       $("custTitle").textContent = (schemas[result.formType]?.title || result.formType) +
         (correction ? formText(" · Pembetulan diperlukan", " · Correction requested") : result.editable ? "" : formText(" · Telah dihantar", " · Submitted"));
@@ -870,12 +872,14 @@
       customerState.updatedAt = result.updatedAt;
       return;
     }
-    await customerPortalRequest({
+    const result = await customerPortalRequest({
       action: "save",
       token: customerState.token,
       formData: customerState.formData,
       customerEmail: customerState.customerEmail,
+      expectedUpdatedAt: customerState.updatedAt,
     });
+    customerState.updatedAt = result.updatedAt;
   };
 
   const submitCustomer = async () => {
@@ -894,6 +898,7 @@
       token: customerState.token,
       formData: customerState.formData,
       customerEmail: customerState.customerEmail,
+      expectedUpdatedAt: customerState.updatedAt,
     });
     $("referenceNo").textContent = result.referenceNo || customerState.referenceNo;
     const pdfText = result.pdfReady

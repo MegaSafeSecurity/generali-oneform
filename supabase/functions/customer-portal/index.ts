@@ -391,6 +391,7 @@ Deno.serve(async (req: Request) => {
       formData: application.form_data || {},
       status: application.status,
       customerEmail: application.customer_email,
+      updatedAt: application.updated_at,
       expiresAt: link.expires_at,
       editable: !link.revoked_at && ["draft", "needs_correction"].includes(application.status),
       documents: docs || [],
@@ -516,19 +517,27 @@ Deno.serve(async (req: Request) => {
     ? body.customerEmail.trim() || null : application.customer_email;
 
   if (action === "save") {
+    const expectedUpdatedAt = typeof body.expectedUpdatedAt === "string" ? body.expectedUpdatedAt : "";
+    if (expectedUpdatedAt && expectedUpdatedAt !== application.updated_at) {
+      return json(409, { ok: false, code: "CUSTOMER_EDIT_CONFLICT" });
+    }
     const { data: saved, error: updateError } = await admin.from("applications").update({
       form_data: body.formData,
       customer_email: customerEmail,
       updated_at: new Date().toISOString(),
-    }).eq("id", application.id).in("status", ["draft", "needs_correction"])
-      .select("id,updated_at").maybeSingle();
+    }).eq("id", application.id).eq("updated_at", application.updated_at)
+      .in("status", ["draft", "needs_correction"]).select("id,updated_at").maybeSingle();
     if (updateError || !saved) {
       console.error("customer save failed", updateError?.code);
-      return json(500, { ok: false, code: "SAVE_FAILED" });
+      return json(409, { ok: false, code: "CUSTOMER_EDIT_CONFLICT" });
     }
-    return json(200, { ok: true, savedAt: saved.updated_at });
+    return json(200, { ok: true, updatedAt: saved.updated_at });
   }
 
+  const expectedSubmitUpdatedAt = typeof body.expectedUpdatedAt === "string" ? body.expectedUpdatedAt : "";
+  if (expectedSubmitUpdatedAt && expectedSubmitUpdatedAt !== application.updated_at) {
+    return json(409, { ok: false, code: "CUSTOMER_EDIT_CONFLICT" });
+  }
   const now = new Date().toISOString();
   const { data: locked, error: lockError } = await admin.from("applications")
     .update({
@@ -538,8 +547,8 @@ Deno.serve(async (req: Request) => {
       submitted_at: now,
       updated_at: now,
     })
-    .eq("id", application.id).in("status", ["draft", "needs_correction"])
-    .select("id").maybeSingle();
+    .eq("id", application.id).eq("updated_at", application.updated_at)
+    .in("status", ["draft", "needs_correction"]).select("id").maybeSingle();
   if (lockError || !locked) return json(409, { ok: false, code: "SUBMIT_CONFLICT" });
 
   await admin.from("guest_links").update({
