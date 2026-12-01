@@ -22,7 +22,7 @@ assert(finalizer.includes('gstRegistrationNo",215,222'));
 assert(finalizer.includes('gstTerminationDate",315,203'));
 assert(finalizer.includes('x:175,y:183') && finalizer.includes('x:263,y:183'));
 assert(finalizer.includes('witnessDate",494,427.66'));
-assert(finalizer.includes('const PDF_RENDER_VERSION = "6"'));
+assert(finalizer.includes('const PDF_RENDER_VERSION = "7"'));
 assert(finalizer.includes('crypto.randomUUID() + ".pdf"'));
 assert(finalizer.includes('Authorization: "Bearer " + service'));
 assert(finalizer.includes('.insert(metadata).select("id").single()'));
@@ -33,12 +33,12 @@ assert(finalizer.includes('action === "regenerate"') && finalizer.includes('pdf_
 assert(finalizer.includes('x-oneform-internal": service'));
 assert(finalizer.includes('completed_form_" + application.reference_no + PDF_RENDER_SUFFIX'));
 assert(!finalizer.includes('code: "PDF_NOT_FOUND"'));
-assert(rendererHarness.includes('const PDF_RENDER_VERSION = "6"'));
+assert(rendererHarness.includes('const PDF_RENDER_VERSION = "7"'));
 assert(rendererHarness.includes('wrapText(text, page.__font, 9, safeWidth)'));
 assert(!rendererHarness.includes('page.drawRectangle({ x: x - 1, y: baseline - 2'));
 
 assert(portal.includes('applicationId, action') && portal.includes('application.id, "regenerate"'));
-assert(portal.includes('const PDF_RENDER_VERSION = "6"'));
+assert(portal.includes('const PDF_RENDER_VERSION = "7"'));
 assert(portal.includes('Authorization: "Bearer " + service'));
 assert(portal.includes('document.original_filename?.endsWith("-completed" + PDF_RENDER_SUFFIX + ".pdf")'));
 console.log('PASS: PDF layout, box-safe text, original form checkboxes, versioned regeneration, customer/staff recovery.');
