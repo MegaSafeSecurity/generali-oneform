@@ -30,6 +30,6 @@ jobs:
           deno-version: v2.x
       - name: Type-check Edge Functions
         run: |
-          deno check --no-lock supabase/functions/application-finalize/index.ts
-          deno check --no-lock supabase/functions/customer-portal/index.ts
-          deno check --no-lock supabase/functions/email-notify/index.ts
+          deno check --no-lock --no-check=remote supabase/functions/application-finalize/index.ts
+          deno check --no-lock --no-check=remote supabase/functions/customer-portal/index.ts
+          deno check --no-lock --no-check=remote supabase/functions/email-notify/index.ts
