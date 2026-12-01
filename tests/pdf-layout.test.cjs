@@ -16,7 +16,7 @@ assert(finalizer.includes('gstRegistrationNo",215,222'));
 assert(finalizer.includes('gstTerminationDate",315,203'));
 assert(finalizer.includes('x:175,y:183') && finalizer.includes('x:263,y:183'));
 assert(finalizer.includes('witnessDate",494,427.66'));
-assert(finalizer.includes('const PDF_RENDER_VERSION = "4"'));
+assert(finalizer.includes('const PDF_RENDER_VERSION = "5"'));
 assert(finalizer.includes('action === "regenerate"') && finalizer.includes('pdf_regenerated_on_download'));
 assert(finalizer.includes('x-oneform-internal": service'));
 assert(finalizer.includes('completed_form_" + application.reference_no + PDF_RENDER_SUFFIX'));
