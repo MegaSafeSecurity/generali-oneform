@@ -33,7 +33,7 @@ assert(finalizer.includes('x-oneform-internal": service'));
 assert(finalizer.includes('completed_form_" + application.reference_no + PDF_RENDER_SUFFIX'));
 assert(!finalizer.includes('code: "PDF_NOT_FOUND"'));
 assert(portal.includes('applicationId, action') && portal.includes('application.id, "regenerate"'));
-assert(portal.includes('const PDF_RENDER_VERSION = "5"'));
+assert(portal.includes('const PDF_RENDER_VERSION = "6"'));
 assert(portal.includes('Authorization: "Bearer " + service'));
 assert(portal.includes('document.original_filename?.endsWith("-completed" + PDF_RENDER_SUFFIX + ".pdf")'));
 console.log('PASS: PDF layout, box-safe text, original form checkboxes, versioned regeneration, customer/staff recovery.');
