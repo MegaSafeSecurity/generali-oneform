@@ -10,8 +10,12 @@ assert(finalizer.includes('{ x: 647, w: 34 }') && finalizer.includes('{ x: 391, 
 assert(finalizer.includes('x:31,y:127') && finalizer.includes('x:31,y:112') && finalizer.includes('x:98,y:210') && finalizer.includes('x:143,y:210'));
 assert(finalizer.includes('drawField(p1,data,"companyAddress",105,90,430,7,2)'));
 assert(finalizer.includes('drawField(p2,data,"generalQuestionDetails",32,95,510,6.5,3)'));
-assert(finalizer.includes('page.drawRectangle({ x: x - 1, y: baseline - 2'));
-assert(finalizer.includes('page.drawRectangle({ x: x - 1, y: y - 2'));
+assert(!finalizer.includes('page.drawRectangle({ x: x - 1, y: baseline - 2'));
+assert(!finalizer.includes('page.drawRectangle({ x: x - 1, y: y - 2'));
+assert(finalizer.includes('wrapText(text, page.__font, 9, safeWidth)'));
+assert(finalizer.includes('wrapText(full, page.__font, 9, maxWidth)'));
+assert(finalizer.includes('page.drawText(line, { x, y: baseline, size: 9'));
+assert(!finalizer.includes('shown += "…"'));
 assert(finalizer.includes('gstRegistrationNo",215,222'));
 assert(finalizer.includes('gstTerminationDate",315,203'));
 assert(finalizer.includes('x:175,y:183') && finalizer.includes('x:263,y:183'));
