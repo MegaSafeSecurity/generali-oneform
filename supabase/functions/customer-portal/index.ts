@@ -166,7 +166,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "staff_load") {
       if (application.archived_at) return json(410, { ok: false, code: "APPLICATION_ARCHIVED" });
-      if (!["draft", "needs_correction"].includes(application.status)) {
+      if (application.status === "closed") {
         return json(409, { ok: false, code: "STAFF_EDIT_NOT_ALLOWED" });
       }
       return json(200, {
@@ -178,7 +178,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "staff_save") {
       if (application.archived_at) return json(410, { ok: false, code: "APPLICATION_ARCHIVED" });
-      if (!["draft", "needs_correction"].includes(application.status)) {
+      if (application.status === "closed") {
         return json(409, { ok: false, code: "STAFF_EDIT_NOT_ALLOWED" });
       }
       if (!validPayload(body.formData)) return json(400, { ok: false, code: "INVALID_FORM_DATA" });
@@ -198,7 +198,7 @@ Deno.serve(async (req: Request) => {
       const { data: saved, error: saveError } = await admin.from("applications").update({
         form_data: formData, customer_email: customerEmail, updated_at: now,
       }).eq("id", application.id).eq("updated_at", application.updated_at)
-        .in("status", ["draft", "needs_correction"]).select("id,updated_at").maybeSingle();
+        .in("status", ["draft", "needs_correction", "submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received"]).select("id,updated_at").maybeSingle();
       if (saveError || !saved) return json(409, { ok: false, code: "STAFF_EDIT_SAVE_FAILED" });
       if (changedFields.length) {
         const { error: eventError } = await admin.from("application_events").insert({
@@ -208,7 +208,8 @@ Deno.serve(async (req: Request) => {
         });
         if (eventError) return json(500, { ok: false, code: "STAFF_EDIT_AUDIT_FAILED" });
       }
-      return json(200, { ok: true, updatedAt: saved.updated_at, changedFields });
+      const refreshedPdf = await invokeFinalize(url, anon, service, application.id, "regenerate");
+      return json(200, { ok: true, updatedAt: saved.updated_at, changedFields, pdfReady: refreshedPdf.ok && refreshedPdf.result?.pdfReady === true });
     }
 
     if (action === "create_correction_link") {
