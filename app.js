@@ -725,7 +725,8 @@
     } catch (_) { return null; }
   };
   const applySharedProfile = () => {
-    if (!customerState || customerState.staffEdit) return false;
+    if (!customerState || customerState.staffEdit || customerState.sharedProfileApplied) return false;
+    customerState.sharedProfileApplied = true;
     const saved = readSharedProfile();
     const mapping = sharedProfileFields[customerState.formType] || {};
     if (!saved) return false;
@@ -748,9 +749,9 @@
     let count = 0;
     Object.entries(mapping).forEach(([profileKey, fieldId]) => {
       const value = customerState.formData[fieldId];
-      if (typeof value === "string" && value.trim()) {
+      if (typeof value === "string") {
         saved[profileKey] = value.trim();
-        count++;
+        if (value.trim()) count++;
       }
     });
     if (!count) return false;
