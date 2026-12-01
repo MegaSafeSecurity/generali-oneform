@@ -270,61 +270,52 @@ const drawSummaryPages = async (target: PDFDocument, formType: string, reference
 };
 
 const drawField = (page: any, data: Record<string, unknown>, key: string, x: number, y: number,
-  maxWidth = 330, size = 8, maxLines = 2) => {
+  maxWidth = 330, _size = 9, maxLines = 2) => {
   const text = displayValue(data[key]);
   if (!text) return;
   const safeWidth = Math.max(12, Math.min(maxWidth, page.getWidth() - x - 8));
-  let fittedSize = size;
-  let lines = wrapText(text, page.__font, fittedSize, safeWidth);
-  while (lines.length > maxLines && fittedSize > 5) {
-    fittedSize = Math.max(5, fittedSize - 0.5);
-    lines = wrapText(text, page.__font, fittedSize, safeWidth);
+  // All entered answers use a consistent 9pt Helvetica face. Never paint a
+  // white rectangle: the official Generali artwork, labels and rules must stay visible.
+  const lines = wrapText(text, page.__font, 9, safeWidth);
+  const visibleLines = lines.slice(0, maxLines);
+  if (lines.length > maxLines && Array.isArray(page.__overflow)) {
+    page.__overflow.push({ key, label: labels[key] || key, text });
   }
-  if (lines.length > maxLines) {
-    lines = lines.slice(0, maxLines);
-    let last = lines[maxLines - 1] || "";
-    while (last && page.__font.widthOfTextAtSize(last + "…", fittedSize) > safeWidth) last = last.slice(0, -1);
-    lines[maxLines - 1] = last + "…";
-    if (Array.isArray(page.__overflow)) page.__overflow.push({ key, label: labels[key] || key, text });
-  }
-  lines.forEach((line, index) => {
-    const baseline = y - index * (fittedSize + 2);
-    const textWidth = Math.min(safeWidth, page.__font.widthOfTextAtSize(line, fittedSize) + 2);
-    page.drawRectangle({ x: x - 1, y: baseline - 2, width: textWidth, height: fittedSize + 3, color: rgb(1,1,1) });
-    page.drawText(line, { x, y: baseline, size: fittedSize, font: page.__font, color: rgb(0.05,0.08,0.12) });
+  visibleLines.forEach((line, index) => {
+    const baseline = y - index * 11;
+    page.drawText(line, { x, y: baseline, size: 9, font: page.__font, color: rgb(0.05,0.08,0.12) });
   });
 };
 
 const drawTableCell = (page: any, key: string, value: string, x: number, y: number, maxWidth: number) => {
   const full = String(value || "").trim();
   if (!full) return;
-  let size = 6.5;
-  while (size > 4.5 && page.__font.widthOfTextAtSize(full, size) > maxWidth) size = Math.max(4.5, size - 0.25);
-  let shown = full;
-  if (page.__font.widthOfTextAtSize(shown, size) > maxWidth) {
-    while (shown && page.__font.widthOfTextAtSize(shown + "…", size) > maxWidth) shown = shown.slice(0, -1);
-    shown += "…";
-    if (Array.isArray(page.__overflow)) page.__overflow.push({ key, label: labels[key] || key, text: full });
+  // Keep table answers at 9pt and wrap inside the cell. Anything that cannot
+  // fit in the two available lines is reproduced in the continuation sheet.
+  const lines = wrapText(full, page.__font, 9, maxWidth);
+  const visibleLines = lines.slice(0, 2);
+  if (lines.length > 2 && Array.isArray(page.__overflow)) {
+    page.__overflow.push({ key, label: labels[key] || key, text: full });
   }
-  const textWidth = Math.min(maxWidth, page.__font.widthOfTextAtSize(shown, size) + 2);
-  page.drawRectangle({ x: x - 1, y: y - 2, width: textWidth, height: size + 3, color: rgb(1,1,1) });
-  page.drawText(shown, { x, y, size, font: page.__font, color: rgb(0.05,0.08,0.12) });
+  visibleLines.forEach((line, index) => {
+    page.drawText(line, { x, y: y - index * 10, size: 9, font: page.__font, color: rgb(0.05,0.08,0.12) });
+  });
 };
 
 const markYesNo = (page: any, data: Record<string, unknown>, key: string, yesX: number, noX: number, y: number) => {
   const value = String(data[key] || "").toLowerCase();
   if (value === "yes" || value === "ya" || value === "true") {
-    page.drawText("X", { x: yesX - 11, y, size: 8, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+    page.drawText("X", { x: yesX - 11, y, size: 9, font: page.__bold, color: rgb(0.05,0.08,0.12) });
   } else if (value === "no" || value === "tidak" || value === "false") {
-    page.drawText("X", { x: noX - 11, y, size: 8, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+    page.drawText("X", { x: noX - 11, y, size: 9, font: page.__bold, color: rgb(0.05,0.08,0.12) });
   }
 };
 const markYesNoGpa = (page: any, data: Record<string, unknown>, key: string, yesY: number, noY: number) => {
   const value = String(data[key] || "").toLowerCase();
   if (value === "yes" || value === "ya" || value === "true") {
-    page.drawText("X", { x: 510, y: yesY, size: 8, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+    page.drawText("X", { x: 510, y: yesY, size: 9, font: page.__bold, color: rgb(0.05,0.08,0.12) });
   } else if (value === "no" || value === "tidak" || value === "false") {
-    page.drawText("X", { x: 510, y: noY, size: 8, font: page.__bold, color: rgb(0.05,0.08,0.12) });
+    page.drawText("X", { x: 510, y: noY, size: 9, font: page.__bold, color: rgb(0.05,0.08,0.12) });
   }
 };
 
@@ -452,8 +443,8 @@ const overlayOriginalForm = (
       drawField(p1,data,"gstRegistrationDate",410,222,110,7,1);
       drawField(p1,data,"gstTerminationDate",315,203,205,7,1);
       const purpose = String(data.purchasePurpose || "").toLowerCase();
-      if (purpose.includes("personal")) p1.drawText("X",{x:175,y:183,size:8,font:(p1 as any).__bold});
-      if (purpose.includes("business")) p1.drawText("X",{x:263,y:183,size:8,font:(p1 as any).__bold});
+      if (purpose.includes("personal")) p1.drawText("X",{x:175,y:183,size:9,font:(p1 as any).__bold});
+      if (purpose.includes("business")) p1.drawText("X",{x:263,y:183,size:9,font:(p1 as any).__bold});
     }
     if (p2) {
       drawField(p2,data,"premisesDescription",220,787,330,7,3);
@@ -511,8 +502,8 @@ const overlayOriginalForm = (
     if (p2) {
       drawField(p2,data,"subsidiaries",60,495,470,7,3);
       const separate = String(data.separateBilling || "").toLowerCase();
-      if (separate === "yes" || separate === "ya") p2.drawText("X",{x:205,y:586,size:8,font:(p2 as any).__bold});
-      if (separate === "no" || separate === "tidak") p2.drawText("X",{x:394,y:586,size:8,font:(p2 as any).__bold});
+      if (separate === "yes" || separate === "ya") p2.drawText("X",{x:205,y:586,size:9,font:(p2 as any).__bold});
+      if (separate === "no" || separate === "tidak") p2.drawText("X",{x:394,y:586,size:9,font:(p2 as any).__bold});
       markYesNoGpa(p2,data,"generalQuestion1",285,273);
       markYesNoGpa(p2,data,"generalQuestion2",237,225);
       markYesNoGpa(p2,data,"generalQuestion3",208,196);
@@ -536,10 +527,10 @@ const overlayOriginalForm = (
       drawField(p3,data,"agentNameCode",125,324,250,7,1);
       drawField(p3,data,"premiumAmount",175,235,100,8,1);
       const payment = String(data.paymentMethod || "").toLowerCase().replace(/\s+/g, " ");
-      if (payment.includes("online")) p3.drawText("X",{x:31,y:127,size:8,font:(p3 as any).__bold});
-      else if (payment.includes("credit") || payment.includes("debit")) p3.drawText("X",{x:31,y:112,size:8,font:(p3 as any).__bold});
-      else if (payment.includes("cash") || payment.includes("tunai")) p3.drawText("X",{x:98,y:210,size:8,font:(p3 as any).__bold});
-      else if (payment.includes("cheque") || payment.includes("cek")) p3.drawText("X",{x:143,y:210,size:8,font:(p3 as any).__bold});
+      if (payment.includes("online")) p3.drawText("X",{x:31,y:127,size:9,font:(p3 as any).__bold});
+      else if (payment.includes("credit") || payment.includes("debit")) p3.drawText("X",{x:31,y:112,size:9,font:(p3 as any).__bold});
+      else if (payment.includes("cash") || payment.includes("tunai")) p3.drawText("X",{x:98,y:210,size:9,font:(p3 as any).__bold});
+      else if (payment.includes("cheque") || payment.includes("cek")) p3.drawText("X",{x:143,y:210,size:9,font:(p3 as any).__bold});
       drawField(p3,data,"bank",220,184,90,7,1);
       drawField(p3,data,"chequeNo",360,184,90,7,1);
       drawField(p3,data,"chequeAmount",485,184,70,7,1);
@@ -590,7 +581,7 @@ const overlayOriginalForm = (
       }
       for (const line of valueLines) {
         if (cursorY < 55) addContinuationPage();
-        continuation.drawText(line, { x: 42, y: cursorY, size: 8, font: (pdf as any).__font });
+        continuation.drawText(line, { x: 42, y: cursorY, size: 9, font: (pdf as any).__font });
         cursorY -= 11;
       }
       cursorY -= 8;
