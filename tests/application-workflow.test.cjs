@@ -15,6 +15,8 @@ assert.ok(portal.includes('event_type: "staff_application_edited"'));
 assert.ok(app.includes('action: "staff_load"'));
 assert.ok(app.includes('action: "staff_save"'));
 assert.ok(app.includes('formText("Simpan perubahan", "Save changes")'));
+assert.ok(app.includes("PDF_METADATA_FAILED"));
+assert.ok(app.includes("STAFF_EDIT_NOT_ALLOWED"));
 assert.ok(portal.includes('event_type: "application_archived"'));
 assert.ok(portal.includes('event_type: "application_restored"'));
 assert.ok(portal.includes('if (application.archived_at) return json(410'), "archived links must be blocked");
