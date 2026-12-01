@@ -166,7 +166,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "staff_load") {
       if (application.archived_at) return json(410, { ok: false, code: "APPLICATION_ARCHIVED" });
-      if (application.status === "closed") {
+      if (!["draft", "needs_correction", "submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received"].includes(application.status)) {
         return json(409, { ok: false, code: "STAFF_EDIT_NOT_ALLOWED" });
       }
       return json(200, {
@@ -178,7 +178,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "staff_save") {
       if (application.archived_at) return json(410, { ok: false, code: "APPLICATION_ARCHIVED" });
-      if (application.status === "closed") {
+      if (!["draft", "needs_correction", "submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received"].includes(application.status)) {
         return json(409, { ok: false, code: "STAFF_EDIT_NOT_ALLOWED" });
       }
       if (!validPayload(body.formData)) return json(400, { ok: false, code: "INVALID_FORM_DATA" });
@@ -214,7 +214,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "create_correction_link") {
       if (application.archived_at) return json(409, { ok: false, code: "APPLICATION_ARCHIVED" });
-      if (application.status === "closed") {
+      if (!["draft", "needs_correction", "submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received"].includes(application.status)) {
         return json(409, { ok: false, code: "APPLICATION_NOT_READY_FOR_CORRECTION" });
       }
       const rawToken = hex(crypto.getRandomValues(new Uint8Array(32)));
@@ -453,7 +453,7 @@ Deno.serve(async (req: Request) => {
       customerEmail: application.customer_email,
       updatedAt: application.updated_at,
       expiresAt: link.expires_at,
-      editable: !link.revoked_at && application.status !== "closed",
+      editable: !link.revoked_at && ["draft", "needs_correction", "submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received"].includes(application.status),
       documents: docs || [],
     });
   }

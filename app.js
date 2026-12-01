@@ -240,7 +240,7 @@
         ? '<button class="row-btn neutral" type="button" data-app-retry="' + safeText(row.id) + '">' + formText("Cuba e-mel","Retry email") + '</button>' : "";
       const pdf = !archived && ["submitted","under_review","needs_correction","approved_by_agent","email_queued","email_sent","delivery_failed","hq_acknowledged","hq_reference_received","closed"].includes(status)
         ? '<button class="row-pdf" type="button" data-app-pdf="' + safeText(row.id) + '">PDF</button>' : "";
-      const edit = !archived && status !== "closed"
+      const edit = !archived && ["draft","needs_correction","submitted","under_review","approved_by_agent","email_queued","email_sent","delivery_failed","hq_acknowledged","hq_reference_received"].includes(status)
         ? '<button class="row-btn neutral" type="button" data-app-edit="' + safeText(row.id) + '" data-app-status="' + safeText(status) + '">' + formText("Edit / Pembetulan","Edit / Correction") + '</button>' : "";
       const archive = !archived
         ? '<button class="row-btn neutral" type="button" data-app-archive="' + safeText(row.id) + '">' + formText("Padam (Arkib)","Delete (Archive)") + '</button>'
