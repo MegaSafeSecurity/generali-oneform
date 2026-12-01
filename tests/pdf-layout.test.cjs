@@ -18,6 +18,7 @@ assert(finalizer.includes('x:175,y:183') && finalizer.includes('x:263,y:183'));
 assert(finalizer.includes('witnessDate",494,427.66'));
 assert(finalizer.includes('const PDF_RENDER_VERSION = "5"'));
 assert(finalizer.includes('crypto.randomUUID() + ".pdf"'));
+assert(finalizer.includes('Authorization: "Bearer " + service'));
 assert(finalizer.includes('.insert(metadata).select("id").single()'));
 assert(!finalizer.includes('.update(metadata).eq("id", existing.id)'));
 assert(finalizer.includes('Historical PDF'));

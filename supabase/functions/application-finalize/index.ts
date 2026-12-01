@@ -657,7 +657,12 @@ Deno.serve(async (req: Request) => {
     if (!document || signedError || !signed?.signedUrl || !document.original_filename?.endsWith("-completed" + PDF_RENDER_SUFFIX + ".pdf")) {
       const recoveryResponse = await fetch(url + "/functions/v1/application-finalize", {
         method: "POST",
-        headers: { "Content-Type": "application/json", apikey: anon, "x-oneform-internal": service },
+        headers: {
+          "Content-Type": "application/json",
+          apikey: anon,
+          Authorization: "Bearer " + service,
+          "x-oneform-internal": service,
+        },
         body: JSON.stringify({ applicationId, action: "regenerate" }),
       });
       const recovery = await recoveryResponse.json().catch(() => ({}));
