@@ -710,10 +710,59 @@
     return true;
   };
 
+  // Customer-approved company profile reuse. Only non-sensitive business fields
+  // are stored locally, and only after the customer explicitly saves them.
+  const SHARED_PROFILE_KEY = "generali_oneform_shared_company_profile_v1";
+  const sharedProfileFields = {
+    PI: { companyName: "companyName", registrationNo: "businessRegistrationNo", address: "headOfficeAddress", postcode: "postcode", telephone: "telephone", email: "email", natureOfBusiness: "natureOfBusiness" },
+    PL: { companyName: "proposerName", registrationNo: "identityNo", address: "postalAddress", postcode: "postcode", telephone: "telephone", email: "email", natureOfBusiness: "occupation" },
+    GPA: { companyName: "companyName", registrationNo: "companyRegistrationNo", address: "companyAddress", postcode: "postcode", telephone: "telephone", email: "email", natureOfBusiness: "natureOfBusiness" },
+  };
+  const readSharedProfile = () => {
+    try {
+      const value = JSON.parse(localStorage.getItem(SHARED_PROFILE_KEY) || "null");
+      return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+    } catch (_) { return null; }
+  };
+  const applySharedProfile = () => {
+    if (!customerState || customerState.staffEdit) return false;
+    const saved = readSharedProfile();
+    const mapping = sharedProfileFields[customerState.formType] || {};
+    if (!saved) return false;
+    let applied = false;
+    Object.entries(mapping).forEach(([profileKey, fieldId]) => {
+      const current = customerState.formData[fieldId];
+      const value = saved[profileKey];
+      if ((current === undefined || current === null || String(current).trim() === "") &&
+          typeof value === "string" && value.trim()) {
+        customerState.formData[fieldId] = value;
+        applied = true;
+      }
+    });
+    return applied;
+  };
+  const saveSharedProfile = () => {
+    if (!customerState || customerState.staffEdit) return false;
+    const mapping = sharedProfileFields[customerState.formType] || {};
+    const saved = readSharedProfile() || {};
+    let count = 0;
+    Object.entries(mapping).forEach(([profileKey, fieldId]) => {
+      const value = customerState.formData[fieldId];
+      if (typeof value === "string" && value.trim()) {
+        saved[profileKey] = value.trim();
+        count++;
+      }
+    });
+    if (!count) return false;
+    localStorage.setItem(SHARED_PROFILE_KEY, JSON.stringify(saved));
+    return true;
+  };
+
   const renderCustomerForm = () => {
     const schema = schemas[customerState?.formType];
     if (!schema) return notify("Definisi borang tidak ditemui. Sila hubungi HQ.");
     const translatedTitle = formTitleLabel(customerState.formType, schema.title);
+    const sharedProfileApplied = applySharedProfile();
     $("formTitle").textContent = translatedTitle;
     $("formSubtitle").textContent = customerState.staffEdit
       ? formText("Suntingan staf · Rujukan ", "Staff edit · Reference ") + customerState.referenceNo
@@ -738,6 +787,34 @@
     emailInput.addEventListener("input", () => customerState.customerEmail = emailInput.value);
     emailWrap.append(emailLabel, emailInput);
     grid.appendChild(emailWrap);
+
+    if (!customerState.staffEdit) {
+      const profileTools = document.createElement("div");
+      profileTools.className = "shared-profile-tools";
+      const profileNote = document.createElement("p");
+      profileNote.className = "hint";
+      profileNote.textContent = sharedProfileApplied
+        ? formText("Maklumat syarikat yang pernah disimpan telah diisi. Anda masih boleh mengubah semua maklumat sebelum menghantar.", "Your previously saved company details have been filled in. You can still edit every field before submitting.")
+        : formText("Simpan maklumat syarikat sekali untuk digunakan semula secara automatik pada borang PI, PL dan GPA seterusnya dalam peranti ini.", "Save your company details once to reuse them automatically in future PI, PL and GPA forms on this device.");
+      const saveProfileButton = document.createElement("button");
+      saveProfileButton.type = "button";
+      saveProfileButton.className = "secondary";
+      saveProfileButton.textContent = formText("Simpan maklumat untuk borang seterusnya", "Save details for the next form");
+      saveProfileButton.addEventListener("click", () => {
+        try {
+          if (!saveSharedProfile()) {
+            notify(formText("Isi sekurang-kurangnya satu maklumat syarikat sebelum menyimpan.", "Enter at least one company detail before saving."));
+            return;
+          }
+          profileNote.textContent = formText("Maklumat syarikat disimpan pada peranti ini. Anda boleh mengubahnya bila-bila masa.", "Company details saved on this device. You can update them at any time.");
+          notify(formText("Maklumat syarikat berjaya disimpan untuk Auto-Fill.", "Company details saved for Auto-Fill."));
+        } catch (_) {
+          notify(formText("Maklumat tidak dapat disimpan pada peranti ini.", "The details could not be saved on this device."));
+        }
+      });
+      profileTools.append(profileNote, saveProfileButton);
+      grid.appendChild(profileTools);
+    }
 
     schema.sections.forEach((section) => {
       const fieldset = document.createElement("fieldset");
