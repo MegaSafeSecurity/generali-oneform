@@ -1,6 +1,7 @@
 const fs=require('fs');const assert=require('assert');
 const finalizer=fs.readFileSync('supabase/functions/application-finalize/index.ts','utf8');
 const portal=fs.readFileSync('supabase/functions/customer-portal/index.ts','utf8');
+const rendererHarness=fs.readFileSync('scripts/_renderer-test.ts','utf8');
 assert(finalizer.includes('for (const character of Array.from(word))'));
 assert(finalizer.includes('const lines = wrapText(text, page.__font, 9, safeWidth)'));
 assert(finalizer.includes('const lines = wrapText(full, page.__font, 9, maxWidth)'));
@@ -32,6 +33,10 @@ assert(finalizer.includes('action === "regenerate"') && finalizer.includes('pdf_
 assert(finalizer.includes('x-oneform-internal": service'));
 assert(finalizer.includes('completed_form_" + application.reference_no + PDF_RENDER_SUFFIX'));
 assert(!finalizer.includes('code: "PDF_NOT_FOUND"'));
+assert(rendererHarness.includes('const PDF_RENDER_VERSION = "6"'));
+assert(rendererHarness.includes('wrapText(text, page.__font, 9, safeWidth)'));
+assert(!rendererHarness.includes('page.drawRectangle({ x: x - 1, y: baseline - 2'));
+
 assert(portal.includes('applicationId, action') && portal.includes('application.id, "regenerate"'));
 assert(portal.includes('const PDF_RENDER_VERSION = "6"'));
 assert(portal.includes('Authorization: "Bearer " + service'));
