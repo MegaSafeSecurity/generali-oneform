@@ -246,11 +246,15 @@
         ? '<button class="row-btn neutral" type="button" data-app-archive="' + safeText(row.id) + '">' + formText("Padam (Arkib)","Delete (Archive)") + '</button>'
         : '<button class="row-btn neutral" type="button" data-app-restore="' + safeText(row.id) + '">' + formText("Pulihkan","Restore") + '</button>';
       return '<article class="app-row">' +
-        '<b>' + safeText(ref) + '</b>' +
-        '<span>' + safeText(row.insurance_type) + '</span>' +
-        '<span class="pill st-' + safeText(status) + '">' + safeText(status.replaceAll("_"," ")) + '</span>' +
-        '<small>' + safeText(row.customer_email || formText("Tiada e-mel pelanggan","No customer email")) + '</small>' +
-        '<small>' + safeText(new Date(row.created_at).toLocaleDateString(currentLanguage === "en" ? "en-MY" : "ms-MY")) + '</small>' +
+        '<div class="app-row-head">' +
+          '<b class="app-ref">' + safeText(ref) + '</b>' +
+          '<span class="app-type">' + safeText(row.insurance_type) + '</span>' +
+          '<span class="pill st-' + safeText(status) + '">' + safeText(status.replaceAll("_"," ")) + '</span>' +
+        '</div>' +
+        '<div class="app-row-meta">' +
+          '<small class="app-email">' + safeText(row.customer_email || formText("Tiada e-mel pelanggan","No customer email")) + '</small>' +
+          '<small class="app-date">' + safeText(new Date(row.created_at).toLocaleDateString(currentLanguage === "en" ? "en-MY" : "ms-MY")) + '</small>' +
+        '</div>' +
         '<div class="row-actions">' + pdf + retry + edit + archive +
         '<button class="row-btn neutral" type="button" data-app-docs="' + safeText(row.id) + '">' + formText("Dokumen","Documents") + '</button></div>' +
       '</article>';
