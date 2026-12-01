@@ -216,7 +216,100 @@ Deno.serve(async (req: Request) => {
       if (application.status === "closed" || application.status === "email_queued") {
         return json(409, { ok: false, code: "APPLICATION_NOT_READY_FOR_CORRECTION" });
       }
-      const suppliedIdempotencyKey = typeof body.idempotencyKey === "string" ? body.idempotencyKey.trim() : "";
+      const rawToken = hex(crypto.getRandomValues(new Uint8Array(32)));
+      const tokenHash = await sha256(rawToken);
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const now = new Date().toISOString();
+      const { data: activeLinks, error: activeLinksError } = await admin.from("guest_links")
+        .select("id").eq("application_id", application.id).is("revoked_at", null);
+      if (activeLinksError) return json(500, { ok: false, code: "OLD_LINK_LOOKUP_FAILED" });
+      const previousLinkIds = (activeLinks || []).map((link) => link.id);
+      const { error: revokeError } = await admin.from("guest_links")
+        .update({ revoked_at: now }).eq("application_id", application.id).is("revoked_at", null);
+      if (revokeError) return json(500, { ok: false, code: "OLD_LINK_REVOCATION_FAILED" });
+      const { error: linkError } = await admin.from("guest_links").insert({
+        application_id: application.id, token_hash: tokenHash, expires_at: expiresAt, max_uses: 1, use_count: 0,
+      });
+      if (linkError) {
+        if (previousLinkIds.length) await admin.from("guest_links").update({ revoked_at: null }).in("id", previousLinkIds);
+        return json(500, { ok: false, code: "CORRECTION_LINK_CREATE_FAILED" });
+      }
+      const { error: updateError } = await admin.from("applications").update({
+        status: "needs_correction", updated_at: now,
+      }).eq("id", application.id);
+      if (updateError) {
+        await admin.from("guest_links").update({ revoked_at: new Date().toISOString() })
+          .eq("application_id", application.id).eq("token_hash", tokenHash);
+        if (previousLinkIds.length) await admin.from("guest_links").update({ revoked_at: null }).in("id", previousLinkIds);
+        return json(500, { ok: false, code: "CORRECTION_STATUS_UPDATE_FAILED" });
+      }
+      await admin.from("application_events").insert({
+        application_id: application.id, actor_id: staff.id,
+        actor_type: staff.role, event_type: "customer_correction_link_created",
+        metadata: { expires_at: expiresAt, previous_status: application.status },
+      });
+      return json(201, { ok: true, token: rawToken, referenceNo: application.reference_no, expiresAt });
+    }
+
+    if (action === "archive_application") {
+      if (application.archived_at) return json(200, { ok: true, archived: true, alreadyArchived: true });
+      const now = new Date().toISOString();
+      const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 200) : null;
+      const { error: archiveError } = await admin.from("applications").update({
+        archived_at: now, archived_by: staff.id, archive_reason: reason, updated_at: now,
+      }).eq("id", application.id).is("archived_at", null);
+      if (archiveError) return json(500, { ok: false, code: "APPLICATION_ARCHIVE_FAILED" });
+      const { error: revokeError } = await admin.from("guest_links").update({ revoked_at: now })
+        .eq("application_id", application.id).is("revoked_at", null);
+      if (revokeError) {
+        await admin.from("applications").update({
+          archived_at: null, archived_by: null, archive_reason: null, updated_at: new Date().toISOString(),
+        }).eq("id", application.id);
+        return json(500, { ok: false, code: "APPLICATION_ARCHIVED_LINK_REVOCATION_FAILED" });
+      }
+      await admin.from("application_events").insert({
+        application_id: application.id, actor_id: staff.id, actor_type: staff.role,
+        event_type: "application_archived", metadata: { reason },
+      });
+      return json(200, { ok: true, archived: true });
+    }
+
+    if (!application.archived_at) return json(409, { ok: false, code: "APPLICATION_NOT_ARCHIVED" });
+    const { error: restoreError } = await admin.from("applications").update({
+      archived_at: null, archived_by: null, archive_reason: null, updated_at: new Date().toISOString(),
+    }).eq("id", application.id);
+    if (restoreError) return json(500, { ok: false, code: "APPLICATION_RESTORE_FAILED" });
+    await admin.from("application_events").insert({
+      application_id: application.id, actor_id: staff.id, actor_type: staff.role,
+      event_type: "application_restored", metadata: {},
+    });
+    return json(200, { ok: true, archived: false });
+  }
+
+  // Agent/HQ creates a draft and a single-use capability link.
+  if (action === "create") {
+    const authorization = req.headers.get("Authorization") || "";
+    if (!authorization.startsWith("Bearer ")) return json(401, { ok: false, code: "AUTH_REQUIRED" });
+    const accessToken = authorization.slice(7);
+    const authClient = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: userData, error: userError } = await authClient.auth.getUser(accessToken);
+    if (userError || !userData.user) return json(401, { ok: false, code: "INVALID_SESSION" });
+
+    const { data: profile, error: profileError } = await admin
+      .from("profiles").select("id,role,is_active").eq("id", userData.user.id).maybeSingle();
+    if (profileError || !profile || !profile.is_active || !["agent", "admin"].includes(profile.role)) {
+      return json(403, { ok: false, code: "ACCOUNT_NOT_ACTIVE" });
+    }
+    if (!validType(body.formType)) return json(400, { ok: false, code: "INVALID_FORM_TYPE" });
+
+    const customerEmail = typeof body.customerEmail === "string" && body.customerEmail.length <= 254
+      ? body.customerEmail.trim() || null : null;
+    const formVersions: Record<string, string> = {
+      PI: "PI-SECURITY-GUARDS-02-2025-v2",
+      PL: "PUBLIC-LIABILITY-02-2025-v2",
+      GPA: "BIZ-PA-PR-12-2025-v2",
+    };
+    const suppliedIdempotencyKey = typeof body.idempotencyKey === "string" ? body.idempotencyKey.trim() : "";
     const idempotencyKey = suppliedIdempotencyKey || crypto.randomUUID();
     if (!/^[a-zA-Z0-9-]{16,100}$/.test(idempotencyKey)) {
       return json(400, { ok: false, code: "INVALID_IDEMPOTENCY_KEY" });
@@ -241,6 +334,7 @@ Deno.serve(async (req: Request) => {
 
     let application = existingApp;
     let created = false;
+    let responseExpiresAt = expiresAt;
     if (application) {
       if (profile.role !== "admin" && application.agent_id !== profile.id) {
         return json(403, { ok: false, code: "APPLICATION_FORBIDDEN" });
@@ -256,18 +350,15 @@ Deno.serve(async (req: Request) => {
         || new Date(existingLink.expires_at).getTime() <= Date.now())) {
         return json(409, { ok: false, code: "IDEMPOTENCY_KEY_ALREADY_USED" });
       }
-      if (!existingLink) {
+      if (existingLink) {
+        responseExpiresAt = existingLink.expires_at;
+      } else {
         const { error: retryLinkError } = await admin.from("guest_links").insert({
           application_id: application.id, token_hash: tokenHash, expires_at: expiresAt, max_uses: 1, use_count: 0,
         });
         if (retryLinkError) return json(500, { ok: false, code: "LINK_CREATE_FAILED" });
       }
     } else {
-      const formVersions: Record<string, string> = {
-        PI: "PI-SECURITY-GUARDS-02-2025-v2",
-        PL: "PUBLIC-LIABILITY-02-2025-v2",
-        GPA: "BIZ-PA-PR-12-2025-v2",
-      };
       const reference = "GO-" + crypto.randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
       const { data: createdApp, error: appError } = await admin.from("applications").insert({
         reference_no: reference,
@@ -306,7 +397,7 @@ Deno.serve(async (req: Request) => {
       referenceNo: application.reference_no,
       formType: application.insurance_type,
       token: rawToken,
-      expiresAt,
+      expiresAt: responseExpiresAt,
       reused: !created,
     });
   }
