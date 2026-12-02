@@ -44,7 +44,8 @@ const invokeFinalize = async (url: string, anon: string, service: string, applic
     headers: {
       "Content-Type": "application/json",
       apikey: anon,
-      Authorization: "Bearer " + service,
+      // This function has verify_jwt=false and validates the private internal header itself.
+      // Do not send a different secret key in Authorization: newer sb_ keys conflict at the gateway.
       "x-oneform-internal": service,
     },
     body: JSON.stringify({ applicationId, action }),
