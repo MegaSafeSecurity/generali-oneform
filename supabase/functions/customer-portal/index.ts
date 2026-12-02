@@ -38,7 +38,7 @@ const buildSharedProfile = async (admin: any, application: any) => {
   const email = String(application.customer_email || "").trim().toLowerCase();
   if (!email || !application.agent_id) return {};
   const { data: owner } = await admin.from("profiles").select("role").eq("id", application.agent_id).maybeSingle();
-  const emailPattern = email.replace(/[\\%_]/g, "\\  const { data: owner } = await admin.from("profiles").select("role").eq("id", application.agent_id).maybeSingle();
+  const emailPattern = email.replace(/[\\%_]/g, "\\$&");
   let previousQuery = admin.from("applications")
     .select("insurance_type,form_data,updated_at")
     .ilike("customer_email", email)");
