@@ -37,10 +37,13 @@ const sharedProfileMaps: Record<string, Record<string, string>> = {
 const buildSharedProfile = async (admin: any, application: any) => {
   const email = String(application.customer_email || "").trim().toLowerCase();
   if (!email || !application.agent_id) return {};
-  const { data: previous, error } = await admin.from("applications")
+  const { data: owner } = await admin.from("profiles").select("role").eq("id", application.agent_id).maybeSingle();
+  let previousQuery = admin.from("applications")
     .select("insurance_type,form_data,updated_at")
-    .eq("agent_id", application.agent_id).ilike("customer_email", email)
-    .neq("id", application.id).is("archived_at", null)
+    .ilike("customer_email", email)
+    .neq("id", application.id).is("archived_at", null);
+  if (owner?.role !== "admin") previousQuery = previousQuery.eq("agent_id", application.agent_id);
+  const { data: previous, error } = await previousQuery
     .order("updated_at", { ascending: false }).limit(10);
   if (error) { console.error("shared profile lookup failed", error.code); return {}; }
   const shared: Record<string, string> = {};
