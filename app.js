@@ -134,6 +134,7 @@
   let signatureUploaded = false;
   let stampUploaded = false;
   let uploadedSupport = [];
+  let activeDashboardTab = "apps";
 
   const notify = (message) => {
     const toast = $("toast");
@@ -1291,14 +1292,17 @@
   });
   $("inviteHqTeam")?.addEventListener("click", inviteHqTeam);
   $("tabApps")?.addEventListener("click", async () => {
+    activeDashboardTab = "apps";
     $("tabApps").setAttribute("aria-selected","true"); $("tabAgents")?.setAttribute("aria-selected","false");
     $("listTitle").textContent = formText("Permohonan", "Applications"); try { await loadApplications(); } catch (e) { notify(e.message); }
   });
   $("tabAgents")?.addEventListener("click", async () => {
+    activeDashboardTab = "agents";
     $("tabApps")?.setAttribute("aria-selected","false"); $("tabAgents").setAttribute("aria-selected","true");
     $("listTitle").textContent = formText("Senarai Ejen", "Agent list"); try { await loadAgents(); } catch (e) { notify(e.message); }
   });
   $("tabArchived")?.addEventListener("click", async () => {
+    activeDashboardTab = "archive";
     $("listTitle").textContent = formText("Arkib Permohonan", "Archived Applications");
     try { await loadApplications(true); } catch (e) { notify(e.message); }
   });
@@ -1383,7 +1387,15 @@
     $("chooseSignature")?.classList.toggle("hidden", !upload);
   }));
 
-  $("langBtn")?.addEventListener("click", () => applyLanguage(currentLanguage === "ms" ? "en" : "ms"));
+  $("langBtn")?.addEventListener("click", async () => {
+    applyLanguage(currentLanguage === "ms" ? "en" : "ms");
+    if (!$("dashView")?.classList.contains("hidden")) {
+      try {
+        if (activeDashboardTab === "agents") await loadAgents();
+        else await loadApplications(activeDashboardTab === "archive");
+      } catch (error) { notify(error.message); }
+    }
+  });
   $("downloadTemplate")?.addEventListener("click", () => {
     const type = customerState?.formType || $("linkForm")?.value || "PI";
     const template = schemas[type]?.template || ({ PI:"PI-Security-Guards-02-2025.pdf", PL:"Public-Liability-02-2025.pdf", GPA:"Biz-PA-Proposal-12-2025.pdf" })[type];
