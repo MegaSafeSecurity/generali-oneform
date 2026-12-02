@@ -187,7 +187,7 @@
           field("bank", "Nama bank", "text"),
           field("chequeNo", "Nombor cek", "text"),
           field("chequeAmount", "Jumlah cek (RM)", "number"),
-          field("insuredPersons", "Senarai orang diinsuranskan — satu orang setiap baris: Nama | No. KP/Pasport | Tarikh lahir | Jantina | Pelan | Pekerjaan | Kelas | Warganegara | Faedah tambahan | Premium", "textarea", true),
+          field("insuredPersons", "Senarai orang diinsuranskan", "insuredPersons", true),
           field("declarationAccepted", "Saya mengesahkan maklumat adalah benar dan bersetuju dengan perisytiharan borang asal.", "checkbox", true),
           field("marketingConsent", "Saya bersetuju menerima promosi dan maklumat produk (pilihan).", "checkbox")
         ])

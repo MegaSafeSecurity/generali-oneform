@@ -44,7 +44,8 @@ const invokeFinalize = async (url: string, anon: string, service: string, applic
     headers: {
       "Content-Type": "application/json",
       apikey: anon,
-      Authorization: "Bearer " + service,
+      // This function has verify_jwt=false and validates the private internal header itself.
+      // Do not send a different secret key in Authorization: newer sb_ keys conflict at the gateway.
       "x-oneform-internal": service,
     },
     body: JSON.stringify({ applicationId, action }),
@@ -250,7 +251,7 @@ Deno.serve(async (req: Request) => {
         try {
           const customerUrl = new URL("/", origin).toString() + "#customer=" + rawToken;
           const mailResponse = await fetch(url + "/functions/v1/email-notify", {
-            method: "POST", headers: { apikey: anon, Authorization: "Bearer " + service, "Content-Type": "application/json" },
+            method: "POST", headers: { apikey: anon, "x-oneform-internal": service, "Content-Type": "application/json" },
             body: JSON.stringify({ action: "customer_link", customerEmail: application.customer_email, customerUrl, referenceNo: application.reference_no, formType: application.insurance_type, expiresAt }),
           });
           const mailResult = await mailResponse.json().catch(() => ({}));
