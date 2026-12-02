@@ -229,8 +229,8 @@
         meta.append(title, detail); item.appendChild(meta);
         if (doc.url) {
           const actions = document.createElement("div"); actions.className = "staff-document-actions";
-          const open = document.createElement("a"); open.href = doc.url; open.target = "_blank"; open.rel = "noopener"; open.textContent = "Buka / Print";
-          const download = document.createElement("a"); download.href = doc.url; download.target = "_blank"; download.rel = "noopener"; download.download = doc.fileName; download.textContent = "Download";
+          const open = document.createElement("a"); open.href = doc.url; open.target = "_blank"; open.rel = "noopener"; open.textContent = formText("Buka / Cetak", "Open / Print");
+          const download = document.createElement("a"); download.href = doc.url; download.target = "_blank"; download.rel = "noopener"; download.download = doc.fileName; download.textContent = formText("Muat turun", "Download");
           actions.append(open, download); item.appendChild(actions);
         } else {
           const unavailable = document.createElement("small"); unavailable.textContent = formText("Pautan fail tidak tersedia.", "File link is unavailable."); item.appendChild(unavailable);
@@ -242,15 +242,15 @@
 
   const inviteHqTeam = async () => {
     if (!isHqProfile(profile)) return notify(formText("Hanya HQ boleh menjemput akaun HQ.", "Only HQ can invite HQ accounts."));
-    if (!window.confirm("Hantar jemputan HQ kepada Kevin Lim dan Cyndy Liew? Mereka akan menerima pautan untuk menetapkan kata laluan sendiri.")) return;
+    if (!window.confirm(formText("Hantar jemputan HQ kepada Kevin Lim dan Cyndy Liew? Mereka akan menerima pautan untuk menetapkan kata laluan sendiri.", "Send HQ invitations to Kevin Lim and Cyndy Liew? They will receive a link to set their own passwords."))) return;
     const button = $("inviteHqTeam"); if (button) button.disabled = true;
     const outcomes = [];
     try {
       for (const email of ["kevinlim9909@gmail.com", "cyndyliew@gmail.com"]) {
         try {
           const result = await customerPortalRequest({ action: "invite_hq", email }, session.access_token);
-          outcomes.push(email + (result.invited ? " — jemputan dihantar" : " — akaun sedia ada diaktifkan sebagai HQ"));
-        } catch (error) { outcomes.push(email + " — gagal: " + error.message); }
+          outcomes.push(email + (result.invited ? formText(" — jemputan dihantar", " — invitation sent") : formText(" — akaun sedia ada diaktifkan sebagai HQ", " — existing account activated as HQ")));
+        } catch (error) { outcomes.push(email + formText(" — gagal: ", " — failed: ") + error.message); }
       }
       window.alert(outcomes.join("\\n"));
     } finally { if (button) button.disabled = false; }
@@ -269,6 +269,15 @@
     }
     host.innerHTML = rows.map((row) => {
       const status = String(row.status || "draft");
+      const statusLabels = {
+        draft: formText("Draf", "Draft"), submitted: formText("Dihantar", "Submitted"),
+        under_review: formText("Dalam semakan", "Under review"), needs_correction: formText("Pembetulan diperlukan", "Correction required"),
+        approved_by_agent: formText("Diluluskan ejen", "Agent approved"), email_queued: formText("E-mel dalam giliran", "Email queued"),
+        email_sent: formText("E-mel dihantar", "Email sent"), delivery_failed: formText("Penghantaran gagal", "Delivery failed"),
+        hq_acknowledged: formText("Diterima HQ", "Acknowledged by HQ"), hq_reference_received: formText("Rujukan HQ diterima", "HQ reference received"),
+        closed: formText("Ditutup", "Closed"),
+      };
+      const statusText = statusLabels[status] || status.replaceAll("_", " ");
       const ref = row.reference_no || String(row.id).slice(0,8).toUpperCase();
       const retry = !archived && ["delivery_failed","email_queued"].includes(status)
         ? '<button class="row-btn neutral" type="button" data-app-retry="' + safeText(row.id) + '">' + formText("Cuba e-mel","Retry email") + '</button>' : "";
@@ -283,7 +292,7 @@
         '<div class="app-row-head">' +
           '<b class="app-ref">' + safeText(ref) + '</b>' +
           '<span class="app-type">' + safeText(row.insurance_type) + '</span>' +
-          '<span class="pill st-' + safeText(status) + '">' + safeText(status.replaceAll("_"," ")) + '</span>' +
+          '<span class="pill st-' + safeText(status) + '">' + safeText(statusText) + '</span>' +
         '</div>' +
         '<div class="app-row-meta">' +
           '<small class="app-email">' + safeText(row.customer_email || formText("Tiada e-mel pelanggan","No customer email")) + '</small>' +
