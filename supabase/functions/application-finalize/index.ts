@@ -891,7 +891,7 @@ Deno.serve(async (req: Request) => {
       headers: {
         "Content-Type": "application/json",
         apikey: anon,
-        Authorization: "Bearer " + service,
+        "x-oneform-internal": service,
       },
       body: JSON.stringify({ submissionId }),
     });
