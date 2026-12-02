@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const portal = fs.readFileSync("supabase/functions/customer-portal/index.ts", "utf8");
 const app = fs.readFileSync("app.js", "utf8");
 const html = fs.readFileSync("index.html", "utf8");
-const migration = fs.readFileSync("supabase/migrations/20261201010000_add_application_archive_fields.sql", "utf8");
+const migration = fs.readFileSync("supabase/migrations/20261201082230_add_application_archive_fields.sql", "utf8");
 
 for (const action of ["create_correction_link", "archive_application", "restore_application"]) {
   assert.ok(portal.includes('"' + action + '"'), "missing staff action: " + action);
