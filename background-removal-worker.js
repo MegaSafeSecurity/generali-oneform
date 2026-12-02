@@ -132,12 +132,11 @@ async function segment(file, id) {
   }
 }
 
-self.onmessage = async (event) => {
+let taskQueue = Promise.resolve();
+self.onmessage = (event) => {
   const message = event.data || {};
   if (message.type !== "remove") return;
-  try {
-    await segment(message.file, message.id);
-  } catch (error) {
+  taskQueue = taskQueue.then(() => segment(message.file, message.id)).catch((error) => {
     send("error", { id: message.id, message: error instanceof Error ? error.message : String(error) });
-  }
+  });
 };
