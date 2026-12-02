@@ -6,6 +6,7 @@ Portal permohonan insurans Generali untuk Customer, Agent dan HQ.
 
 - `index.html` — paparan portal, login, borang, semakan dan upload.
 - `app.js` — aliran aplikasi, Supabase Auth, dashboard, pautan Customer dan operasi Agent/HQ.
+- `background-removal.js` / `background-removal-worker.js` — pemprosesan latar belakang AI secara setempat dalam browser.
 - `styles.css` — gaya responsif untuk desktop dan telefon.
 - `liquid-nav.js` — navigasi portal.
 - `form-schemas.js` — medan PI, PL dan GPA.
@@ -23,7 +24,10 @@ Portal permohonan insurans Generali untuk Customer, Agent dan HQ.
 - Agent/HQ boleh menyemak, mengedit, menyimpan dan menghantar pautan pembetulan kepada Customer untuk tandatangan/cop.
 - Fail tandatangan, cop dan dokumen sokongan mempunyai had 4MB setiap fail.
 - PDF dijana menggunakan template rasmi. Semakan visual akhir bagi kedudukan tandatangan/cop masih perlu dibuat pada setiap jenis borang sebelum pengeluaran dokumen kepada pelanggan.
-- Pembuangan latar belakang automatik belum diaktifkan. Pautan remove.bg dan arahan manual sudah dibuang daripada borang.
+- Pembuangan latar belakang automatik untuk imej tandatangan pemohon dan cop syarikat menggunakan IS-Net General Use Q8 di browser. Tiada inference API, langganan atau caj setiap imej; model awam sekitar 44.4MB dimuat turun sekali dan dicache melalui Cache Storage apabila browser membenarkan.
+- Model dan runtime diproses pada peranti. Imej tidak dihantar ke servis AI luar untuk inference. Jika AI gagal, pengguna boleh memilih untuk memuat naik imej asal.
+- Hasil dipaparkan sebagai preview PNG lutsinar sebelum pilihan imej asal tersedia; fail asal kekal tidak diubah. Had muat naik 4MB masih berkuat kuasa.
+- Lesen dan atribusi model/runtime direkodkan dalam `THIRD-PARTY-NOTICES.md`. Runtime ONNX dimuatkan daripada CDN awam yang dipinkan versinya; model daripada Hugging Face. Ini tiada caj API tetapi memerlukan sambungan internet pada penggunaan pertama.
 
 ## Konfigurasi dan keselamatan
 
