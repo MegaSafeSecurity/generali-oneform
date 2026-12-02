@@ -1,7 +1,7 @@
 /* Client-side background removal UI bridge for Generali OneForm. */
 (() => {
   "use strict";
-  const worker = new Worker("./background-removal-worker.js?v=20261202a", { type: "module" });
+  const worker = new Worker("./background-removal-worker.js?v=20261202c", { type: "module" });
   let requestId = 0;
   const pending = new Map();
 
