@@ -16,7 +16,7 @@ assert.ok(!/huggingface\.co/.test(csp) && !/cdn\.jsdelivr\.net|huggingface\.co/.
 assert.ok(html.includes("worker-src 'self'"), "CSP permits the same-origin inference worker.");
 assert.ok(worker.includes("IS-Net") || worker.includes("ISNET"), "Worker identifies the selected model.");
 assert.ok(worker.includes("./assets/models/isnet-general-use-q8.onnx"), "Model is self-hosted in the repository.");
-assert.ok(worker.includes("./assets/onnxruntime/ort.min.mjs"), "ONNX Runtime is self-hosted in the repository.");
+assert.ok(worker.includes("./assets/onnxruntime/ort.wasm.min.mjs"), "ONNX Runtime is self-hosted in the repository.");
 assert.ok(worker.includes("feed6f32a5e707ca7e939576b2d891b23fb9eb4114749657a5efc64e8651e43a"), "Model integrity hash is pinned.");
 assert.ok(worker.includes("caches.open"), "Model is cached for repeat use.");
 assert.ok(bridge.includes("4 * 1024 * 1024"), "Processed PNG stays under the 4MB upload limit.");
