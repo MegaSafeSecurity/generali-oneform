@@ -4,8 +4,8 @@
   "private": true,
   "description": "Generali OneForm agent, HQ and customer application portal",
   "scripts": {
-    "check": "node --check app.js && node --check form-translations.js && node --check form-schemas.js && node --check biz-pa-plans.js && node --check liquid-nav.js",
-    "test": "npm run check && node tests/validate-forms.cjs && node tests/biz-pa-plans.test.cjs && node tests/form-translations.test.cjs && node tests/pdf-layout.test.cjs && node tests/application-workflow.test.cjs && node tests/customer-edit-handoff.test.cjs",
+    "check": "node --check app.js && node --check form-translations.js && node --check form-schemas.js && node --check biz-pa-plans.js && node --check liquid-nav.js && node --check background-removal.js && node --check background-removal-worker.js",
+    "test": "npm run check && node tests/validate-forms.cjs && node tests/biz-pa-plans.test.cjs && node tests/form-translations.test.cjs && node tests/pdf-layout.test.cjs && node tests/application-workflow.test.cjs && node tests/customer-edit-handoff.test.cjs && node tests/background-removal.test.cjs",
     "test:smoke": "node tests/edge-function-smoke.cjs"
   }
 }
