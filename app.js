@@ -290,7 +290,7 @@
           const result = await customerPortalRequest({ action: "staff_load", applicationId }, session.access_token);
           customerState = {
             token: null, staffEdit: true, applicationId,
-            formType: result.formType, formData: result.formData || {},
+            formType: result.formType, formData: result.formData || {}, sharedProfile: result.sharedProfile || {},
             customerEmail: result.customerEmail || "", referenceNo: result.referenceNo,
             editable: true, status: result.status, updatedAt: result.updatedAt,
           };
@@ -503,6 +503,7 @@
       const result = await customerPortalRequest({ action: "load", token });
       customerState.formType = result.formType;
       customerState.formData = result.formData || {};
+      customerState.sharedProfile = result.sharedProfile || {};
       customerState.customerEmail = result.customerEmail || "";
       customerState.referenceNo = result.referenceNo;
       customerState.expiresAt = result.expiresAt;
@@ -792,14 +793,16 @@
   const SHARED_PROFILE_KEY = "generali_oneform_shared_company_profile_v1";
   const sharedProfileFields = {
     PI: { companyName: "companyName", registrationNo: "businessRegistrationNo", address: "headOfficeAddress" },
-    PL: { companyName: "proposerName", registrationNo: "identityNo", address: "postalAddress", postcode: "postcode", telephone: "telephone", natureOfBusiness: "occupation" },
-    GPA: { companyName: "companyName", registrationNo: "companyRegistrationNo", address: "companyAddress", postcode: "postcode", telephone: "telephone", email: "email", natureOfBusiness: "natureOfBusiness" },
+    PL: { companyName: "proposerName", address: "postalAddress", postcode: "postcode" },
+    GPA: { companyName: "companyName", registrationNo: "companyRegistrationNo", address: "companyAddress", postcode: "postcode", email: "email", natureOfBusiness: "natureOfBusiness" },
   };
   const sharedProfileStorageKey = () => {
     const email = String(customerState?.customerEmail || "").trim().toLowerCase();
     return email ? SHARED_PROFILE_KEY + ":" + email : "";
   };
   const readSharedProfile = () => {
+    const remote = customerState?.sharedProfile;
+    if (remote && typeof remote === "object" && !Array.isArray(remote)) return remote;
     const key = sharedProfileStorageKey();
     if (!key) return null;
     try {
@@ -880,7 +883,7 @@
       profileNote.className = "hint";
       profileNote.textContent = sharedProfileApplied
         ? formText("Maklumat syarikat yang pernah disimpan telah diisi. Anda masih boleh mengubah semua maklumat sebelum menghantar.", "Your previously saved company details have been filled in. You can still edit every field before submitting.")
-        : formText("Simpan maklumat syarikat sekali untuk digunakan semula secara automatik pada borang PI, PL dan GPA seterusnya dalam peranti ini.", "Save your company details once to reuse them automatically in future PI, PL and GPA forms on this device.");
+        : formText("Maklumat bersama daripada borang terdahulu akan diisi automatik menggunakan e-mel pelanggan dan ejen yang sama, termasuk pada peranti lain.", "Shared details from previous forms are filled automatically using the same customer email and agent, including on other devices.");
       const saveProfileButton = document.createElement("button");
       saveProfileButton.type = "button";
       saveProfileButton.className = "secondary";
