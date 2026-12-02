@@ -871,38 +871,21 @@
     emailInput.id = "portalCustomerEmail";
     emailInput.type = "email";
     emailInput.maxLength = 254;
+    emailInput.required = true;
     emailInput.value = customerState.customerEmail;
     emailInput.addEventListener("input", () => customerState.customerEmail = emailInput.value);
     emailWrap.append(emailLabel, emailInput);
     grid.appendChild(emailWrap);
 
     {
-      const profileTools = document.createElement("div");
-      profileTools.className = "shared-profile-tools";
       const profileNote = document.createElement("p");
-      profileNote.className = "hint";
+      profileNote.className = "hint shared-profile-tools";
       profileNote.textContent = sharedProfileApplied
-        ? formText("Maklumat syarikat yang pernah disimpan telah diisi. Anda masih boleh mengubah semua maklumat sebelum menghantar.", "Your previously saved company details have been filled in. You can still edit every field before submitting.")
-        : formText("Maklumat bersama daripada borang terdahulu akan diisi automatik menggunakan e-mel pelanggan dan ejen yang sama, termasuk pada peranti lain.", "Shared details from previous forms are filled automatically using the same customer email and agent, including on other devices.");
-      const saveProfileButton = document.createElement("button");
-      saveProfileButton.type = "button";
-      saveProfileButton.className = "secondary";
-      saveProfileButton.textContent = formText("Simpan maklumat untuk borang seterusnya", "Save details for the next form");
-      saveProfileButton.addEventListener("click", () => {
-        try {
-          if (!saveSharedProfile()) {
-            notify(formText("Masukkan e-mel pelanggan dan sekurang-kurangnya satu maklumat syarikat sebelum menyimpan.", "Enter the customer email and at least one company detail before saving."));
-            return;
-          }
-          profileNote.textContent = formText("Maklumat syarikat disimpan pada peranti ini. Anda boleh mengubahnya bila-bila masa.", "Company details saved on this device. You can update them at any time.");
-          notify(formText("Maklumat syarikat berjaya disimpan untuk Auto-Fill.", "Company details saved for Auto-Fill."));
-        } catch (_) {
-          notify(formText("Maklumat tidak dapat disimpan pada peranti ini.", "The details could not be saved on this device."));
-        }
-      });
-      profileTools.append(profileNote, saveProfileButton);
-      grid.appendChild(profileTools);
+        ? formText("Maklumat bersama daripada permohonan terdahulu telah diisi secara automatik. Anda masih boleh mengubahnya.", "Shared details from a previous application have been filled automatically. You can still edit them.")
+        : formText("Gunakan e-mel pelanggan yang sama. Maklumat bersama akan diambil daripada permohonan terdahulu untuk ejen ini dan boleh digunakan pada peranti lain.", "Use the same customer email. Shared details are retrieved from previous applications for this agent and work across devices.");
+      grid.appendChild(profileNote);
     }
+
 
     schema.sections.forEach((section) => {
       const fieldset = document.createElement("fieldset");
