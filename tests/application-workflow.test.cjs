@@ -50,6 +50,10 @@ assert.ok(app.includes("const applySharedProfile = () =>"));
 assert.ok(app.includes("const saveSharedProfile = () =>"));
 assert.ok(app.includes("Save details for the next form"));
 assert.ok(app.includes("Anda masih boleh mengubah semua maklumat"));
+assert.ok(app.includes('field.type === "insuredPersons"'));
+assert.ok(app.includes('"+ Tambah orang diinsuranskan"') && app.includes('"+ Add insured person"'));
+assert.ok(app.includes('person.nricPassport') && app.includes('person.occupationClass'));
+assert.ok(fs.readFileSync("form-schemas.js", "utf8").includes('"insuredPersons", true'));
 
 assert.ok(app.includes('formText("Buat pembetulan", "Make corrections")'));
 assert.ok(app.includes('formText("Pembetulan diminta · Sila semak dan kemas kini maklumat yang diperlukan.'));
