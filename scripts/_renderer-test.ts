@@ -15,7 +15,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "7";
+const PDF_RENDER_VERSION = "8";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -296,6 +296,25 @@ const drawTableCell = (page: any, key: string, value: string, x: number, y: numb
   });
 };
 
+const isGenderValue = (value: string) => /^(m|f|l|p|male|female)$/i.test(value.trim());
+const normalizeInsuredPersonCells = (values: string[]) => {
+  const cells = [...values];
+  // Older saved customer rows omit empty columns; restore the official 10-column order.
+  if (cells.length === 4 && isGenderValue(cells[1])) {
+    return [cells[0], "", "", cells[1], "", cells[2], "", cells[3], "", ""];
+  }
+  if (cells.length === 5 && isGenderValue(cells[2])) {
+    return [cells[0], cells[1], "", cells[2], "", cells[3], "", cells[4], "", ""];
+  }
+  if (cells.length === 6 && isGenderValue(cells[3])) {
+    return [cells[0], cells[1], cells[2], cells[3], "", cells[4], "", cells[5], "", ""];
+  }
+  if (cells.length === 7 && isGenderValue(cells[3])) {
+    return [cells[0], cells[1], cells[2], cells[3], cells[4], cells[5], "", cells[6], "", ""];
+  }
+  return [...cells.slice(0, 10), ...Array(Math.max(0, 10 - cells.length)).fill("")];
+};
+
 const markYesNo = (page: any, data: Record<string, unknown>, key: string, yesX: number, noX: number, y: number) => {
   const value = String(data[key] || "").toLowerCase();
   if (value === "yes" || value === "ya" || value === "true") {
@@ -530,8 +549,8 @@ const overlayOriginalForm = (
       drawField(p3,data,"chequeAmount",485,184,70,7,1);
       markCheckbox(p3,data,"declarationAccepted",31,590.42);
       markCheckbox(p3,data,"marketingConsent",31,561.62);
-      drawImageInBox(p3,signatureImage,325,410,110,36);
-      drawImageInBox(p3,stampImage,430,480,105,55);
+      drawImageInBox(p3,signatureImage,215,440,195,38);
+      drawImageInBox(p3,stampImage,430,510,125,60);
     }
     if (p7 && typeof data.insuredPersons === "string") {
       const allRows = data.insuredPersons.split(/\r?\n/).filter(Boolean);
@@ -544,7 +563,7 @@ const overlayOriginalForm = (
       ];
       const yStart = 485;
       rows.forEach((row, rowIndex) => {
-        const cells = row.split("|").map((v) => v.trim());
+        const cells = normalizeInsuredPersonCells(row.split("|").map((v) => v.trim()));
         const y = yStart - rowIndex * 27;
         cells.slice(0, columns.length).forEach((cell, i) => {
           if (cell) drawTableCell(p7, "insuredPersons", cell, columns[i].x, y, columns[i].w);
