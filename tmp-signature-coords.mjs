@@ -1,3 +1,0 @@
-import fs from 'node:fs';import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-const targets=[['templates/PI-Security-Guards-02-2025.pdf',[3,4,5,6]],['templates/Public-Liability-02-2025.pdf',[3]],['templates/Biz-PA-Proposal-12-2025.pdf',[3]]];
-for(const [file,ns] of targets){const d=await pdfjs.getDocument({data:new Uint8Array(fs.readFileSync(file)),useSystemFonts:true}).promise;for(const n of ns){const p=await d.getPage(n),t=await p.getTextContent();console.log('\n'+file+' PAGE '+n);for(const i of t.items){const s=i.str.trim();if(/signature|stamp|name:|nama:|designation|jawatan|signed for|witness|date|agent|broker/i.test(s))console.log(s+' @ '+i.transform[4].toFixed(1)+','+i.transform[5].toFixed(1));}}}

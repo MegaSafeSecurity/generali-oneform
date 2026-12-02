@@ -1,2 +1,0 @@
-import fs from 'node:fs';import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-const f='FALCON SERVICES BORNEO SDN BHD - GPA.pdf';const d=await pdfjs.getDocument({data:new Uint8Array(fs.readFileSync(f)),useSystemFonts:true}).promise;for(const n of [7,8]){const p=await d.getPage(n),t=await p.getTextContent();console.log('PAGE',n);for(const i of t.items){const s=i.str.trim();if(s)console.log(JSON.stringify({s,x:+i.transform[4].toFixed(1),y:+i.transform[5].toFixed(1)}));}}
