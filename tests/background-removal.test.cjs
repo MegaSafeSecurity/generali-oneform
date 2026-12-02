@@ -12,7 +12,7 @@ const notices = fs.readFileSync(path.join(root, "THIRD-PARTY-NOTICES.md"), "utf8
 assert.ok(!/remove\.bg/i.test(html + app), "No external remove.bg links remain.");
 assert.ok(app.includes("import(\"./background-removal.js?v=20261202c\")"), "Background-removal module is lazy-loaded when needed.");
 const csp = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1] || "";
-assert.ok(!/huggingface\.co|cdn\.jsdelivr\.net/.test(csp), "The AI model/runtime must be self-hosted and not whitelisted as third-party CDN origins.");
+assert.ok(!/huggingface\.co/.test(csp) && !/cdn\.jsdelivr\.net|huggingface\.co/.test(worker), "The AI model/runtime must be self-hosted; only the existing Supabase client uses jsDelivr.");
 assert.ok(html.includes("worker-src 'self'"), "CSP permits the same-origin inference worker.");
 assert.ok(worker.includes("IS-Net") || worker.includes("ISNET"), "Worker identifies the selected model.");
 assert.ok(worker.includes("./assets/models/isnet-general-use-q8.onnx"), "Model is self-hosted in the repository.");
