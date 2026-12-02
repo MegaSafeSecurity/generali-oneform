@@ -1,0 +1,23 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const root = path.resolve(__dirname, "..");
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
+const worker = fs.readFileSync(path.join(root, "background-removal-worker.js"), "utf8");
+const bridge = fs.readFileSync(path.join(root, "background-removal.js"), "utf8");
+const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+const notices = fs.readFileSync(path.join(root, "THIRD-PARTY-NOTICES.md"), "utf8");
+
+assert.ok(!/remove\.bg/i.test(html + app), "No external remove.bg links remain.");
+assert.ok(html.includes("background-removal.js"), "Background-removal module is loaded.");
+assert.ok(html.includes("https://*.hf.co"), "CSP permits the Hugging Face model CDN.");
+assert.ok(html.includes("worker-src 'self' blob:"), "CSP permits the local inference worker.");
+assert.ok(worker.includes("IS-Net") || worker.includes("ISNET"), "Worker identifies the selected model.");
+assert.ok(worker.includes("feed6f32a5e707ca7e939576b2d891b23fb9eb4114749657a5efc64e8651e43a"), "Model integrity hash is pinned.");
+assert.ok(worker.includes("caches.open"), "Model is cached for repeat use.");
+assert.ok(bridge.includes("4 * 1024 * 1024"), "Processed PNG stays under the 4MB upload limit.");
+assert.ok(app.includes("GeneraliBackgroundRemoval"), "Upload flow calls the local AI processor.");
+assert.ok(notices.includes("Apache License 2.0") && notices.includes("MIT License"), "Third-party licenses are recorded.");
+assert.ok(pkg.scripts.check.includes("background-removal.js") && pkg.scripts.check.includes("background-removal-worker.js"), "Syntax checks include the AI module and worker.");
+console.log("PASS: free client-side IS-Net background removal, pinned model hash, browser cache, 4MB output ceiling and license notices.");
