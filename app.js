@@ -795,14 +795,20 @@
     PL: { companyName: "proposerName", registrationNo: "identityNo", address: "postalAddress", postcode: "postcode", telephone: "telephone", natureOfBusiness: "occupation" },
     GPA: { companyName: "companyName", registrationNo: "companyRegistrationNo", address: "companyAddress", postcode: "postcode", telephone: "telephone", email: "email", natureOfBusiness: "natureOfBusiness" },
   };
+  const sharedProfileStorageKey = () => {
+    const email = String(customerState?.customerEmail || "").trim().toLowerCase();
+    return email ? SHARED_PROFILE_KEY + ":" + email : "";
+  };
   const readSharedProfile = () => {
+    const key = sharedProfileStorageKey();
+    if (!key) return null;
     try {
-      const value = JSON.parse(localStorage.getItem(SHARED_PROFILE_KEY) || "null");
+      const value = JSON.parse(localStorage.getItem(key) || "null");
       return value && typeof value === "object" && !Array.isArray(value) ? value : null;
     } catch (_) { return null; }
   };
   const applySharedProfile = () => {
-    if (!customerState || customerState.staffEdit || customerState.sharedProfileApplied) return false;
+    if (!customerState || customerState.sharedProfileApplied) return false;
     customerState.sharedProfileApplied = true;
     const saved = readSharedProfile();
     const mapping = sharedProfileFields[customerState.formType] || {};
@@ -820,7 +826,8 @@
     return applied;
   };
   const saveSharedProfile = () => {
-    if (!customerState || customerState.staffEdit) return false;
+    const key = sharedProfileStorageKey();
+    if (!customerState || !key) return false;
     const mapping = sharedProfileFields[customerState.formType] || {};
     const saved = readSharedProfile() || {};
     let count = 0;
@@ -832,7 +839,7 @@
       }
     });
     if (!count) return false;
-    localStorage.setItem(SHARED_PROFILE_KEY, JSON.stringify(saved));
+    localStorage.setItem(key, JSON.stringify(saved));
     return true;
   };
 
@@ -866,7 +873,7 @@
     emailWrap.append(emailLabel, emailInput);
     grid.appendChild(emailWrap);
 
-    if (!customerState.staffEdit) {
+    {
       const profileTools = document.createElement("div");
       profileTools.className = "shared-profile-tools";
       const profileNote = document.createElement("p");
@@ -881,7 +888,7 @@
       saveProfileButton.addEventListener("click", () => {
         try {
           if (!saveSharedProfile()) {
-            notify(formText("Isi sekurang-kurangnya satu maklumat syarikat sebelum menyimpan.", "Enter at least one company detail before saving."));
+            notify(formText("Masukkan e-mel pelanggan dan sekurang-kurangnya satu maklumat syarikat sebelum menyimpan.", "Enter the customer email and at least one company detail before saving."));
             return;
           }
           profileNote.textContent = formText("Maklumat syarikat disimpan pada peranti ini. Anda boleh mengubahnya bila-bila masa.", "Company details saved on this device. You can update them at any time.");
