@@ -86,7 +86,9 @@ Deno.serve(async (req: Request) => {
   const url = Deno.env.get("SUPABASE_URL");
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !service) return json(503, { ok: false, code: "BACKEND_NOT_CONFIGURED" });
-  if ((req.headers.get("Authorization") || "") !== "Bearer " + service) {
+  // Deploy with verify_jwt=false; the internal secret is validated here.
+  // Keep service keys out of Authorization to avoid conflicts with modern sb_ API keys.
+  if ((req.headers.get("x-oneform-internal") || "") !== service) {
     return json(403, { ok: false, code: "SERVICE_ROLE_REQUIRED" });
   }
 
