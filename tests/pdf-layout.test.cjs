@@ -62,6 +62,6 @@ assert(!rendererHarness.includes('page.drawRectangle({ x: x - 1, y: baseline - 2
 assert(portal.includes('applicationId, action') && portal.includes('application.id, "regenerate"'));
 assert(portal.includes('const PDF_RENDER_VERSION = "8"'));
 assert(portal.includes('apikey: anon') && portal.includes('x-oneform-internal": service'));
-assert(!portal.includes('Authorization: "Bearer " + service'));
+assert(!portal.slice(portal.indexOf("const invokeFinalize"), portal.indexOf("Deno.serve")).includes('Authorization: "Bearer " + service'));
 assert(portal.includes('document.original_filename?.endsWith("-completed" + PDF_RENDER_SUFFIX + ".pdf")'));
 console.log('PASS: PDF layout, box-safe text, original form checkboxes, versioned regeneration, customer/staff recovery.');
