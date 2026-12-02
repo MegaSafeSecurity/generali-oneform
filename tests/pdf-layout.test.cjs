@@ -1,4 +1,4 @@
-const fs=require('fs');const assert=require('assert');
+const fs=require('fs');const assert=require('assert');const vm=require('vm');
 const finalizer=fs.readFileSync('supabase/functions/application-finalize/index.ts','utf8');
 const portal=fs.readFileSync('supabase/functions/customer-portal/index.ts','utf8');
 const rendererHarness=fs.readFileSync('scripts/_renderer-test.ts','utf8');
@@ -23,6 +23,25 @@ assert(finalizer.includes('gstTerminationDate",315,203'));
 assert(finalizer.includes('x:175,y:183') && finalizer.includes('x:263,y:183'));
 assert(finalizer.includes('witnessDate",494,427.66'));
 assert(finalizer.includes('const PDF_RENDER_VERSION = "8"'));
+assert(finalizer.includes('const normalizeInsuredPersonCells = (values: string[]) => {'));
+assert(finalizer.includes('normalizeInsuredPersonCells(row.split("|").map((v) => v.trim()))'));
+assert(finalizer.includes('drawImageInBox(p3,signatureImage,215,440,195,38)'));
+assert(finalizer.includes('drawImageInBox(p3,stampImage,430,510,125,60)'));
+assert(rendererHarness.includes('normalizeInsuredPersonCells(row.split("|").map((v) => v.trim()))'));
+
+const helperStart=finalizer.indexOf('const isGenderValue');
+const helperEnd=finalizer.indexOf('\n\nconst markYesNo',helperStart);
+assert(helperStart>=0 && helperEnd>helperStart,'insured-person normalizer must remain a standalone helper');
+const helperSource=finalizer.slice(helperStart,helperEnd)
+  .replace('(value: string)','(value)')
+  .replace('(values: string[])','(values)');
+const sandbox={};
+vm.runInNewContext(helperSource+'\nthis.normalize=normalizeInsuredPersonCells;',sandbox);
+const normalize=(row)=>JSON.parse(JSON.stringify(sandbox.normalize(row)));
+assert.deepStrictEqual(normalize(['Director Name','L','DIRECTOR','Malaysia']),['Director Name','','','L','','DIRECTOR','','Malaysia','','']);
+assert.deepStrictEqual(normalize(['Guard Name','123456789012','15/05/1977','L','PROJECT MANAGER','Malaysia']),['Guard Name','123456789012','15/05/1977','L','','PROJECT MANAGER','','Malaysia','','']);
+assert.deepStrictEqual(normalize(['A','B','C','F','Plan 1','Supervisor','Class 2','Malaysia','A','RM 100']),['A','B','C','F','Plan 1','Supervisor','Class 2','Malaysia','A','RM 100']);
+
 assert(finalizer.includes('crypto.randomUUID() + ".pdf"'));
 assert(finalizer.includes('Authorization: "Bearer " + service'));
 assert(finalizer.includes('.insert(metadata).select("id").single()'));
