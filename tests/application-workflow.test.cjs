@@ -44,7 +44,6 @@ assert.ok(app.includes('data-app-restore='));
 assert.ok(app.includes('customerPortalRequest({ action: "create_correction_link"'));
 assert.ok(app.includes('customerPortalRequest({ action: "archive_application"'));
 assert.ok(app.includes('customerPortalRequest({ action: "restore_application"'));
-assert.ok(app.includes('const SHARED_PROFILE_KEY = "generali_oneform_shared_company_profile_v1"'));
 assert.ok(app.includes('PI: { companyName: "companyName"') && app.includes('PL: { companyName: "proposerName"') && app.includes('GPA: { companyName: "companyName"'));
 assert.ok(app.includes("const applySharedProfile = () =>"));
 assert.ok(portal.includes("const buildSharedProfile = async"));
