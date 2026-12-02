@@ -897,7 +897,7 @@
   const ensureBackgroundRemoval = async () => {
     if (window.GeneraliBackgroundRemoval?.process) return window.GeneraliBackgroundRemoval;
     if (!backgroundModulePromise) {
-      backgroundModulePromise = import("./background-removal.js?v=20261202b")
+      backgroundModulePromise = import("./background-removal.js?v=20261202c")
         .then(() => window.GeneraliBackgroundRemoval)
         .catch((error) => { backgroundModulePromise = null; throw error; });
     }
