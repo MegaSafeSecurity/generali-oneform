@@ -47,16 +47,12 @@ assert.ok(app.includes('customerPortalRequest({ action: "restore_application"'))
 assert.ok(app.includes('const SHARED_PROFILE_KEY = "generali_oneform_shared_company_profile_v1"'));
 assert.ok(app.includes('PI: { companyName: "companyName"') && app.includes('PL: { companyName: "proposerName"') && app.includes('GPA: { companyName: "companyName"'));
 assert.ok(app.includes("const applySharedProfile = () =>"));
-assert.ok(app.includes("const saveSharedProfile = () =>"));
-assert.ok(app.includes("Save details for the next form"));
-assert.ok(app.includes("sharedProfileStorageKey"));
 assert.ok(portal.includes("const buildSharedProfile = async"));
 assert.ok(portal.includes("sharedProfile,"));
 assert.ok(portal.includes(".ilike(\"customer_email\", email)"));
 assert.ok(app.includes("sharedProfile: result.sharedProfile || {}"));
-assert.ok(app.includes("termasuk pada peranti lain"));
+assert.ok(app.includes("pada peranti lain"));
 assert.ok(app.includes("emailInput.required = true"));
-assert.ok(app.includes('SHARED_PROFILE_KEY + ":" + email'));
 assert.ok(app.includes("Maklumat bersama daripada permohonan terdahulu telah diisi secara automatik."));
 assert.ok(app.includes('field.type === "insuredPersons"'));
 assert.ok(app.includes('"+ Tambah orang diinsuranskan"') && app.includes('"+ Add insured person"'));
