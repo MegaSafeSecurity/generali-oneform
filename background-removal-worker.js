@@ -76,7 +76,7 @@ async function loadModelBytes() {
 
 async function getOrt() {
   if (!ortPromise) {
-    ortPromise = import("./assets/onnxruntime/ort.min.mjs").then((ort) => {
+    ortPromise = import("./assets/onnxruntime/ort.wasm.min.mjs").then((ort) => {
       ort.env.wasm.wasmPaths = ORT_BASE;
       ort.env.wasm.numThreads = 1;
       return ort;
