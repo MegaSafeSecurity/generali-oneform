@@ -43,7 +43,8 @@ assert.deepStrictEqual(normalize(['Guard Name','123456789012','15/05/1977','L','
 assert.deepStrictEqual(normalize(['A','B','C','F','Plan 1','Supervisor','Class 2','Malaysia','A','RM 100']),['A','B','C','F','Plan 1','Supervisor','Class 2','Malaysia','A','RM 100']);
 
 assert(finalizer.includes('crypto.randomUUID() + ".pdf"'));
-assert(finalizer.includes('Authorization: "Bearer " + service'));
+assert(finalizer.includes('apikey: anon') && finalizer.includes('x-oneform-internal": service'));
+assert(!finalizer.includes('Authorization: "Bearer " + service'));
 assert(finalizer.includes('.insert(metadata).select("id").single()'));
 assert(!finalizer.includes('.update(metadata).eq("id", existing.id)'));
 assert(finalizer.includes('Historical PDF'));
@@ -58,6 +59,7 @@ assert(!rendererHarness.includes('page.drawRectangle({ x: x - 1, y: baseline - 2
 
 assert(portal.includes('applicationId, action') && portal.includes('application.id, "regenerate"'));
 assert(portal.includes('const PDF_RENDER_VERSION = "8"'));
-assert(portal.includes('Authorization: "Bearer " + service'));
+assert(portal.includes('apikey: anon') && portal.includes('x-oneform-internal": service'));
+assert(!portal.includes('Authorization: "Bearer " + service'));
 assert(portal.includes('document.original_filename?.endsWith("-completed" + PDF_RENDER_SUFFIX + ".pdf")'));
 console.log('PASS: PDF layout, box-safe text, original form checkboxes, versioned regeneration, customer/staff recovery.');
