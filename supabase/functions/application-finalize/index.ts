@@ -680,7 +680,8 @@ Deno.serve(async (req: Request) => {
         headers: {
           "Content-Type": "application/json",
           apikey: anon,
-          Authorization: "Bearer " + service,
+          // Internal authorization is verified below via x-oneform-internal.
+          // Keep the gateway API key in apikey only to avoid sb_ key conflicts.
           "x-oneform-internal": service,
         },
         body: JSON.stringify({ applicationId, action: "regenerate" }),
