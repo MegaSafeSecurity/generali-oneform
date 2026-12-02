@@ -893,6 +893,87 @@
     return result.document;
   };
 
+  const backgroundUploadState = { applicant_signature: null, company_stamp: null };
+  const backgroundPreviewUrls = {};
+  const backgroundPreviewHost = (documentType) => $(documentType === "applicant_signature" ? "signaturePreview" : "stampPreview");
+
+  const showBackgroundPreview = (documentType, originalFile, displayFile, processed, statusText) => {
+    const host = backgroundPreviewHost(documentType);
+    if (!host) return;
+    if (backgroundPreviewUrls[documentType]) URL.revokeObjectURL(backgroundPreviewUrls[documentType]);
+    host.replaceChildren();
+    const previewUrl = URL.createObjectURL(displayFile);
+    backgroundPreviewUrls[documentType] = previewUrl;
+    const image = document.createElement("img");
+    image.className = "bg-remove-image";
+    image.alt = documentType === "company_stamp" ? "Pratonton cop syarikat" : "Pratonton tandatangan";
+    image.src = previewUrl;
+    const caption = document.createElement("small");
+    caption.className = "bg-remove-caption";
+    caption.textContent = statusText;
+    host.append(image, caption);
+
+    const state = { originalFile, displayFile, processed };
+    backgroundUploadState[documentType] = state;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "secondary bg-remove-original";
+    button.textContent = processed ? "Gunakan imej asal" : "Terus guna imej asal";
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      button.textContent = "Memuat naik...";
+      try {
+        await uploadCustomerFile(originalFile, documentType);
+        state.displayFile = originalFile;
+        state.processed = false;
+        caption.textContent = "Imej asal digunakan dan berjaya dimuat naik.";
+        button.remove();
+        if (documentType === "applicant_signature") {
+          signatureUploaded = true;
+          hasSignature = true;
+        } else {
+          stampUploaded = true;
+        }
+        notify("Imej asal berjaya dimuat naik.");
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = processed ? "Gunakan imej asal" : "Cuba muat naik imej asal";
+        notify(error.message);
+      }
+    });
+    host.append(button);
+  };
+
+  const processAndUploadImage = async (file, documentType) => {
+    const host = backgroundPreviewHost(documentType);
+    if (host) host.textContent = "AI sedang menyediakan imej...";
+    if (!window.GeneraliBackgroundRemoval?.process) {
+      showBackgroundPreview(documentType, file, file, false, "AI tidak tersedia. Anda boleh gunakan imej asal.");
+      throw new Error("Pemproses AI tidak dapat dimulakan. Pilih 'Terus guna imej asal' untuk meneruskan.");
+    }
+    try {
+      const result = await window.GeneraliBackgroundRemoval.process(file, (progress) => {
+        if (!host) return;
+        if (progress.status === "downloading") host.textContent = "Muat turun model AI kali pertama: " + Math.round(progress.progress || 0) + "%";
+        else if (progress.status === "cached") host.textContent = "Model AI telah dicache. Sedang memproses imej...";
+        else host.textContent = "AI sedang membuang latar belakang...";
+      });
+      await uploadCustomerFile(result.file, documentType);
+      showBackgroundPreview(documentType, file, result.file, true, "Latar belakang dibuang secara automatik · PNG lutsinar · " + Math.round(result.file.size / 1024) + " KB");
+      if (documentType === "applicant_signature") {
+        signatureUploaded = true;
+        hasSignature = true;
+      } else {
+        stampUploaded = true;
+      }
+      notify(documentType === "company_stamp" ? "Latar belakang cop berjaya dibuang dan dimuat naik." : "Latar belakang tandatangan berjaya dibuang dan dimuat naik.");
+    } catch (error) {
+      if (!backgroundUploadState[documentType]) showBackgroundPreview(documentType, file, file, false, "AI tidak berjaya. Anda boleh gunakan imej asal.");
+      else if (host && !host.querySelector("img")) showBackgroundPreview(documentType, file, file, false, "AI tidak berjaya. Anda boleh gunakan imej asal.");
+      throw error;
+    }
+  };
+
   const initSignaturePad = () => {
     const canvas = $("signatureCanvas");
     if (!canvas || canvas.dataset.ready) return;
@@ -1157,12 +1238,12 @@
   $("chooseSignature")?.addEventListener("click", () => $("signatureFile")?.click());
   $("signatureFile")?.addEventListener("change", async (event) => {
     const file = event.target.files?.[0]; if (!file) return;
-    try { await uploadCustomerFile(file, "applicant_signature"); signatureUploaded = true; hasSignature = true; notify("Tandatangan berjaya dimuat naik."); }
+    try { await processAndUploadImage(file, "applicant_signature"); }
     catch (error) { notify(error.message); }
   });
   $("stampFile")?.addEventListener("change", async (event) => {
     const file = event.target.files?.[0]; if (!file) return;
-    try { await uploadCustomerFile(file, "company_stamp"); stampUploaded = true; $("stampPreview").textContent = "Cop dimuat naik: " + file.name; }
+    try { await processAndUploadImage(file, "company_stamp"); }
     catch (error) { notify(error.message); }
   });
   $("supportFiles")?.addEventListener("change", async (event) => {
