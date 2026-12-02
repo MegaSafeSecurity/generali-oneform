@@ -1,6 +1,7 @@
 const fs=require('fs');const assert=require('assert');const vm=require('vm');
 const finalizer=fs.readFileSync('supabase/functions/application-finalize/index.ts','utf8');
 const portal=fs.readFileSync('supabase/functions/customer-portal/index.ts','utf8');
+const email=fs.readFileSync('supabase/functions/email-notify/index.ts','utf8');
 const rendererHarness=fs.readFileSync('scripts/_renderer-test.ts','utf8');
 assert(finalizer.includes('for (const character of Array.from(word))'));
 assert(finalizer.includes('const lines = wrapText(text, page.__font, 9, safeWidth)'));
@@ -25,6 +26,8 @@ assert(finalizer.includes('witnessDate",494,427.66'));
 assert(finalizer.includes('const PDF_RENDER_VERSION = "8"'));
 assert(finalizer.includes('const normalizeInsuredPersonCells = (values: string[]) => {'));
 assert(finalizer.includes('normalizeInsuredPersonCells(row.split("|").map((v) => v.trim()))'));
+assert(finalizer.includes('Array.isArray(data.insuredPersons)'));
+assert(finalizer.includes('person?.nricPassport') && finalizer.includes('person?.additionalBenefits'));
 assert(finalizer.includes('drawImageInBox(p3,signatureImage,215,440,195,38)'));
 assert(finalizer.includes('drawImageInBox(p3,stampImage,430,510,125,60)'));
 assert(rendererHarness.includes('normalizeInsuredPersonCells(row.split("|").map((v) => v.trim()))'));
@@ -43,7 +46,8 @@ assert.deepStrictEqual(normalize(['Guard Name','123456789012','15/05/1977','L','
 assert.deepStrictEqual(normalize(['A','B','C','F','Plan 1','Supervisor','Class 2','Malaysia','A','RM 100']),['A','B','C','F','Plan 1','Supervisor','Class 2','Malaysia','A','RM 100']);
 
 assert(finalizer.includes('crypto.randomUUID() + ".pdf"'));
-assert(finalizer.includes('Authorization: "Bearer " + service'));
+assert(finalizer.includes('apikey: anon') && finalizer.includes('x-oneform-internal": service'));
+assert(!finalizer.slice(finalizer.indexOf('if (action === "download")'), finalizer.indexOf("const finalizable")).includes('Authorization: "Bearer " + service'));
 assert(finalizer.includes('.insert(metadata).select("id").single()'));
 assert(!finalizer.includes('.update(metadata).eq("id", existing.id)'));
 assert(finalizer.includes('Historical PDF'));
@@ -58,6 +62,11 @@ assert(!rendererHarness.includes('page.drawRectangle({ x: x - 1, y: baseline - 2
 
 assert(portal.includes('applicationId, action') && portal.includes('application.id, "regenerate"'));
 assert(portal.includes('const PDF_RENDER_VERSION = "8"'));
-assert(portal.includes('Authorization: "Bearer " + service'));
+assert(portal.includes('apikey: anon') && portal.includes('x-oneform-internal": service'));
+assert(!portal.slice(portal.indexOf("const invokeFinalize"), portal.indexOf("Deno.serve")).includes('Authorization: "Bearer " + service'));
 assert(portal.includes('document.original_filename?.endsWith("-completed" + PDF_RENDER_SUFFIX + ".pdf")'));
+assert(email.includes('req.headers.get("x-oneform-internal")'));
+assert(!email.includes('req.headers.get("Authorization") || "") !== "Bearer " + service'));
+assert(finalizer.includes('"x-oneform-internal": service'));
+assert(portal.includes('"x-oneform-internal": service'));
 console.log('PASS: PDF layout, box-safe text, original form checkboxes, versioned regeneration, customer/staff recovery.');

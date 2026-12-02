@@ -89,7 +89,7 @@
     witnessLocation:"Place of signing / witnessing", witnessDate:"Date of signing",
     paymentMethod:"Payment method", premiumAmount:"Premium / payment amount (RM)", bank:"Bank name",
     chequeNo:"Cheque number", chequeAmount:"Cheque amount (RM)",
-    insuredPersons:"List of insured persons — one person per line: Name | NRIC/Passport | Date of birth | Gender | Plan | Occupation | Class | Nationality | Additional benefits | Premium"
+    insuredPersons:"List of insured persons"
   };
   const sections = {
     "Maklumat syarikat / General data":"Company information",
