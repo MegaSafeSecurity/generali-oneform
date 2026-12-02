@@ -39,7 +39,7 @@ const buildSharedProfile = async (admin: any, application: any) => {
   if (!email || !application.agent_id) return {};
   const { data: previous, error } = await admin.from("applications")
     .select("insurance_type,form_data,updated_at")
-    .eq("agent_id", application.agent_id).eq("customer_email", email)
+    .eq("agent_id", application.agent_id).ilike("customer_email", email)
     .neq("id", application.id).is("archived_at", null)
     .order("updated_at", { ascending: false }).limit(10);
   if (error) { console.error("shared profile lookup failed", error.code); return {}; }
