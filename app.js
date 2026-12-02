@@ -820,25 +820,14 @@
 
   // Customer-approved company profile reuse. Only non-sensitive business fields
   // are stored locally, and only after the customer explicitly saves them.
-  const SHARED_PROFILE_KEY = "generali_oneform_shared_company_profile_v1";
   const sharedProfileFields = {
     PI: { companyName: "companyName", registrationNo: "businessRegistrationNo", address: "headOfficeAddress" },
     PL: { companyName: "proposerName", address: "postalAddress", postcode: "postcode" },
     GPA: { companyName: "companyName", registrationNo: "companyRegistrationNo", address: "companyAddress", postcode: "postcode", email: "email", natureOfBusiness: "natureOfBusiness" },
   };
-  const sharedProfileStorageKey = () => {
-    const email = String(customerState?.customerEmail || "").trim().toLowerCase();
-    return email ? SHARED_PROFILE_KEY + ":" + email : "";
-  };
   const readSharedProfile = () => {
-    const remote = customerState?.sharedProfile;
-    if (remote && typeof remote === "object" && !Array.isArray(remote)) return remote;
-    const key = sharedProfileStorageKey();
-    if (!key) return null;
-    try {
-      const value = JSON.parse(localStorage.getItem(key) || "null");
-      return value && typeof value === "object" && !Array.isArray(value) ? value : null;
-    } catch (_) { return null; }
+    const value = customerState?.sharedProfile;
+    return value && typeof value === "object" && !Array.isArray(value) ? value : null;
   };
   const applySharedProfile = () => {
     if (!customerState || customerState.sharedProfileApplied) return false;
@@ -858,24 +847,6 @@
     });
     return applied;
   };
-  const saveSharedProfile = () => {
-    const key = sharedProfileStorageKey();
-    if (!customerState || !key) return false;
-    const mapping = sharedProfileFields[customerState.formType] || {};
-    const saved = readSharedProfile() || {};
-    let count = 0;
-    Object.entries(mapping).forEach(([profileKey, fieldId]) => {
-      const value = customerState.formData[fieldId];
-      if (typeof value === "string") {
-        saved[profileKey] = value.trim();
-        if (value.trim()) count++;
-      }
-    });
-    if (!count) return false;
-    localStorage.setItem(key, JSON.stringify(saved));
-    return true;
-  };
-
   const renderCustomerForm = () => {
     const schema = schemas[customerState?.formType];
     if (!schema) return notify("Definisi borang tidak ditemui. Sila hubungi HQ.");
