@@ -48,7 +48,7 @@ assert.ok(app.includes('PI: { companyName: "companyName"') && app.includes('PL: 
 assert.ok(app.includes("const applySharedProfile = () =>"));
 assert.ok(portal.includes("const buildSharedProfile = async"));
 assert.ok(portal.includes("sharedProfile,"));
-assert.ok(portal.includes(".ilike(\"customer_email\", email)"));
+assert.ok(portal.includes(".ilike(\"customer_email\", emailPattern)"));
 assert.ok(app.includes("sharedProfile: result.sharedProfile || {}"));
 assert.ok(app.includes("pada peranti lain"));
 assert.ok(app.includes("emailInput.required = true"));
