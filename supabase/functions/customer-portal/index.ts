@@ -41,9 +41,6 @@ const buildSharedProfile = async (admin: any, application: any) => {
   const emailPattern = email.replace(/[\\%_]/g, "\\$&");
   let previousQuery = admin.from("applications")
     .select("insurance_type,form_data,updated_at")
-    .ilike("customer_email", email)");
-  let previousQuery = admin.from("applications")
-    .select("insurance_type,form_data,updated_at")
     .ilike("customer_email", emailPattern)
     .neq("id", application.id).is("archived_at", null);
   if (owner?.role !== "admin") previousQuery = previousQuery.eq("agent_id", application.agent_id);
