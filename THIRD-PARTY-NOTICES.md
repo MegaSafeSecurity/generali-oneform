@@ -16,7 +16,7 @@ The background-removal model and runtime are self-hosted in this repository. No 
 
 - Project: [Microsoft ONNX Runtime](https://github.com/microsoft/onnxruntime)
 - Version: 1.26.0.
-- Local files: `assets/onnxruntime/ort.min.mjs`, `assets/onnxruntime/ort-wasm-simd-threaded.mjs`, `assets/onnxruntime/ort-wasm-simd-threaded.wasm`.
+- Local files: `assets/onnxruntime/ort.wasm.min.mjs`, `assets/onnxruntime/ort-wasm-simd-threaded.mjs`, `assets/onnxruntime/ort-wasm-simd-threaded.wasm`.
 - License: MIT License.
 
 The model and runtime are served by this website from the same origin. Model bytes are SHA-256 verified and cached in the user's browser. Customer images are processed locally on the device and are not sent to an AI provider.
