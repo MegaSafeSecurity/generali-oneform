@@ -25,6 +25,8 @@ assert(finalizer.includes('witnessDate",494,427.66'));
 assert(finalizer.includes('const PDF_RENDER_VERSION = "8"'));
 assert(finalizer.includes('const normalizeInsuredPersonCells = (values: string[]) => {'));
 assert(finalizer.includes('normalizeInsuredPersonCells(row.split("|").map((v) => v.trim()))'));
+assert(finalizer.includes('Array.isArray(data.insuredPersons)'));
+assert(finalizer.includes('person?.nricPassport') && finalizer.includes('person?.additionalBenefits'));
 assert(finalizer.includes('drawImageInBox(p3,signatureImage,215,440,195,38)'));
 assert(finalizer.includes('drawImageInBox(p3,stampImage,430,510,125,60)'));
 assert(rendererHarness.includes('normalizeInsuredPersonCells(row.split("|").map((v) => v.trim()))'));
