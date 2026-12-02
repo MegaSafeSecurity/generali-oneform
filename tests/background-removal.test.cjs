@@ -10,7 +10,7 @@ const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"))
 const notices = fs.readFileSync(path.join(root, "THIRD-PARTY-NOTICES.md"), "utf8");
 
 assert.ok(!/remove\.bg/i.test(html + app), "No external remove.bg links remain.");
-assert.ok(app.includes("import(\"./background-removal.js?v=20261202b\")"), "Background-removal module is lazy-loaded when needed.");
+assert.ok(app.includes("import(\"./background-removal.js?v=20261202c\")"), "Background-removal module is lazy-loaded when needed.");
 assert.ok(!/huggingface\.co|cdn\.jsdelivr\.net/.test(html), "The deployed AI path must not depend on third-party model/runtime CDNs.");
 assert.ok(html.includes("worker-src 'self'"), "CSP permits the same-origin inference worker.");
 assert.ok(worker.includes("IS-Net") || worker.includes("ISNET"), "Worker identifies the selected model.");
