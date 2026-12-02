@@ -80,6 +80,7 @@
     const pack = languagePack[currentLanguage];
     document.documentElement.lang = currentLanguage === "en" ? "en" : "ms";
     document.querySelectorAll("[data-i18n]").forEach((element) => {
+      if (element.id === "supportFileList" && element.childElementCount > 0) return;
       const value = pack[element.dataset.i18n];
       if (value !== undefined) {
         if (element.dataset.i18n === "headline") element.innerHTML = value;
