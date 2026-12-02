@@ -1,59 +1,69 @@
-# Generali OneForm — Supabase backend repair branch
+# Generali OneForm
 
-## Identiti dan fail asal
-- Nama produk: Generali Insurance Malaysia Berhad / Generali OneForm.
-- UI, logo, styles, liquid navigation dan struktur borang asal dikekalkan.
-- PDF asal dikekalkan tanpa perubahan:
-  - \`PI-Security-Guards-02-2025.pdf\` — 6 halaman
-  - \`Public-Liability-02-2025.pdf\` — 5 halaman
-  - \`Biz-PA-Proposal-12-2025.pdf\` — 7 halaman
+Portal permohonan insurans Generali untuk Customer, Agent dan HQ.
 
-## Perubahan dalam branch ini
-- \`app.js\`: aliran Supabase Auth e-mel/kata laluan, Google OAuth redirect, pemulihan kata laluan, sesi tab, semakan profil/kelulusan, paparan dashboard dan senarai permohonan.
-- \`config.js\`: tempat konfigurasi URL projek dan public anon/publishable key. Isi nilai sebenar sebelum deploy.
-- \`supabase/migrations/202611270002_security_hardening.sql\`: profil baharu sentiasa agent tidak aktif; polisi draft lebih ketat; sekatan perubahan medan dilindungi; akses fail berdasarkan pemilikan permohonan; bucket Storage private.
-- \`index.html\`: muatkan config.js dan benarkan sambungan ke projek Supabase yang ditetapkan.
-- \`SECURITY-TESTS.md\`: senarai ujian negatif/positif sebelum produksi.
+## Struktur projek
 
-## Perkara yang masih BELUM siap
-Branch ini bukan sistem permohonan produksi penuh. Fungsi berikut sengaja kekal dinyahaktifkan:
-1. Customer secure-link token creation, anonymous customer form access, expiry dan one-time submit.
-2. Pemetaan semua medan PI, PL dan Biz PA ke PDF rasmi dan PDF overlay/flatten final.
-3. Upload metadata lengkap, scan fail, penyimpanan PDF akhir dan signed download.
-4. Gmail API delivery, OAuth refresh, attachment, retry, idempotency dan status e-mel.
-5. Paparan/kelulusan ejen di HQ, MFA dan audit log.
-6. End-to-end security tests dan deployment production.
+- `index.html` — paparan portal, login, borang, semakan dan upload.
+- `app.js` — aliran aplikasi, Supabase Auth, dashboard, pautan Customer dan operasi Agent/HQ.
+- `styles.css` — gaya responsif untuk desktop dan telefon.
+- `liquid-nav.js` — navigasi portal.
+- `form-schemas.js` — medan PI, PL dan GPA.
+- `form-translations.js` — terjemahan Bahasa Melayu dan English.
+- `biz-pa-plans.js` — pilihan pelan Biz PA.
+- `supabase/functions/` — Customer Portal, PDF finalizer dan email notification.
+- `supabase/migrations/` — perubahan skema yang dijejak dalam repository.
+- `templates/` — PDF rasmi asal PI, PL dan Biz PA.
 
-Jangan gunakan untuk menerima data pelanggan sebenar sehingga perkara ini disiapkan dan disahkan.
+## Aliran semasa
 
-## Konfigurasi frontend
-1. Buka \`config.js\`.
-2. Kekalkan URL projek: \`https://xaidyjflzrnzomjsxhfu.supabase.co\`.
-3. Gantikan \`PASTE_PUBLIC_ANON_OR_PUBLISHABLE_KEY_HERE\` dengan **public anon/publishable key** dari Supabase Project Settings → API Keys.
-4. Jangan sekali-kali letak \`service_role\`, Google client secret atau Gmail refresh token di sini.
-5. Commit/deploy \`config.js\`. Public anon key memang boleh dilihat di browser; keselamatan bergantung pada RLS.
+- Customer boleh mengisi PI, PL atau GPA melalui pautan yang dikeluarkan oleh Agent/HQ.
+- Maklumat syarikat yang sama boleh diisi semula secara automatik antara borang dan masih boleh disunting.
+- Customer boleh membuka semula pautan yang masih sah untuk membetulkan permohonan selepas dihantar.
+- Agent/HQ boleh menyemak, mengedit, menyimpan dan menghantar pautan pembetulan kepada Customer untuk tandatangan/cop.
+- Fail tandatangan, cop dan dokumen sokongan mempunyai had 4MB setiap fail.
+- PDF dijana menggunakan template rasmi. Semakan visual akhir bagi kedudukan tandatangan/cop masih perlu dibuat pada setiap jenis borang sebelum pengeluaran dokumen kepada pelanggan.
+- Pembuangan latar belakang automatik belum diaktifkan. Pautan remove.bg dan arahan manual sudah dibuang daripada borang.
 
-## Supabase deployment
-1. Pastikan migration asal \`202611270001_initial_schema.sql\` telah dijalankan.
-2. Jalankan migration tambahan \`202611270002_security_hardening.sql\`.
-3. Semak hasil migration dan RLS di Supabase SQL Editor.
-4. Aktifkan Email provider; tetapkan Site URL dan Redirect URLs kepada domain GitHub Pages/Render yang benar-benar digunakan.
-5. Jika Google Sign-In digunakan, konfigurasi Google provider di Supabase Auth. Ini berasingan daripada Gmail API send-mail OAuth.
-6. Tetapkan akaun HQ melalui proses pentadbir dipercayai sahaja. Jangan benarkan signup awam memilih role atau status aktif.
-7. Uji dua akaun ejen dan satu akaun HQ seperti dalam \`SECURITY-TESTS.md\`.
+## Konfigurasi dan keselamatan
 
-## Satu mailbox untuk HQ dan Agent
-Gunakan alamat Gmail yang sama sebagai mailbox penghantaran/penerimaan HQ dan Agent jika itu keputusan operasi. Walau bagaimanapun, role \`agent\` dan \`hq_admin\` mesti kekal pada akaun pengguna berasingan dan ditetapkan oleh pentadbir. Jangan berkongsi kata laluan akaun ejen/HQ.
+- `config.js` mengandungi URL Supabase dan public/publishable key sahaja. Key ini memang digunakan oleh browser.
+- Jangan masukkan Supabase service-role key, Gmail refresh token, Google client secret atau apa-apa secret ke dalam fail frontend atau repository.
+- Role Agent dan HQ ditetapkan oleh pentadbir; pendaftaran awam tidak sepatutnya boleh memilih role atau mengaktifkan akaun sendiri.
+- Storage dokumen perlu kekal private dan akses mesti disahkan melalui polisi serta Edge Functions.
+- Sebelum penggunaan pelanggan sebenar, pemilik proses perlu mengesahkan notis privasi, tempoh simpanan dokumen, audit trail, backup, kawalan akses dan kelulusan Generali.
 
-Gmail API send-mail memerlukan OAuth server-side dan secret disimpan dalam Supabase Edge Function secrets. Google Sign-In hanya mengesahkan identiti pengguna; ia tidak secara automatik memberi kebenaran menghantar e-mel.
+## Supabase
+
+Projek menggunakan Supabase Auth, Postgres, Storage dan Edge Functions. Fungsi aktif:
+
+- `customer-portal`
+- `application-finalize`
+- `email-notify`
+
+Semak senarai migration sebenar di Supabase sebelum menjalankan sebarang migration. Jangan jalankan fail migration scaffold lama yang tidak wujud dalam folder `supabase/migrations/` repository ini. Jangan ubah secrets produksi semasa audit kod.
+
+## Ujian
+
+Jalankan dari root projek:
+
+```bash
+npm test
+npm run test:smoke
+```
+
+GitHub Actions turut menjalankan pemeriksaan sintaks, ujian regresi dan `deno check` untuk ketiga-tiga Edge Functions.
 
 ## Hosting
-GitHub Pages atau Render Static boleh host frontend. Render static hosting bukan backend. Backend aplikasi hendaklah menggunakan Supabase Auth, Postgres, Storage dan Edge Functions. Pastikan Publish Directory Render ialah \`.\` jika deploy dari root repository.
 
-## Nota keselamatan dan privasi
-Borang mengandungi data peribadi dan perniagaan. Sebelum penggunaan sebenar, dapatkan kelulusan pemilik proses/IT Generali, semak notis privasi/retention, backup, audit log, kawalan akses, pemprosesan fail dan keperluan pematuhan. Jangan masukkan data pelanggan sebenar semasa ujian.\r\n\r\n## Kemas kini aliran Customer / Agent / HQ (1 Disember 2026)\r\n- Agent dan HQ boleh membuka Edit untuk rekod yang belum ditutup, menyimpan perubahan dan menggunakan butang **Simpan & Hantar kepada Customer untuk Tandatangan dan Cop**.\r\n- Pautan Customer baharu boleh dihantar melalui Gmail API apabila OAuth tersedia; jika belum tersedia, portal membuka draf e-mel atau WhatsApp untuk penghantaran manual.\r\n- Customer boleh membuka semula pautan sah untuk membetulkan borang selepas submit. Pautan lama dibatalkan apabila Agent/HQ mengeluarkan pautan pembetulan baharu.\r\n- Muat naik tandatangan, cop dan dokumen kekal maksimum 4MB setiap fail.\r\n- PDF finalizer memilih tandatangan/cop yang paling terkini dan mengekalkan halaman template asal.\r\n- Pautan remove.bg dan arahan pemprosesan manual telah dibuang. Pemprosesan latar belakang automatik masih dalam penilaian; jangan anggap ia aktif sehingga ujian browser mengesahkannya.\r\n- Migration archive/idempotency telah diaplikasikan pada projek Supabase sedia ada; Edge Functions customer-portal, email-notify dan application-finalize telah dikemas kini. Tiada Preview Branch diwujudkan.
+Frontend statik diterbitkan melalui GitHub Pages:
 
+https://megasafesecurity.github.io/generali-oneform/
 
-## Operasi dan pembaikan terkini
+Backend kekal di Supabase. Selepas perubahan frontend, tunggu GitHub Pages selesai deploy dan muat semula browser dengan `Ctrl + F5`.
 
-Rujuk [OPERATIONS.md](./OPERATIONS.md) untuk akaun HQ/ejen yang telah diaktifkan, aliran pautan pelanggan, PDF akhir, penghantaran e-mel Gmail, deployment Edge Functions dan arahan ujian. Jangan jalankan migrasi scaffold lama yang telah diarkibkan daripada folder migrasi aktif.
+## Nota operasi
+
+- Jangan gunakan data pelanggan sebenar untuk ujian.
+- Jangan padam indeks pangkalan data hanya kerana ia dilaporkan belum digunakan; sahkan dahulu corak query dan penggunaan produksi.
+- Jangan anggap ujian endpoint negatif sebagai pengesahan penuh aliran pengguna. Ujian Customer, Agent dan HQ sebenar masih perlu dibuat dengan akaun ujian yang dibenarkan.
