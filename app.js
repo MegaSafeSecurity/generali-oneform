@@ -24,7 +24,20 @@
       stampHelp: "Muat naik cop rasmi syarikat dalam format PNG/JPG.", uploadStamp: "Muat naik cop syarikat",
       confirm: "Saya mengesahkan maklumat yang diberikan adalah tepat dan telah membaca notis serta persetujuan yang berkenaan dalam borang asal.",
       downloadPdf: "Muat turun PDF lengkap", submit: "Hantar permohonan", received: "Permohonan diterima",
-      doneText: "Permohonan anda telah diterima.", navHome: "Utama", footer: "Portal permohonan insurans"
+      doneText: "Permohonan anda telah diterima.", navHome: "Utama", footer: "Portal permohonan insurans",
+      skip: "Langkau ke kandungan", brandSub: "PORTAL EJEN INSURANS", inviteHq: "＋ Jemput HQ",
+      application: "PERMOHONAN", applicationStep: "Sila isi maklumat seperti dalam dokumen rasmi.",
+      draw: "Lukis", upload: "Muat naik", supportTitle: "Dokumen syarikat & rekod insurans terdahulu",
+      supportDesc: "Lampirkan dokumen untuk rujukan HQ dan ejen. Financial Statements dan Financial Reports adalah pilihan sahaja (tidak wajib). Semua fail disimpan secara peribadi.",
+      documentCategory: "Kategori dokumen", priorPolicy: "Polisi insurans terdahulu / pembaharuan / jadual",
+      companyProfile: "Profil syarikat", kdnLicense: "Lesen KDN", ssm: "Dokumen SSM",
+      pikkm: "Keahlian PIKM / PPKKM", financialStatement: "Penyata kewangan (Pilihan)",
+      financialReport: "Laporan kewangan / akaun pengurusan (Pilihan)", otherDoc: "Dokumen lain",
+      chooseAttach: "Pilih dan lampirkan dokumen", noDocs: "Belum ada dokumen dilampirkan.",
+      fileLimit: "PDF / JPG / PNG · Maksimum 4MB setiap fail", stampLimit: "PNG / JPG · Maksimum 4MB",
+      originalPdfAria: "Muat turun PDF asal", formTypeAria: "Jenis borang",
+      skipContent: "Langkau ke kandungan utama", finalReview: "SEMAKAN AKHIR",
+      applicationReceived: "PERMOHONAN DITERIMA", maxSupport: "Maksimum 12 dokumen bagi satu permohonan."
     },
     en: {
       eyebrow: "CUSTOMER APPLICATION PORTAL", headline: "Insurance forms,<br><em>made easier.</em>",
@@ -45,7 +58,20 @@
       stampHelp: "Upload the official company stamp in PNG/JPG format.", uploadStamp: "Upload company stamp",
       confirm: "I confirm that the information provided is accurate and that I have read the notices and declarations in the original form.",
       downloadPdf: "Download completed PDF", submit: "Submit application", received: "Application received",
-      doneText: "Your application has been received.", navHome: "Home", footer: "Insurance application portal"
+      doneText: "Your application has been received.", navHome: "Home", footer: "Insurance application portal",
+      skip: "Skip to content", brandSub: "INSURANCE AGENT PORTAL", inviteHq: "＋ Invite HQ",
+      application: "APPLICATION", applicationStep: "Please enter the information as shown in the official document.",
+      draw: "Draw", upload: "Upload", supportTitle: "Company documents & previous insurance records",
+      supportDesc: "Attach documents for HQ and agent reference. Financial Statements and Financial Reports are optional. All files are stored privately.",
+      documentCategory: "Document category", priorPolicy: "Previous insurance policy / renewal / schedule",
+      companyProfile: "Company profile", kdnLicense: "KDN licence", ssm: "SSM document",
+      pikkm: "PIKKM / PPKKM membership", financialStatement: "Financial statements (Optional)",
+      financialReport: "Financial reports / management accounts (Optional)", otherDoc: "Other document",
+      chooseAttach: "Choose and attach documents", noDocs: "No documents attached yet.",
+      fileLimit: "PDF / JPG / PNG · Maximum 4MB per file", stampLimit: "PNG / JPG · Maximum 4MB",
+      originalPdfAria: "Download original PDF", formTypeAria: "Form type",
+      skipContent: "Skip to main content", finalReview: "FINAL REVIEW",
+      applicationReceived: "APPLICATION RECEIVED", maxSupport: "Maximum 12 documents per application."
     }
   };
   let currentLanguage = "ms";
@@ -59,6 +85,10 @@
         if (element.dataset.i18n === "headline") element.innerHTML = value;
         else element.textContent = value;
       }
+    });
+    document.querySelectorAll("[data-i18n-aria]").forEach((element) => {
+      const value = pack[element.dataset.i18nAria];
+      if (value !== undefined) element.setAttribute("aria-label", value);
     });
     const button = $("langBtn");
     if (button) { button.textContent = currentLanguage === "ms" ? "EN" : "BM"; button.setAttribute("aria-label", currentLanguage === "ms" ? "Switch to English" : "Tukar ke Bahasa Melayu"); }
@@ -162,8 +192,8 @@
     authMode = mode;
     $("tabLogin")?.setAttribute("aria-selected", String(mode === "login"));
     $("tabSignup")?.setAttribute("aria-selected", String(mode === "signup"));
-    $("authTitle")?.replaceChildren(document.createTextNode(mode === "login" ? "Selamat kembali" : "Daftar akaun ejen"));
-    $("authSubmit")?.replaceChildren(document.createTextNode(mode === "login" ? "Log masuk" : "Daftar akaun"));
+    $("authTitle")?.replaceChildren(document.createTextNode(mode === "login" ? formText("Selamat kembali", "Welcome back") : formText("Daftar akaun ejen", "Register agent account")));
+    $("authSubmit")?.replaceChildren(document.createTextNode(mode === "login" ? formText("Log masuk", "Sign in") : formText("Daftar akaun", "Create account")));
     $("nameField")?.classList.toggle("hidden", mode !== "signup");
     $("authPass")?.setAttribute("autocomplete", mode === "login" ? "current-password" : "new-password");
     authMessage("");
@@ -179,7 +209,7 @@
   };
 
   const loadStaffDocuments = async (applicationId, host) => {
-    host.textContent = "Memuatkan dokumen secara selamat...";
+    host.textContent = formText("Memuatkan dokumen secara selamat...", "Loading documents securely...");
     try {
       const result = await customerPortalRequest({ action: "staff_documents", applicationId }, session.access_token);
       if (!result.documents.length) { host.textContent = "Tiada dokumen dilampirkan."; return; }
@@ -366,7 +396,7 @@
     const host = $("appList");
     if (!host) return;
     const rows = await api("/rest/v1/profiles?select=id,full_name,role,is_active,created_at&order=full_name.asc");
-    if (!rows.length) { host.textContent = "Tiada akaun ejen."; return; }
+    if (!rows.length) { host.textContent = formText("Tiada akaun ejen.", "No agent accounts found."); return; }
     host.innerHTML = rows.map((row) =>
       '<article class="agent-row"><b>' + safeText(row.full_name || "Tanpa nama") + '</b>' +
       '<span>' + safeText(row.role) + '</span>' +
@@ -476,7 +506,7 @@
         share.className = "secondary file-btn";
         share.target = "_blank";
         share.rel = "noopener noreferrer";
-        share.textContent = "Kongsi WhatsApp";
+        share.textContent = formText("Kongsi WhatsApp", "Share on WhatsApp");
         $("linkResult").appendChild(share);
       }
       share.href = "https://wa.me/?text=" + encodeURIComponent("Sila lengkapkan borang Generali OneForm " + result.referenceNo + ": " + url);
@@ -1025,7 +1055,7 @@
         await uploadCustomerFile(originalFile, documentType);
         state.displayFile = originalFile;
         state.processed = false;
-        caption.textContent = "Imej asal digunakan dan berjaya dimuat naik.";
+        caption.textContent = formText("Imej asal digunakan dan berjaya dimuat naik.", "Original image used and uploaded successfully.");
         button.remove();
         if (documentType === "applicant_signature") {
           signatureUploaded = true;
@@ -1048,14 +1078,14 @@
     if (backgroundPreviewUrls[documentType]) URL.revokeObjectURL(backgroundPreviewUrls[documentType]);
     delete backgroundPreviewUrls[documentType];
     delete backgroundUploadState[documentType];
-    if (host) host.textContent = "AI sedang menyediakan imej...";
+    if (host) host.textContent = formText("AI sedang menyediakan imej...", "AI is preparing the image...");
     try {
       const processor = await ensureBackgroundRemoval();
       const result = await processor.process(file, (progress) => {
         if (!host) return;
         if (progress.status === "downloading") host.textContent = "Muat turun model AI kali pertama: " + Math.round(progress.progress || 0) + "%";
         else if (progress.status === "cached") host.textContent = "Model AI telah dicache. Sedang memproses imej...";
-        else host.textContent = "AI sedang membuang latar belakang...";
+        else host.textContent = formText("AI sedang membuang latar belakang...", "AI is removing the background...");
       });
       await uploadCustomerFile(result.file, documentType);
       showBackgroundPreview(documentType, file, result.file, true, "Latar belakang dibuang secara automatik · PNG lutsinar · " + Math.round(result.file.size / 1024) + " KB");
