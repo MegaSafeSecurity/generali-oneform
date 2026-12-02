@@ -464,7 +464,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const { data: application, error: appError } = await admin.from("applications")
-    .select("id,reference_no,insurance_type,form_data,status,customer_email,updated_at,archived_at")
+    .select("id,agent_id,reference_no,insurance_type,form_data,status,customer_email,updated_at,archived_at")
     .eq("id", link.application_id).maybeSingle();
   if (appError || !application) return json(404, { ok: false, code: "APPLICATION_NOT_FOUND" });
   if (application.archived_at) return json(410, { ok: false, code: "APPLICATION_ARCHIVED" });
