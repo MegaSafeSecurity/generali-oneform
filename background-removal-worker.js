@@ -1,11 +1,11 @@
 /* Generali OneForm — client-side IS-Net background removal.
    Apache-2.0 IS-Net Q8 model; MIT ONNX Runtime Web. No inference API, no per-image fee.
    Model bytes are verified by SHA-256 and cached in Cache Storage after first download. */
-const MODEL_URL = "https://huggingface.co/SacredNoir/isnet-general-use-onnx/resolve/main/isnet-general-use-q8.onnx";
+const MODEL_URL = new URL("./assets/models/isnet-general-use-q8.onnx", self.location.href).href;
 const MODEL_SHA256 = "feed6f32a5e707ca7e939576b2d891b23fb9eb4114749657a5efc64e8651e43a";
 const MODEL_CACHE = "generali-oneform-isnet-q8-v1";
 const ORT_VERSION = "1.26.0";
-const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
+const ORT_BASE = new URL("./assets/onnxruntime/", self.location.href).href;
 let ortPromise;
 let sessionPromise;
 
@@ -76,7 +76,7 @@ async function loadModelBytes() {
 
 async function getOrt() {
   if (!ortPromise) {
-    ortPromise = import(`https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/ort.min.mjs`).then((ort) => {
+    ortPromise = import("./assets/onnxruntime/ort.min.mjs").then((ort) => {
       ort.env.wasm.wasmPaths = ORT_BASE;
       ort.env.wasm.numThreads = 1;
       return ort;
