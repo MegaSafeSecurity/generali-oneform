@@ -37,7 +37,7 @@
       fileLimit: "PDF / JPG / PNG · Maksimum 4MB setiap fail", stampLimit: "PNG / JPG · Maksimum 4MB",
       originalPdfAria: "Muat turun PDF asal", formTypeAria: "Jenis borang",
       skipContent: "Langkau ke kandungan utama", finalReview: "SEMAKAN AKHIR",
-      applicationReceived: "PERMOHONAN DITERIMA", maxSupport: "Maksimum 12 dokumen bagi satu permohonan."
+      applicationReceived: "PERMOHONAN DITERIMA", saveSendCustomer: "Simpan & Hantar kepada Customer untuk Tandatangan dan Cop", pageTitle: "Generali OneForm | Portal Ejen", metaDescription: "Generali OneForm - portal ejen, HQ dan pelanggan untuk borang PI, PL dan Biz PA", maxSupport: "Maksimum 12 dokumen bagi satu permohonan."
     },
     en: {
       eyebrow: "CUSTOMER APPLICATION PORTAL", headline: "Insurance forms,<br><em>made easier.</em>",
@@ -71,7 +71,7 @@
       fileLimit: "PDF / JPG / PNG · Maximum 4MB per file", stampLimit: "PNG / JPG · Maximum 4MB",
       originalPdfAria: "Download original PDF", formTypeAria: "Form type",
       skipContent: "Skip to main content", finalReview: "FINAL REVIEW",
-      applicationReceived: "APPLICATION RECEIVED", maxSupport: "Maximum 12 documents per application."
+      applicationReceived: "APPLICATION RECEIVED", saveSendCustomer: "Save & Send to Customer for Signature and Stamp", pageTitle: "Generali OneForm | Agent Portal", metaDescription: "Generali OneForm - agent, HQ and customer portal for PI, PL and Biz PA forms", maxSupport: "Maximum 12 documents per application."
     }
   };
   let currentLanguage = "ms";
@@ -79,6 +79,9 @@
     currentLanguage = language === "en" ? "en" : "ms";
     const pack = languagePack[currentLanguage];
     document.documentElement.lang = currentLanguage === "en" ? "en" : "ms";
+    document.title = pack.pageTitle;
+    const description = document.querySelector('meta[name="description"]');
+    if (description) description.content = pack.metaDescription;
     document.querySelectorAll("[data-i18n]").forEach((element) => {
       if (element.id === "supportFileList" && element.childElementCount > 0) return;
       const value = pack[element.dataset.i18n];
