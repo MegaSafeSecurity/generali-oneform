@@ -28,6 +28,33 @@ const validPayload = (value: unknown) =>
   value !== null && typeof value === "object" && !Array.isArray(value)
   && JSON.stringify(value).length <= 200_000;
 
+
+const sharedProfileMaps: Record<string, Record<string, string>> = {
+  PI: { companyName: "companyName", registrationNo: "businessRegistrationNo", address: "headOfficeAddress" },
+  PL: { companyName: "proposerName", address: "postalAddress", postcode: "postcode" },
+  GPA: { companyName: "companyName", registrationNo: "companyRegistrationNo", address: "companyAddress", postcode: "postcode", email: "email", natureOfBusiness: "natureOfBusiness" },
+};
+const buildSharedProfile = async (admin: any, application: any) => {
+  const email = String(application.customer_email || "").trim().toLowerCase();
+  if (!email || !application.agent_id) return {};
+  const { data: previous, error } = await admin.from("applications")
+    .select("insurance_type,form_data,updated_at")
+    .eq("agent_id", application.agent_id).eq("customer_email", email)
+    .neq("id", application.id).is("archived_at", null)
+    .order("updated_at", { ascending: false }).limit(10);
+  if (error) { console.error("shared profile lookup failed", error.code); return {}; }
+  const shared: Record<string, string> = {};
+  for (const row of previous || []) {
+    const source = row.form_data && typeof row.form_data === "object" ? row.form_data : {};
+    const map = sharedProfileMaps[String(row.insurance_type)] || {};
+    for (const [key, field] of Object.entries(map)) {
+      const value = source[field];
+      if (!shared[key] && typeof value === "string" && value.trim()) shared[key] = value.trim();
+    }
+  }
+  return shared;
+};
+
 const cleanFileName = (value: string) =>
   value.normalize("NFKC").replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 90) || "upload";
 
@@ -170,9 +197,10 @@ Deno.serve(async (req: Request) => {
       if (!["draft", "needs_correction", "submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received"].includes(application.status)) {
         return json(409, { ok: false, code: "STAFF_EDIT_NOT_ALLOWED" });
       }
+      const sharedProfile = await buildSharedProfile(admin, application);
       return json(200, {
         ok: true, referenceNo: application.reference_no, formType: application.insurance_type,
-        formData: application.form_data || {}, customerEmail: application.customer_email || "",
+        formData: application.form_data || {}, sharedProfile, customerEmail: application.customer_email || "",
         status: application.status, updatedAt: application.updated_at,
       });
     }
@@ -445,11 +473,13 @@ Deno.serve(async (req: Request) => {
     const { data: docs } = await admin.from("application_documents")
       .select("id,document_type,original_filename,mime_type,byte_size,scan_status")
       .eq("application_id", application.id).order("created_at", { ascending: true });
+    const sharedProfile = await buildSharedProfile(admin, application);
     return json(200, {
       ok: true,
       referenceNo: application.reference_no,
       formType: application.insurance_type,
       formData: application.form_data || {},
+      sharedProfile,
       status: application.status,
       customerEmail: application.customer_email,
       updatedAt: application.updated_at,
