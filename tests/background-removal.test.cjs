@@ -11,9 +11,11 @@ const notices = fs.readFileSync(path.join(root, "THIRD-PARTY-NOTICES.md"), "utf8
 
 assert.ok(!/remove\.bg/i.test(html + app), "No external remove.bg links remain.");
 assert.ok(app.includes("import(\"./background-removal.js?v=20261202b\")"), "Background-removal module is lazy-loaded when needed.");
-assert.ok(html.includes("https://*.hf.co"), "CSP permits the Hugging Face model CDN.");
-assert.ok(html.includes("worker-src 'self' blob:"), "CSP permits the local inference worker.");
+assert.ok(!/huggingface\.co|cdn\.jsdelivr\.net/.test(html), "The deployed AI path must not depend on third-party model/runtime CDNs.");
+assert.ok(html.includes("worker-src 'self'"), "CSP permits the same-origin inference worker.");
 assert.ok(worker.includes("IS-Net") || worker.includes("ISNET"), "Worker identifies the selected model.");
+assert.ok(worker.includes("./assets/models/isnet-general-use-q8.onnx"), "Model is self-hosted in the repository.");
+assert.ok(worker.includes("./assets/onnxruntime/ort.min.mjs"), "ONNX Runtime is self-hosted in the repository.");
 assert.ok(worker.includes("feed6f32a5e707ca7e939576b2d891b23fb9eb4114749657a5efc64e8651e43a"), "Model integrity hash is pinned.");
 assert.ok(worker.includes("caches.open"), "Model is cached for repeat use.");
 assert.ok(bridge.includes("4 * 1024 * 1024"), "Processed PNG stays under the 4MB upload limit.");
