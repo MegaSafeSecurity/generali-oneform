@@ -946,6 +946,9 @@
 
   const processAndUploadImage = async (file, documentType) => {
     const host = backgroundPreviewHost(documentType);
+    if (backgroundPreviewUrls[documentType]) URL.revokeObjectURL(backgroundPreviewUrls[documentType]);
+    delete backgroundPreviewUrls[documentType];
+    delete backgroundUploadState[documentType];
     if (host) host.textContent = "AI sedang menyediakan imej...";
     if (!window.GeneraliBackgroundRemoval?.process) {
       showBackgroundPreview(documentType, file, file, false, "AI tidak tersedia. Anda boleh gunakan imej asal.");
