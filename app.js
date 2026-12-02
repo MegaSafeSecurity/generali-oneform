@@ -204,12 +204,12 @@
   };
 
   const staffDocumentLabels = {
-    applicant_signature: formText("Tandatangan pemohon", "Applicant signature"), company_stamp: formText("Cop syarikat", "Company stamp"),
-    supporting_document: formText("Dokumen sokongan", "Supporting document"), company_registration: formText("Dokumen pendaftaran syarikat", "Company registration document"),
-    prior_policy: formText("Polisi insurans terdahulu", "Previous insurance policy"), company_profile: "Company Profile",
-    kdn_license: formText("Lesen KDN", "KDN licence"), ssm_certificate: formText("Dokumen SSM", "SSM document"),
-    pikkm_membership: formText("Keahlian PIKM / PPKKM", "PIKKM / PPKKM membership"), financial_statement: formText("Penyata kewangan", "Financial statements"),
-    financial_report: formText("Laporan kewangan", "Financial reports"), other: formText("Dokumen lain", "Other document"), completed_form_pdf: formText("PDF borang lengkap", "Completed form PDF"),
+    applicant_signature: ["Tandatangan pemohon", "Applicant signature"], company_stamp: ["Cop syarikat", "Company stamp"],
+    supporting_document: ["Dokumen sokongan", "Supporting document"], company_registration: ["Dokumen pendaftaran syarikat", "Company registration document"],
+    prior_policy: ["Polisi insurans terdahulu", "Previous insurance policy"], company_profile: ["Profil syarikat", "Company Profile"],
+    kdn_license: ["Lesen KDN", "KDN licence"], ssm_certificate: ["Dokumen SSM", "SSM document"],
+    pikkm_membership: ["Keahlian PIKM / PPKKM", "PIKKM / PPKKM membership"], financial_statement: ["Penyata kewangan", "Financial statements"],
+    financial_report: ["Laporan kewangan", "Financial reports"], other: ["Dokumen lain", "Other document"], completed_form_pdf: ["PDF borang lengkap", "Completed form PDF"],
   };
 
   const loadStaffDocuments = async (applicationId, host) => {
@@ -222,7 +222,8 @@
         const item = document.createElement("div"); item.className = "staff-document-row";
         const meta = document.createElement("div"); meta.className = "staff-document-meta";
         const title = document.createElement("b");
-        title.textContent = staffDocumentLabels[doc.documentType] || doc.documentType;
+        const label = staffDocumentLabels[doc.documentType];
+        title.textContent = label ? label[currentLanguage === "en" ? 1 : 0] : doc.documentType;
         const detail = document.createElement("small");
         detail.textContent = doc.fileName + " · " + Math.max(1, Math.round(doc.byteSize / 1024)) + " KB · " +
           (doc.scanStatus === "clean" ? "Disemak" : "Menunggu semakan keselamatan");
