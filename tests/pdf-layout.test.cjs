@@ -1,6 +1,7 @@
 const fs=require('fs');const assert=require('assert');const vm=require('vm');
 const finalizer=fs.readFileSync('supabase/functions/application-finalize/index.ts','utf8');
 const portal=fs.readFileSync('supabase/functions/customer-portal/index.ts','utf8');
+const email=fs.readFileSync('supabase/functions/email-notify/index.ts','utf8');
 const rendererHarness=fs.readFileSync('scripts/_renderer-test.ts','utf8');
 assert(finalizer.includes('for (const character of Array.from(word))'));
 assert(finalizer.includes('const lines = wrapText(text, page.__font, 9, safeWidth)'));
@@ -64,4 +65,7 @@ assert(portal.includes('const PDF_RENDER_VERSION = "8"'));
 assert(portal.includes('apikey: anon') && portal.includes('x-oneform-internal": service'));
 assert(!portal.slice(portal.indexOf("const invokeFinalize"), portal.indexOf("Deno.serve")).includes('Authorization: "Bearer " + service'));
 assert(portal.includes('document.original_filename?.endsWith("-completed" + PDF_RENDER_SUFFIX + ".pdf")'));
+assert(email.includes('req.headers.get("x-oneform-internal")') && !email.includes('Authorization") || "") !== "Bearer " + service'));
+assert(finalizer.includes('"x-oneform-internal": service'));
+assert(portal.includes('"x-oneform-internal": service'));
 console.log('PASS: PDF layout, box-safe text, original form checkboxes, versioned regeneration, customer/staff recovery.');
