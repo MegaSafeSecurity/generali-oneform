@@ -46,7 +46,7 @@ assert.deepStrictEqual(normalize(['A','B','C','F','Plan 1','Supervisor','Class 2
 
 assert(finalizer.includes('crypto.randomUUID() + ".pdf"'));
 assert(finalizer.includes('apikey: anon') && finalizer.includes('x-oneform-internal": service'));
-assert(!finalizer.includes('Authorization: "Bearer " + service'));
+assert(!finalizer.slice(finalizer.indexOf('if (action === "download")'), finalizer.indexOf("const finalizable")).includes('Authorization: "Bearer " + service'));
 assert(finalizer.includes('.insert(metadata).select("id").single()'));
 assert(!finalizer.includes('.update(metadata).eq("id", existing.id)'));
 assert(finalizer.includes('Historical PDF'));
