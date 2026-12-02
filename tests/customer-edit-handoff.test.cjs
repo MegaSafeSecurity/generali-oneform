@@ -20,7 +20,7 @@ assert.ok(portal.includes('action: "customer_link"'));
 assert.ok(email.includes('body.action === "customer_link"'));
 assert.ok(email.includes("GMAIL_SEND_FAILED"));
 assert.ok(finalizer.includes('.order("created_at", { ascending: true })'));
-assert.ok(html.includes("remove.bg"));
+assert.ok(!html.includes("remove.bg"), "The upload flow must not send customers to an external background-removal site.");
 assert.ok(html.includes("saveAndSendCustomer"));
 assert.ok(portal.includes("const maxBytes = 4 * 1024 * 1024"));
 console.log("PASS: post-submit customer editing, Agent/HQ save-and-send, 4MB upload ceiling, email link handoff, and latest signature/stamp PDF selection.");
