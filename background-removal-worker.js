@@ -9,7 +9,7 @@ const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/di
 let ortPromise;
 let sessionPromise;
 
-function send(type, payload = {}) { self.postMessage({ type, ...payload }); }
+function send(type, payload = {}, transfer = []) { self.postMessage({ type, ...payload }, transfer); }
 
 async function sha256Hex(buffer) {
   const digest = await crypto.subtle.digest("SHA-256", buffer);
