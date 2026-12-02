@@ -558,8 +558,16 @@ const overlayOriginalForm = (
       drawImageInBox(p3,signatureImage,215,440,195,38);
       drawImageInBox(p3,stampImage,430,510,125,60);
     }
-    if (p7 && typeof data.insuredPersons === "string") {
-      const allRows = data.insuredPersons.split(/\r?\n/).filter(Boolean);
+    const insuredRows = Array.isArray(data.insuredPersons)
+      ? data.insuredPersons.map((person: any) => [
+          person?.name, person?.nricPassport, person?.dateOfBirth, person?.gender, person?.plan,
+          person?.occupation, person?.occupationClass, person?.nationality, person?.additionalBenefits, person?.premium,
+        ].map((value) => String(value ?? "").trim()).join("|")).filter((row) => row.replace(/\|/g, "").trim())
+      : typeof data.insuredPersons === "string"
+        ? data.insuredPersons.split(/\r?\n/).filter(Boolean)
+        : [];
+    if (p7 && insuredRows.length) {
+      const allRows = insuredRows;
       const rows = allRows.slice(0, 8);
       // Official table order: Name, NRIC, DOB, Gender, Plan, Occupation, Class, Nationality, Benefits, Premium.
       const columns = [
