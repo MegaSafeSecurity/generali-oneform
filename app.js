@@ -893,6 +893,19 @@
     return result.document;
   };
 
+  let backgroundModulePromise = null;
+  const ensureBackgroundRemoval = async () => {
+    if (window.GeneraliBackgroundRemoval?.process) return window.GeneraliBackgroundRemoval;
+    if (!backgroundModulePromise) {
+      backgroundModulePromise = import("./background-removal.js?v=20261202b")
+        .then(() => window.GeneraliBackgroundRemoval)
+        .catch((error) => { backgroundModulePromise = null; throw error; });
+    }
+    const processor = await backgroundModulePromise;
+    if (!processor?.process) throw new Error("Modul AI background remover tidak dapat dimulakan.");
+    return processor;
+  };
+
   const backgroundUploadState = { applicant_signature: null, company_stamp: null };
   const backgroundPreviewUrls = {};
   const backgroundPreviewHost = (documentType) => $(documentType === "applicant_signature" ? "signaturePreview" : "stampPreview");
@@ -950,12 +963,9 @@
     delete backgroundPreviewUrls[documentType];
     delete backgroundUploadState[documentType];
     if (host) host.textContent = "AI sedang menyediakan imej...";
-    if (!window.GeneraliBackgroundRemoval?.process) {
-      showBackgroundPreview(documentType, file, file, false, "AI tidak tersedia. Anda boleh gunakan imej asal.");
-      throw new Error("Pemproses AI tidak dapat dimulakan. Pilih 'Terus guna imej asal' untuk meneruskan.");
-    }
     try {
-      const result = await window.GeneraliBackgroundRemoval.process(file, (progress) => {
+      const processor = await ensureBackgroundRemoval();
+      const result = await processor.process(file, (progress) => {
         if (!host) return;
         if (progress.status === "downloading") host.textContent = "Muat turun model AI kali pertama: " + Math.round(progress.progress || 0) + "%";
         else if (progress.status === "cached") host.textContent = "Model AI telah dicache. Sedang memproses imej...";
