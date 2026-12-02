@@ -160,7 +160,7 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const api = async (path, options = {}, token) => {
-    if (!validConfig) throw new Error("Konfigurasi Supabase belum lengkap.");
+    if (!validConfig) throw new Error(formText("Konfigurasi Supabase belum lengkap.", "Supabase configuration is incomplete."));
     const headers = {
       apikey: cfg.supabaseAnonKey,
       ...(token || session?.access_token ? { Authorization: "Bearer " + (token || session.access_token) } : {}),
@@ -177,7 +177,7 @@
     return body;
   };
   const getSupabaseClient = () => {
-    if (!window.supabase?.createClient) throw new Error("Komponen Supabase Auth belum dimuatkan. Muat semula halaman.");
+    if (!window.supabase?.createClient) throw new Error(formText("Komponen Supabase Auth belum dimuatkan. Muat semula halaman.", "Supabase Auth has not loaded. Refresh the page."));
     if (!supabaseClient) {
       supabaseClient = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" }
@@ -204,19 +204,19 @@
   };
 
   const staffDocumentLabels = {
-    applicant_signature: "Tandatangan pemohon", company_stamp: "Cop syarikat",
-    supporting_document: "Dokumen sokongan", company_registration: "Dokumen pendaftaran syarikat",
-    prior_policy: "Polisi insurans terdahulu", company_profile: "Company Profile",
-    kdn_license: "Lesen KDN", ssm_certificate: "Dokumen SSM",
-    pikkm_membership: "Keahlian PIKM / PPKKM", financial_statement: "Financial Statements",
-    financial_report: "Financial Reports", other: "Dokumen lain", completed_form_pdf: "PDF borang lengkap",
+    applicant_signature: formText("Tandatangan pemohon", "Applicant signature"), company_stamp: formText("Cop syarikat", "Company stamp"),
+    supporting_document: formText("Dokumen sokongan", "Supporting document"), company_registration: formText("Dokumen pendaftaran syarikat", "Company registration document"),
+    prior_policy: formText("Polisi insurans terdahulu", "Previous insurance policy"), company_profile: "Company Profile",
+    kdn_license: formText("Lesen KDN", "KDN licence"), ssm_certificate: formText("Dokumen SSM", "SSM document"),
+    pikkm_membership: formText("Keahlian PIKM / PPKKM", "PIKKM / PPKKM membership"), financial_statement: formText("Penyata kewangan", "Financial statements"),
+    financial_report: formText("Laporan kewangan", "Financial reports"), other: formText("Dokumen lain", "Other document"), completed_form_pdf: formText("PDF borang lengkap", "Completed form PDF"),
   };
 
   const loadStaffDocuments = async (applicationId, host) => {
     host.textContent = formText("Memuatkan dokumen secara selamat...", "Loading documents securely...");
     try {
       const result = await customerPortalRequest({ action: "staff_documents", applicationId }, session.access_token);
-      if (!result.documents.length) { host.textContent = "Tiada dokumen dilampirkan."; return; }
+      if (!result.documents.length) { host.textContent = formText("Tiada dokumen dilampirkan.", "No documents attached."); return; }
       host.replaceChildren();
       result.documents.forEach((doc) => {
         const item = document.createElement("div"); item.className = "staff-document-row";
@@ -233,15 +233,15 @@
           const download = document.createElement("a"); download.href = doc.url; download.target = "_blank"; download.rel = "noopener"; download.download = doc.fileName; download.textContent = "Download";
           actions.append(open, download); item.appendChild(actions);
         } else {
-          const unavailable = document.createElement("small"); unavailable.textContent = "Pautan fail tidak tersedia."; item.appendChild(unavailable);
+          const unavailable = document.createElement("small"); unavailable.textContent = formText("Pautan fail tidak tersedia.", "File link is unavailable."); item.appendChild(unavailable);
         }
         host.appendChild(item);
       });
-    } catch (error) { host.textContent = "Dokumen tidak dapat dimuatkan: " + error.message; }
+    } catch (error) { host.textContent = formText("Dokumen tidak dapat dimuatkan: ", "Documents could not be loaded: ") + error.message; }
   };
 
   const inviteHqTeam = async () => {
-    if (!isHqProfile(profile)) return notify("Hanya HQ boleh menjemput akaun HQ.");
+    if (!isHqProfile(profile)) return notify(formText("Hanya HQ boleh menjemput akaun HQ.", "Only HQ can invite HQ accounts."));
     if (!window.confirm("Hantar jemputan HQ kepada Kevin Lim dan Cyndy Liew? Mereka akan menerima pautan untuk menetapkan kata laluan sendiri.")) return;
     const button = $("inviteHqTeam"); if (button) button.disabled = true;
     const outcomes = [];
@@ -413,16 +413,16 @@
     const rows = await api("/rest/v1/profiles?select=id,full_name,role,is_active&id=eq." + encodeURIComponent(session.user.id), {}, session.access_token);
     profile = rows[0] || null;
     if (!profile || !profile.is_active) {
-      $("pendingText").textContent = "Akaun anda telah didaftarkan tetapi belum diaktifkan oleh pentadbir HQ. Jika ini akaun yang baru diluluskan, log keluar dan log masuk semula.";
+      $("pendingText").textContent = formText("Akaun anda telah didaftarkan tetapi belum diaktifkan oleh pentadbir HQ. Jika ini akaun yang baru diluluskan, log keluar dan log masuk semula.", "Your account is registered but has not yet been activated by the HQ administrator. If it was just approved, sign out and sign in again.");
       showOnly("pendingView");
       return;
     }
-    $("dashName").textContent = (profile.full_name || session.user.email || "Pengguna") + " · " + (isHqProfile(profile) ? "HQ" : "Agent");
+    $("dashName").textContent = (profile.full_name || session.user.email || "Pengguna") + " · " + (isHqProfile(profile) ? "HQ" : formText("Ejen", "Agent"));
     $("hqTabs")?.classList.toggle("hidden", !isHqProfile(profile));
     showOnly("dashView");
     try { await loadApplications(); }
     catch (error) {
-      $("appList").textContent = "Log masuk berjaya, tetapi senarai permohonan belum dapat dimuatkan: " + error.message;
+      $("appList").textContent = formText("Log masuk berjaya, tetapi senarai permohonan belum dapat dimuatkan: ", "Sign-in succeeded, but the application list could not be loaded: ") + error.message;
       console.error("[Generali OneForm] applications:", error);
     }
   };
@@ -430,7 +430,7 @@
   const login = async (email, password) => {
     const { data, error } = await getSupabaseClient().auth.signInWithPassword({ email, password });
     if (error) throw error;
-    if (!data.session) throw new Error("Log masuk belum menghasilkan sesi.");
+    if (!data.session) throw new Error(formText("Log masuk belum menghasilkan sesi.", "Sign-in did not create a session."));
     saveSession(data.session);
     await loadProfile();
   };
@@ -444,7 +444,7 @@
       saveSession(data.session);
       await loadProfile();
     } else {
-      authMessage("Pendaftaran diterima. Sahkan alamat e-mel melalui pautan yang dihantar. Akaun ejen akan menunggu kelulusan HQ.");
+      authMessage(formText("Pendaftaran diterima. Sahkan alamat e-mel melalui pautan yang dihantar. Akaun ejen akan menunggu kelulusan HQ.", "Registration received. Verify your email using the link sent to you. Agent accounts require HQ approval."));
     }
   };
   const logout = async () => {
@@ -482,13 +482,13 @@
         PDF_GENERATION_FAILED: currentLanguage === "en" ? "The completed PDF could not be generated. Please try again or contact your agent." : "PDF lengkap belum berjaya dijana. Sila cuba lagi atau hubungi ejen anda.",
         PDF_LINK_FAILED: currentLanguage === "en" ? "The secure PDF link could not be created. Please try again." : "Pautan PDF selamat tidak dapat dibuat. Sila cuba lagi.",
       };
-      throw new Error(messages[result.code] || result.message || result.code || "Permintaan pelanggan gagal.");
+      throw new Error(messages[result.code] || result.message || result.code || formText("Permintaan pelanggan gagal.", "Customer request failed."));
     }
     return result;
   };
 
   const createCustomerLink = async () => {
-    if (!session?.access_token || !profile?.is_active) return notify("Sila log masuk semula.");
+    if (!session?.access_token || !profile?.is_active) return notify(formText("Sila log masuk semula.", "Please sign in again."));
     const button = $("createLink");
     if (button) button.disabled = true;
     try {
@@ -502,7 +502,7 @@
       const url = location.origin + location.pathname + "#customer=" + result.token;
       $("guestUrl").value = url;
       $("linkResult").classList.remove("hidden");
-      $("linkLabel").textContent = "Pautan selamat untuk rujukan " + result.referenceNo + " (sah sehingga " + new Date(result.expiresAt).toLocaleString("ms-MY") + ")";
+      $("linkLabel").textContent = formText("Pautan selamat untuk rujukan ", "Secure link for reference ") + result.referenceNo + formText(" (sah sehingga ", " (valid until ") + new Date(result.expiresAt).toLocaleString(currentLanguage === "en" ? "en-MY" : "ms-MY") + ")";
       let share = $("shareWhatsapp");
       if (!share) {
         share = document.createElement("a");
@@ -532,7 +532,7 @@
     customerState = { token, formType: null, formData: {}, customerEmail: "" };
     document.body.dataset.mode = "app";
     showOnly("custHomeView");
-    $("custTitle").textContent = "Memuatkan borang pelanggan…";
+    $("custTitle").textContent = formText("Memuatkan borang pelanggan…", "Loading customer form…");
     try {
       const result = await customerPortalRequest({ action: "load", token });
       customerState.formType = result.formType;
@@ -704,7 +704,7 @@
 
   const renderBizPaPlanSelector = (host) => {
     const calculator = window.GENERALI_BIZ_PA;
-    if (!calculator) throw new Error("Kalkulator Biz PA tidak dapat dimuat. Muat semula halaman.");
+    if (!calculator) throw new Error(formText("Kalkulator Biz PA tidak dapat dimuat. Muat semula halaman.", "Biz PA calculator could not load. Refresh the page."));
     const data = customerState.formData;
     const section = document.createElement("fieldset");
     section.className = "form-section bizpa-plan-section";
@@ -853,7 +853,7 @@
   };
   const renderCustomerForm = () => {
     const schema = schemas[customerState?.formType];
-    if (!schema) return notify("Definisi borang tidak ditemui. Sila hubungi HQ.");
+    if (!schema) return notify(formText("Definisi borang tidak ditemui. Sila hubungi HQ.", "Form definition not found. Please contact HQ."));
     const translatedTitle = formTitleLabel(customerState.formType, schema.title);
     const sharedProfileApplied = applySharedProfile();
     $("formTitle").textContent = translatedTitle;
@@ -971,7 +971,7 @@
     const limits = { applicant_signature: 4, company_stamp: 4, supporting_document: 4, company_registration: 4 };
     const max = (limits[documentType] || 4) * 1024 * 1024;
     if (file.size > max) throw new Error("Fail " + file.name + " melebihi had " + (max / 1024 / 1024) + "MB.");
-    if (!["image/png","image/jpeg","application/pdf"].includes(file.type)) throw new Error("Format fail tidak disokong: " + file.name);
+    if (!["image/png","image/jpeg","application/pdf"].includes(file.type)) throw new Error(formText("Format fail tidak disokong: ", "Unsupported file format: ") + file.name);
     const fileBase64 = await fileToDataUrl(file);
     const result = await customerPortalRequest({
       action: "upload",
@@ -993,7 +993,7 @@
         .catch((error) => { backgroundModulePromise = null; throw error; });
     }
     const processor = await backgroundModulePromise;
-    if (!processor?.process) throw new Error("Modul AI background remover tidak dapat dimulakan.");
+    if (!processor?.process) throw new Error(formText("Modul AI background remover tidak dapat dimulakan.", "The AI background-removal module could not start."));
     return processor;
   };
 
@@ -1025,7 +1025,7 @@
     button.textContent = processed ? "Gunakan imej asal" : "Terus guna imej asal";
     button.addEventListener("click", async () => {
       button.disabled = true;
-      button.textContent = "Memuat naik...";
+      button.textContent = formText("Memuat naik...", "Uploading...");
       try {
         await uploadCustomerFile(originalFile, documentType);
         state.displayFile = originalFile;
@@ -1038,10 +1038,10 @@
         } else {
           stampUploaded = true;
         }
-        notify("Imej asal berjaya dimuat naik.");
+        notify(formText("Imej asal berjaya dimuat naik.", "Original image uploaded successfully."));
       } catch (error) {
         button.disabled = false;
-        button.textContent = processed ? "Gunakan imej asal" : "Cuba muat naik imej asal";
+        button.textContent = processed ? formText("Gunakan imej asal", "Use original image") : formText("Cuba muat naik imej asal", "Try uploading the original image");
         notify(error.message);
       }
     });
@@ -1058,8 +1058,8 @@
       const processor = await ensureBackgroundRemoval();
       const result = await processor.process(file, (progress) => {
         if (!host) return;
-        if (progress.status === "downloading") host.textContent = "Muat turun model AI kali pertama: " + Math.round(progress.progress || 0) + "%";
-        else if (progress.status === "cached") host.textContent = "Model AI telah dicache. Sedang memproses imej...";
+        if (progress.status === "downloading") host.textContent = formText("Muat turun model AI kali pertama: ", "Downloading the AI model for the first time: ") + Math.round(progress.progress || 0) + "%";
+        else if (progress.status === "cached") host.textContent = formText("Model AI telah dicache. Sedang memproses imej...", "AI model cached. Processing image...");
         else host.textContent = formText("AI sedang membuang latar belakang...", "AI is removing the background...");
       });
       await uploadCustomerFile(result.file, documentType);
@@ -1070,7 +1070,7 @@
       } else {
         stampUploaded = true;
       }
-      notify(documentType === "company_stamp" ? "Latar belakang cop berjaya dibuang dan dimuat naik." : "Latar belakang tandatangan berjaya dibuang dan dimuat naik.");
+      notify(documentType === "company_stamp" ? formText("Latar belakang cop berjaya dibuang dan dimuat naik.", "Stamp background removed and uploaded successfully.") : formText("Latar belakang tandatangan berjaya dibuang dan dimuat naik.", "Signature background removed and uploaded successfully."));
     } catch (error) {
       if (!backgroundUploadState[documentType]) showBackgroundPreview(documentType, file, file, false, "AI tidak berjaya. Anda boleh gunakan imej asal.");
       else if (host && !host.querySelector("img")) showBackgroundPreview(documentType, file, file, false, "AI tidak berjaya. Anda boleh gunakan imej asal.");
@@ -1115,8 +1115,8 @@
         signatureUploaded = true;
       }
     }
-    if (!hasSignature && !signatureUploaded) throw new Error("Sila lukis atau muat naik tandatangan pemohon.");
-    if (!stampUploaded) throw new Error("Sila muat naik cop syarikat sebelum menghantar.");
+    if (!hasSignature && !signatureUploaded) throw new Error(formText("Sila lukis atau muat naik tandatangan pemohon.", "Please draw or upload the applicant signature."));
+    if (!stampUploaded) throw new Error(formText("Sila muat naik cop syarikat sebelum menghantar.", "Please upload the company stamp before submitting."));
   };
 
   const saveCustomer = async () => {
@@ -1169,13 +1169,13 @@
       await loadApplications();
       return;
     }
-    if (!$("confirmAccuracy")?.checked) throw new Error("Sila sahkan pengakuan sebelum menghantar.");
+    if (!$("confirmAccuracy")?.checked) throw new Error(formText("Sila sahkan pengakuan sebelum menghantar.", "Please confirm the declaration before submitting."));
     await uploadReviewFiles();
     const postSubmitEdit = ["submitted","under_review","approved_by_agent","email_queued","email_sent","delivery_failed","hq_acknowledged","hq_reference_received"].includes(customerState.status);
     if (postSubmitEdit) {
       await saveCustomer();
       $("referenceNo").textContent = customerState.referenceNo;
-      $("doneText").textContent = "Maklumat, tandatangan dan cop berjaya dikemas kini. PDF telah dijana semula jika servis PDF tersedia.";
+      $("doneText").textContent = formText("Maklumat, tandatangan dan cop berjaya dikemas kini. PDF telah dijana semula jika servis PDF tersedia.", "Details, signature and stamp updated. The PDF has been regenerated if the PDF service is available.");
       $("downloadPdfDone").classList.remove("hidden");
       showOnly("doneView");
       return;
@@ -1222,7 +1222,7 @@
     const description = params.get("error_description") || query.get("error_description");
     const code = params.get("error_code") || query.get("error_code");
     if (!description && !code) return false;
-    authMessage("Pengesahan Google tidak berjaya" + (code ? " (" + code + ")" : "") + ": " +
+    authMessage(formText("Pengesahan Google tidak berjaya", "Google authentication failed") + (code ? " (" + code + ")" : "") + ": " +
       String(description || "Sila semak konfigurasi OAuth dan Redirect URLs."), true);
     return true;
   };
@@ -1234,19 +1234,19 @@
     event.preventDefault(); authMessage("");
     const email = $("authEmail")?.value.trim();
     const password = $("authPass")?.value || "";
-    if (!email || password.length < 8) return authMessage("Masukkan e-mel sah dan kata laluan sekurang-kurangnya 8 aksara.", true);
+    if (!email || password.length < 8) return authMessage(formText("Masukkan e-mel sah dan kata laluan sekurang-kurangnya 8 aksara.", "Enter a valid email and a password of at least 8 characters."), true);
     const button = $("authSubmit"); if (button) button.disabled = true;
     try {
       if (authMode === "signup") {
         const name = $("authName")?.value.trim();
-        if (!name) throw new Error("Sila masukkan nama penuh.");
+        if (!name) throw new Error(formText("Sila masukkan nama penuh.", "Please enter your full name."));
         await signup(name, email, password);
       } else await login(email, password);
     } catch (error) { authMessage(error.message, true); }
     finally { if (button) button.disabled = false; }
   });
   $("googleBtn")?.addEventListener("click", async () => {
-    if (!validConfig) return authMessage("Konfigurasi Supabase belum lengkap.", true);
+    if (!validConfig) return authMessage(formText("Konfigurasi Supabase belum lengkap.", "Supabase configuration is incomplete."), true);
     try {
       const { error } = await getSupabaseClient().auth.signInWithOAuth({
         provider: "google",
@@ -1254,18 +1254,18 @@
       });
       if (error) throw error;
     } catch (error) {
-      authMessage("Google Sign-In belum berjaya: " + error.message + " Jika anda HQ, gunakan log masuk e-mel dan kata laluan.", true);
+      authMessage(formText("Google Sign-In belum berjaya: ", "Google Sign-In failed: ") + error.message + formText(" Jika anda HQ, gunakan log masuk e-mel dan kata laluan.", " If you are HQ, use email and password sign-in."), true);
     }
   });
   $("forgotBtn")?.addEventListener("click", async () => {
     const email = $("authEmail")?.value.trim();
-    if (!email) return authMessage("Masukkan e-mel anda dahulu.");
+    if (!email) return authMessage(formText("Masukkan e-mel anda dahulu.", "Enter your email address first."));
     try {
       const { error } = await getSupabaseClient().auth.resetPasswordForEmail(email, {
         redirectTo: cfg.appBaseUrl || (location.origin + location.pathname)
       });
       if (error) throw error;
-      authMessage("Jika akaun wujud, pautan tetapan semula kata laluan akan dihantar.");
+      authMessage(formText("Jika akaun wujud, pautan tetapan semula kata laluan akan dihantar.", "If the account exists, a password-reset link will be sent."));
     } catch (error) { authMessage(error.message, true); }
   });
   ["logoutBtn","pendingLogout"].forEach((id) => $(id)?.addEventListener("click", logout));
@@ -1276,17 +1276,17 @@
   $("copyLink")?.addEventListener("click", async () => {
     const value = $("guestUrl")?.value;
     if (!value) return;
-    try { await navigator.clipboard.writeText(value); notify("Pautan disalin."); }
-    catch (_) { $("guestUrl")?.select(); notify("Sila salin pautan secara manual."); }
+    try { await navigator.clipboard.writeText(value); notify(formText("Pautan disalin.", "Link copied.")); }
+    catch (_) { $("guestUrl")?.select(); notify(formText("Sila salin pautan secara manual.", "Please copy the link manually.")); }
   });
   $("inviteHqTeam")?.addEventListener("click", inviteHqTeam);
   $("tabApps")?.addEventListener("click", async () => {
     $("tabApps").setAttribute("aria-selected","true"); $("tabAgents")?.setAttribute("aria-selected","false");
-    $("listTitle").textContent = "Permohonan"; try { await loadApplications(); } catch (e) { notify(e.message); }
+    $("listTitle").textContent = formText("Permohonan", "Applications"); try { await loadApplications(); } catch (e) { notify(e.message); }
   });
   $("tabAgents")?.addEventListener("click", async () => {
     $("tabApps")?.setAttribute("aria-selected","false"); $("tabAgents").setAttribute("aria-selected","true");
-    $("listTitle").textContent = "Senarai Ejen"; try { await loadAgents(); } catch (e) { notify(e.message); }
+    $("listTitle").textContent = formText("Senarai Ejen", "Agent list"); try { await loadAgents(); } catch (e) { notify(e.message); }
   });
   $("tabArchived")?.addEventListener("click", async () => {
     $("listTitle").textContent = formText("Arkib Permohonan", "Archived Applications");
@@ -1327,7 +1327,7 @@
     finally { button.disabled = false; }
   });
   $("downloadPdfDone")?.addEventListener("click", downloadCustomerPdf);
-  $("downloadPdfReview")?.addEventListener("click", () => notify("PDF akhir dijana selepas permohonan dihantar."));
+  $("downloadPdfReview")?.addEventListener("click", () => notify(formText("PDF akhir dijana selepas permohonan dihantar.", "The final PDF is generated after the application is submitted.")));
   $("doneHome")?.addEventListener("click", () => {
     history.replaceState(null, "", location.pathname + location.search);
     customerState = null;
@@ -1352,7 +1352,7 @@
   });
   $("supportFiles")?.addEventListener("change", async (event) => {
     const files = Array.from(event.target.files || []);
-    if (files.length + uploadedSupport.length > 12) { notify("Maksimum 12 dokumen bagi satu permohonan."); event.target.value = ""; return; }
+    if (files.length + uploadedSupport.length > 12) { notify(formText("Maksimum 12 dokumen bagi satu permohonan.", "Maximum 12 documents per application.")); event.target.value = ""; return; }
     const documentType = $("supportDocType")?.value || "other";
     const labels = { prior_policy:"Polisi insurans terdahulu", company_profile:"Company Profile", kdn_license:"Lesen KDN", ssm_certificate:"Dokumen SSM", pikkm_membership:"Keahlian PIKM / PPKKM", financial_statement:"Financial Statements", financial_report:"Financial Reports", other:"Dokumen lain" };
     const host = $("supportFileList");
@@ -1391,7 +1391,7 @@
       const note = document.createElement("div");
       note.setAttribute("role","status");
       note.className = "config-warning";
-      note.textContent = "Konfigurasi Supabase belum lengkap. Pendaftaran dan permohonan tidak boleh digunakan.";
+      note.textContent = formText("Konfigurasi Supabase belum lengkap. Pendaftaran dan permohonan tidak boleh digunakan.", "Supabase configuration is incomplete. Registration and applications are unavailable.");
       $("main")?.prepend(note);
       showOnly("authView");
       return;
@@ -1416,7 +1416,7 @@
     } catch (error) {
       console.error("[Generali OneForm] auth initialization:", error);
       showOnly("authView");
-      authMessage("Sesi tidak dapat dipulihkan. " + error.message, true);
+      authMessage(formText("Sesi tidak dapat dipulihkan. ", "The session could not be restored. ") + error.message, true);
     }
   };
   setMode("login");
