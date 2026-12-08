@@ -17,7 +17,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "8";
+const PDF_RENDER_VERSION = "9";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -502,8 +502,10 @@ const overlayOriginalForm = (
       drawField(p3,data,"agentVerificationName",80,166.71,250,7,1);
       drawField(p3,data,"agentVerificationNric",80,147.11,250,7,1);
       drawField(p3,data,"agentVerificationDate",80,127.51,250,7,1);
-      drawImageInBox(p3,signatureImage,145,410,120,34);
-      drawImageInBox(p3,stampImage,380,360,110,55);
+      // Match the PL declaration page's signature and company-stamp boxes.
+      // Coordinates were checked against the user-supplied completed PL reference.
+      drawImageInBox(p3,signatureImage,96,181,70,66);
+      drawImageInBox(p3,stampImage,188,376,56,56);
     }
   } else if (formType === "GPA") {
     const p1 = page(1), p2 = page(2), p3 = page(3), p7 = page(7);
