@@ -17,7 +17,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "9";
+const PDF_RENDER_VERSION = "10";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -287,6 +287,19 @@ const drawField = (page: any, data: Record<string, unknown>, key: string, x: num
   });
 };
 
+// Used only where the official template prints a date-format hint inside the
+// writable cell. Clear that hint, not the surrounding form artwork or rules.
+const drawFieldCleared = (page: any, data: Record<string, unknown>, key: string,
+  x: number, y: number, maxWidth: number, clearX: number, clearY: number,
+  clearWidth: number, clearHeight: number, maxLines = 1) => {
+  if (!displayValue(data[key])) return;
+  page.drawRectangle({
+    x: clearX, y: clearY, width: clearWidth, height: clearHeight,
+    color: rgb(1, 1, 1), borderWidth: 0,
+  });
+  drawField(page, data, key, x, y, maxWidth, 9, maxLines);
+};
+
 const drawTableCell = (page: any, key: string, value: string, x: number, y: number, maxWidth: number) => {
   const full = String(value || "").trim();
   if (!full) return;
@@ -454,8 +467,8 @@ const overlayOriginalForm = (
       drawField(p1,data,"postalAddress",120,448,420,7,3);
       drawField(p1,data,"occupation",120,378,300,8,1);
       drawField(p1,data,"telephone",120,337,180,8,1);
-      drawField(p1,data,"insuranceFrom",260,297,100,8,1);
-      drawField(p1,data,"insuranceTo",390,297,100,8,1);
+      drawField(p1,data,"insuranceFrom",128,297,100,8,1);
+      drawField(p1,data,"insuranceTo",268,297,100,8,1);
       drawField(p1,data,"postcode",450,396,90,8,1);
       markYesNo(p1,data,"gstRegistrant",186,221,251);
       drawField(p1,data,"gstRegistrationNo",215,222,120,7,1);
@@ -466,22 +479,22 @@ const overlayOriginalForm = (
       if (purpose.includes("business")) p1.drawText("X",{x:263,y:183,size:9,font:(p1 as any).__bold});
     }
     if (p2) {
-      drawField(p2,data,"premisesDescription",220,787,330,7,3);
-      drawField(p2,data,"liftsCranes",220,739,330,7,2);
-      drawField(p2,data,"vehicles",220,700,330,7,2);
-      drawField(p2,data,"locomotives",220,662,330,7,2);
+      drawField(p2,data,"premisesDescription",45,772,500,7,3);
+      drawField(p2,data,"liftsCranes",65,724,470,7,2);
+      drawField(p2,data,"vehicles",65,686,470,7,2);
+      drawField(p2,data,"locomotives",65,648,470,7,2);
       markYesNo(p2,data,"premisesGoodRepair",518,552,624);
-      drawField(p2,data,"activitiesAway",220,605,330,7,2);
-      drawField(p2,data,"diggingDepth",220,566,330,7,1);
-      drawField(p2,data,"employeesAtPremises",260,509,70,7,1);
+      drawField(p2,data,"activitiesAway",65,590,470,7,2);
+      drawField(p2,data,"diggingDepth",65,551,470,7,1);
+      drawField(p2,data,"employeesAtPremises",130,509,70,7,1);
       drawField(p2,data,"payrollAtPremises",380,509,100,7,1);
-      drawField(p2,data,"employeesElsewhere",260,489,70,7,1);
+      drawField(p2,data,"employeesElsewhere",130,489,70,7,1);
       drawField(p2,data,"payrollElsewhere",380,489,100,7,1);
-      drawField(p2,data,"subcontractorNature",220,451,330,7,2);
-      drawField(p2,data,"subcontractorPayments",220,432,330,7,1);
-      drawField(p2,data,"radioactive",220,393,330,7,2);
-      drawField(p2,data,"explosives",220,355,330,7,2);
-      drawField(p2,data,"effluent",220,316,330,7,2);
+      drawField(p2,data,"subcontractorNature",65,436,470,7,2);
+      drawField(p2,data,"subcontractorPayments",65,417,470,7,1);
+      drawField(p2,data,"radioactive",65,378,470,7,2);
+      drawField(p2,data,"explosives",65,340,470,7,2);
+      drawField(p2,data,"effluent",65,301,470,7,2);
       markYesNo(p2,data,"currentlyInsured",518,552,278);
       drawField(p2,data,"currentInsurer",165,268,350,7,1);
       markYesNo(p2,data,"declinedInsurance",518,552,211);
@@ -518,7 +531,7 @@ const overlayOriginalForm = (
       drawField(p1,data,"telephone",390,72,150,8,1);
       drawField(p1,data,"email",90,51,190,8,1);
       drawField(p1,data,"natureOfBusiness",390,51,160,7,1);
-      drawField(p1,data,"proposalDate",515,739,60,8,1);
+      drawFieldCleared(p1,data,"proposalDate",515,739,60,510,736,58,14,1);
     }
     if (p2) {
       drawField(p2,data,"subsidiaries",60,495,470,7,3);
@@ -536,8 +549,8 @@ const overlayOriginalForm = (
       drawField(p2,data,"contactPerson2Name",150,721,140,7,1);
       drawField(p2,data,"contactPerson2Designation",355,721,160,7,1);
       drawField(p2,data,"contactPerson2Phone",355,679,160,7,1);
-      drawField(p2,data,"insuranceFrom",180,635,90,7,1);
-      drawField(p2,data,"insuranceTo",330,635,90,7,1);
+      drawFieldCleared(p2,data,"insuranceFrom",180,635,90,176,630,84,14,1);
+      drawFieldCleared(p2,data,"insuranceTo",330,635,90,326,630,84,14,1);
     }
     if (p3) {
       drawField(p3,data,"witnessName",90,500.33,260,7,1);
