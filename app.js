@@ -217,30 +217,8 @@
     host.textContent = formText("Memuatkan dokumen secara selamat...", "Loading documents securely...");
     try {
       const result = await customerPortalRequest({ action: "staff_documents", applicationId }, session.access_token);
+      if (!result.documents.length) { host.textContent = formText("Tiada dokumen dilampirkan.", "No documents attached."); return; }
       host.replaceChildren();
-      const uploadBox = document.createElement("div"); uploadBox.className = "staff-upload-box";
-      const uploadTitle = document.createElement("b"); uploadTitle.textContent = formText("Muat naik tandatangan / cop untuk borang ini", "Upload signature / company stamp for this form");
-      const uploadHint = document.createElement("small"); uploadHint.textContent = formText("Fail PNG atau JPG sahaja, maksimum 4 MB. Muat naik baharu akan digunakan pada PDF yang dijana semula.", "PNG or JPG only, maximum 4 MB. New uploads will be used in the regenerated PDF.");
-      const uploadType = document.createElement("select");
-      uploadType.innerHTML = '<option value="applicant_signature">' + formText("Tandatangan pemohon", "Applicant signature") + '</option><option value="company_stamp">' + formText("Cop syarikat", "Company stamp") + '</option>';
-      const uploadFile = document.createElement("input"); uploadFile.type = "file"; uploadFile.accept = "image/png,image/jpeg";
-      const uploadButton = document.createElement("button"); uploadButton.type = "button"; uploadButton.className = "row-btn neutral"; uploadButton.textContent = formText("Muat naik fail", "Upload file");
-      uploadButton.addEventListener("click", async () => {
-        const file = uploadFile.files && uploadFile.files[0];
-        if (!file) return notify(formText("Pilih fail tandatangan atau cop dahulu.", "Choose a signature or stamp file first."));
-        if (!["image/png", "image/jpeg"].includes(file.type) || file.size > 4 * 1024 * 1024) return notify(formText("Gunakan PNG/JPG maksimum 4 MB.", "Use PNG/JPG up to 4 MB."));
-        uploadButton.disabled = true;
-        try {
-          const dataUrl = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(new Error("FILE_READ_FAILED")); reader.readAsDataURL(file); });
-          await customerPortalRequest({ action: "staff_upload", applicationId, documentType: uploadType.value, fileName: file.name, mimeType: file.type, fileBase64: String(dataUrl).split(",")[1] }, session.access_token);
-          notify(formText("Fail berjaya dimuat naik. Jana semula PDF untuk menggunakan fail terkini.", "File uploaded. Regenerate the PDF to use the latest file."));
-          await loadStaffDocuments(applicationId, host);
-        } catch (error) { notify(error.message); }
-        finally { uploadButton.disabled = false; }
-      });
-      uploadBox.append(uploadTitle, uploadHint, uploadType, uploadFile, uploadButton);
-      host.appendChild(uploadBox);
-      if (!result.documents.length) { const empty = document.createElement("small"); empty.textContent = formText("Tiada dokumen dilampirkan.", "No documents attached."); host.appendChild(empty); return; }
       result.documents.forEach((doc) => {
         const item = document.createElement("div"); item.className = "staff-document-row";
         const meta = document.createElement("div"); meta.className = "staff-document-meta";

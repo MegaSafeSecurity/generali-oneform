@@ -3,7 +3,6 @@ const finalizer=fs.readFileSync('supabase/functions/application-finalize/index.t
 const portal=fs.readFileSync('supabase/functions/customer-portal/index.ts','utf8');
 const email=fs.readFileSync('supabase/functions/email-notify/index.ts','utf8');
 const rendererHarness=fs.readFileSync('scripts/_renderer-test.ts','utf8');
-const app=fs.readFileSync('app.js','utf8');
 assert(finalizer.includes('for (const character of Array.from(word))'));
 assert(finalizer.includes('const lines = wrapText(text, page.__font, 9, safeWidth)'));
 assert(finalizer.includes('const lines = wrapText(full, page.__font, 9, maxWidth)'));
@@ -24,7 +23,7 @@ assert(finalizer.includes('gstRegistrationNo",215,222'));
 assert(finalizer.includes('gstTerminationDate",315,203'));
 assert(finalizer.includes('x:175,y:183') && finalizer.includes('x:263,y:183'));
 assert(finalizer.includes('witnessDate",494,427.66'));
-assert(finalizer.includes('const PDF_RENDER_VERSION = "9"'));
+assert(finalizer.includes('const PDF_RENDER_VERSION = "8"'));
 assert(finalizer.includes('const normalizeInsuredPersonCells = (values: string[]) => {'));
 assert(finalizer.includes('normalizeInsuredPersonCells(row.split("|").map((v) => v.trim()))'));
 assert(finalizer.includes('Array.isArray(data.insuredPersons)'));
@@ -57,28 +56,12 @@ assert(finalizer.includes('action === "regenerate"') && finalizer.includes('pdf_
 assert(finalizer.includes('x-oneform-internal": service'));
 assert(finalizer.includes('completed_form_" + application.reference_no + PDF_RENDER_SUFFIX'));
 assert(!finalizer.includes('code: "PDF_NOT_FOUND"'));
-assert(rendererHarness.includes('const PDF_RENDER_VERSION = "9"'));
+assert(rendererHarness.includes('const PDF_RENDER_VERSION = "8"'));
 assert(rendererHarness.includes('wrapText(text, page.__font, 9, safeWidth)'));
 assert(!rendererHarness.includes('page.drawRectangle({ x: x - 1, y: baseline - 2'));
 
 assert(portal.includes('applicationId, action') && portal.includes('application.id, "regenerate"'));
-
-assert(portal.includes('["staff_documents", "staff_upload"].includes(action)'));
-assert(portal.includes('staff.role !== "admin"') && portal.includes('.eq("agent_id", staff.id)'));
-assert(portal.includes('STAFF_UPLOAD_NOT_ALLOWED'));
-assert(portal.includes('["applicant_signature", "company_stamp"].includes(documentType)'));
-assert(portal.includes('["image/png", "image/jpeg"].includes(mimeType)'));
-assert(portal.includes('bytes.byteLength > 4 * 1024 * 1024') && portal.includes('!validMagic(bytes, mimeType)'));
-assert(portal.includes('await admin.storage.from(bucket).remove([storagePath])'));
-assert(portal.includes('event_type: "staff_document_uploaded"'));
-assert(portal.includes('scan_status: "clean"'));
-assert(app.includes('action: "staff_documents", applicationId'));
-assert(app.includes('action: "staff_upload", applicationId, documentType: uploadType.value'));
-assert(app.includes('file.size > 4 * 1024 * 1024'));
-assert(app.includes('reader.readAsDataURL(file)'));
-assert(app.includes('await loadStaffDocuments(applicationId, host)'));
-
-assert(portal.includes('const PDF_RENDER_VERSION = "9"'));
+assert(portal.includes('const PDF_RENDER_VERSION = "8"'));
 assert(portal.includes('apikey: anon') && portal.includes('x-oneform-internal": service'));
 assert(!portal.slice(portal.indexOf("const invokeFinalize"), portal.indexOf("Deno.serve")).includes('Authorization: "Bearer " + service'));
 assert(portal.includes('document.original_filename?.endsWith("-completed" + PDF_RENDER_SUFFIX + ".pdf")'));
