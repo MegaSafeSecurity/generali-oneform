@@ -502,9 +502,9 @@ const overlayOriginalForm = (
       drawField(p3,data,"agentVerificationName",80,166.71,250,7,1);
       drawField(p3,data,"agentVerificationNric",80,147.11,250,7,1);
       drawField(p3,data,"agentVerificationDate",80,127.51,250,7,1);
-      // Match the PL declaration page's signature and company-stamp boxes.
-      // Coordinates were checked against the user-supplied completed PL reference.
-      drawImageInBox(p3,signatureImage,96,181,70,66);
+      // Match the PL declaration page's proposer-signature and company-stamp boxes.
+      // The lower Agent/Broker verification signature is a separate printed field.
+      drawImageInBox(p3,signatureImage,158,384,31,35);
       drawImageInBox(p3,stampImage,188,376,56,56);
     }
   } else if (formType === "GPA") {
