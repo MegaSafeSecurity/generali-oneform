@@ -142,7 +142,7 @@ Deno.serve(async (req: Request) => {
     return json(201, { ok: true, invited: true, email });
   }
 
-  if (["staff_documents", "staff_upload"].includes(action)) {
+  if (action === "staff_documents") {
     const authorization = req.headers.get("Authorization") || "";
     if (!authorization.startsWith("Bearer ")) return json(401, { ok: false, code: "AUTH_REQUIRED" });
     const authClient = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -155,66 +155,10 @@ Deno.serve(async (req: Request) => {
     }
     const applicationId = String(body.applicationId || "");
     if (!/^[0-9a-f-]{36}$/i.test(applicationId)) return json(400, { ok: false, code: "INVALID_APPLICATION_ID" });
-    let appQuery = admin.from("applications").select("id,agent_id,reference_no,insurance_type,status").eq("id", applicationId);
+    let appQuery = admin.from("applications").select("id,agent_id,reference_no").eq("id", applicationId);
     if (staff.role !== "admin") appQuery = appQuery.eq("agent_id", staff.id);
     const { data: ownedApp, error: appError } = await appQuery.maybeSingle();
     if (appError || !ownedApp) return json(404, { ok: false, code: "APPLICATION_NOT_FOUND" });
-    if (action === "staff_upload") {
-      if (ownedApp.status === "closed" || !["draft", "needs_correction", "submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received"].includes(ownedApp.status)) {
-        return json(409, { ok: false, code: "STAFF_UPLOAD_NOT_ALLOWED" });
-      }
-      const documentType = String(body.documentType || "");
-      const fileName = typeof body.fileName === "string" ? cleanFileName(body.fileName) : "staff-upload";
-      const mimeType = String(body.mimeType || "");
-      const base64 = typeof body.fileBase64 === "string" ? body.fileBase64.replace(/^data:[^;]+;base64,/, "") : "";
-      if (!["applicant_signature", "company_stamp"].includes(documentType)) {
-        return json(400, { ok: false, code: "INVALID_DOCUMENT_TYPE" });
-      }
-      if (!["image/png", "image/jpeg"].includes(mimeType) || !base64 || base64.length > 6_000_000) {
-        return json(400, { ok: false, code: "IMAGE_REQUIRED" });
-      }
-      let bytes: Uint8Array;
-      try {
-        const binary = atob(base64);
-        bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-      } catch {
-        return json(400, { ok: false, code: "INVALID_FILE_ENCODING" });
-      }
-      if (bytes.byteLength === 0 || bytes.byteLength > 4 * 1024 * 1024 || !validMagic(bytes, mimeType)) {
-        return json(400, { ok: false, code: "FILE_SIZE_OR_TYPE_REJECTED" });
-      }
-      const storagePath = ownedApp.id + "/" + crypto.randomUUID() + "-" + fileName;
-      const bucket = "private-application-files";
-      const { error: uploadError } = await admin.storage.from(bucket).upload(storagePath, bytes, {
-        contentType: mimeType, upsert: false,
-      });
-      if (uploadError) return json(500, { ok: false, code: "UPLOAD_FAILED" });
-      const { data: document, error: documentError } = await admin.from("application_documents").insert({
-        application_id: ownedApp.id,
-        uploaded_by: staff.id,
-        document_type: documentType,
-        storage_bucket: bucket,
-        storage_path: storagePath,
-        original_filename: fileName,
-        mime_type: mimeType,
-        byte_size: bytes.byteLength,
-        sha256: await sha256Bytes(bytes),
-        scan_status: "clean",
-      }).select("id,document_type,original_filename,mime_type,byte_size,scan_status").single();
-      if (documentError || !document) {
-        await admin.storage.from(bucket).remove([storagePath]);
-        return json(500, { ok: false, code: "DOCUMENT_RECORD_FAILED" });
-      }
-      await admin.from("application_events").insert({
-        application_id: ownedApp.id,
-        actor_id: staff.id,
-        actor_type: staff.role === "admin" ? "admin" : "agent",
-        event_type: "staff_document_uploaded",
-        metadata: { document_type: documentType, file_name: fileName, size_bytes: bytes.byteLength },
-      });
-      return json(201, { ok: true, document });
-    }
-
     const { data: docs, error: docsError } = await admin.from("application_documents")
       .select("id,document_type,original_filename,mime_type,byte_size,scan_status,created_at,storage_bucket,storage_path")
       .eq("application_id", applicationId).order("created_at", { ascending: true });
