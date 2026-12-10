@@ -788,7 +788,9 @@ Deno.serve(async (req: Request) => {
       }
     } catch { /* The submission summary still retains the uploaded company stamp. */ }
     overlayOriginalForm(pdf, formType, formData, 0, signatureImage, stampImage);
-    const pdfBytes = await pdf.save();
+    // GPA's landscape Biz PA template must remain friendly to older PDF importers (including CorelDRAW).
+    // pdf-lib object streams can trigger compatibility errors in some desktop importers.
+    const pdfBytes = await pdf.save({ useObjectStreams: formType !== "GPA" });
     const bucket = "private-application-files";
     // Immutable, unique PDF versions: never overwrite or delete a previously generated customer document.
     const storagePath = application.id + "/completed_form_" + application.reference_no + PDF_RENDER_SUFFIX + "-" + crypto.randomUUID() + ".pdf";
