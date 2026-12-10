@@ -17,7 +17,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "15";
+const PDF_RENDER_VERSION = "16";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -632,7 +632,7 @@ const overlayOriginalForm = (
     cursorY -= 28;
     for (const item of overflowItems) {
       const labelLines = wrapText(item.label, (pdf as any).__bold, 9, continuationWidth);
-      const valueLines = wrapText(item.text, (pdf as any).__font, 8, continuationWidth);
+      const valueLines = wrapText(item.text, (pdf as any).__font, 9, continuationWidth);
       if (cursorY < 55 + (labelLines.length + valueLines.length) * 11) addContinuationPage();
       for (const line of labelLines) {
         continuation.drawText(line, { x: 42, y: cursorY, size: 9, font: (pdf as any).__bold });
@@ -815,6 +815,7 @@ Deno.serve(async (req: Request) => {
     };
     const { error: uploadError } = await admin.storage.from(bucket).upload(storagePath, pdfBytes, {
       contentType: "application/pdf",
+      cacheControl: "31536000",
       upsert: false,
     });
     if (uploadError) throw new Error("PDF_STORAGE_FAILED");
