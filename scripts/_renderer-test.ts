@@ -15,7 +15,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "20";
+const PDF_RENDER_VERSION = "21";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -290,10 +290,13 @@ const drawField = (page: any, data: Record<string, unknown>, key: string, x: num
 // Used where the official template prints a date-format hint inside a writable cell.
 // Keep the hint and original artwork visible; answer text is drawn transparently.
 const drawFieldCleared = (page: any, data: Record<string, unknown>, key: string,
-  x: number, y: number, maxWidth: number, _clearX: number, _clearY: number,
-  _clearWidth: number, _clearHeight: number, maxLines = 1) => {
-  // Date hints and all original template artwork remain visible underneath
-  // the entered value. Never paint an opaque white patch behind answer text.
+  x: number, y: number, maxWidth: number, clearX: number, clearY: number,
+  clearWidth: number, clearHeight: number, maxLines = 1) => {
+  // Clear only the printed date-format hint inside its dedicated answer cell.
+  page.drawRectangle({
+    x: clearX, y: clearY, width: clearWidth, height: clearHeight,
+    color: rgb(1, 1, 1), borderColor: rgb(1, 1, 1), borderWidth: 0,
+  });
   drawField(page, data, key, x, y, maxWidth, 9, maxLines);
 };
 
@@ -488,8 +491,8 @@ const overlayOriginalForm = (
       drawField(p2,data,"payrollAtPremises",380,509,100,7,1);
       drawField(p2,data,"employeesElsewhere",130,489,70,7,1);
       drawField(p2,data,"payrollElsewhere",380,489,100,7,1);
-      drawField(p2,data,"subcontractorNature",65,436,470,7,2);
-      drawField(p2,data,"subcontractorPayments",65,417,470,7,1);
+      drawField(p2,data,"subcontractorNature",200,451,340,9,1);
+      drawField(p2,data,"subcontractorPayments",220,431.8,320,9,1);
       drawField(p2,data,"radioactive",65,378,470,7,2);
       drawField(p2,data,"explosives",65,340,470,7,2);
       drawField(p2,data,"effluent",65,301,470,7,2);
