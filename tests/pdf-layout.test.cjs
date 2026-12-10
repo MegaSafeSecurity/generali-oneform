@@ -83,7 +83,7 @@ assert(finalizer.includes('"x-oneform-internal": service'));
 assert(portal.includes('"x-oneform-internal": service'));
 assert(finalizer.includes('drawField(p3,data,"agentBrokerSignatureName",60,396,100,9,1)'));
 assert(!finalizer.includes('drawField(p3,data,"agentNameCode"'));
-assert(finalizer.includes('formData.agentBrokerSignatureName = String(agent?.full_name || "JORDEN SIEW").trim();'));
+assert(finalizer.includes('formData.agentBrokerSignatureName = "JORDEN SIEW";'));
 const clearHelperStart=finalizer.indexOf('const drawFieldCleared');
 const clearHelperEnd=finalizer.indexOf('const drawTableCell',clearHelperStart);
 assert(clearHelperStart>=0 && clearHelperEnd>clearHelperStart);
