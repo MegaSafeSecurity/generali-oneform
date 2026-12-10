@@ -17,7 +17,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "19";
+const PDF_RENDER_VERSION = "20";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -359,10 +359,8 @@ const drawImageInBox = (page: any, image: any, x: number, y: number, maxWidth: n
   const scale = Math.min(maxWidth / image.width, maxHeight / image.height, 1);
   page.drawImage(image, { x, y, width: image.width * scale, height: image.height * scale });
 };
-// Give company stamps a clean opaque white panel; signatures remain transparent.
+// Preserve the uploaded company-stamp PNG alpha channel; do not add an opaque white backing.
 const drawStampInBox = (page: any, image: any, x: number, y: number, maxWidth: number, maxHeight: number) => {
-  if (!image) return;
-  page.drawRectangle({ x, y, width: maxWidth, height: maxHeight, color: rgb(1, 1, 1), borderColor: rgb(1, 1, 1), borderWidth: 0 });
   drawImageInBox(page, image, x, y, maxWidth, maxHeight);
 };
 
@@ -469,8 +467,8 @@ const overlayOriginalForm = (
       drawField(p1,data,"postalAddress",45,430,510,7,3);
       drawField(p1,data,"occupation",45,359,510,8,1);
       drawField(p1,data,"telephone",45,319,510,8,1);
-      drawField(p1,data,"insuranceFrom",128,280,100,8,1);
-      drawField(p1,data,"insuranceTo",268,280,100,8,1);
+      drawField(p1,data,"insuranceFrom",128,297,100,8,1);
+      drawField(p1,data,"insuranceTo",268,297,100,8,1);
       drawField(p1,data,"postcode",450,396,90,8,1);
       markYesNo(p1,data,"gstRegistrant",186,221,251);
       drawField(p1,data,"gstRegistrationNo",215,222,120,7,1);
