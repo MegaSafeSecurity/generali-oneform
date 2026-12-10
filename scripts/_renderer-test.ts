@@ -276,7 +276,7 @@ const formatPdfDate = (key: string, value: unknown) => {
     "agentVerificationDate", "dateOfBirth",
   ]);
   if (!dateKeys.has(key)) return raw;
-  const match = raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})(?:T.*)?$/);
+  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/);
   return match ? `${match[3]}/${match[2]}/${match[1]}` : raw;
 };
 
