@@ -13,6 +13,7 @@ assert(finalizer.includes('x: 510, y: yesY') && finalizer.includes('x: 510, y: n
 assert(finalizer.includes('{ x: 31, w: 180 }') && finalizer.includes('{ x: 750, w: 60 }'));
 assert(finalizer.includes('x:31,y:127') && finalizer.includes('x:31,y:112') && finalizer.includes('x:98,y:210') && finalizer.includes('x:143,y:210'));
 assert(finalizer.includes('drawField(p1,data,"companyAddress",105,90,430,7,2)'));
+assert(finalizer.includes('drawField(p1,data,"companyName",180,481,370,8,1)'));
 assert(finalizer.includes('drawFieldCleared(p1,data,"proposalDate",515,739,60,510,736,58,14,1)'));
 assert(finalizer.includes('drawFieldCleared(p2,data,"insuranceFrom",180,635,90,176,630,84,14,1)'));
 assert(finalizer.includes('drawFieldCleared(p2,data,"insuranceTo",330,635,90,326,630,84,14,1)'));
@@ -35,7 +36,7 @@ assert(finalizer.includes('gstRegistrationNo",215,222'));
 assert(finalizer.includes('gstTerminationDate",315,203'));
 assert(finalizer.includes('x:175,y:183') && finalizer.includes('x:263,y:183'));
 assert(finalizer.includes('witnessDate",494,427.66'));
-assert(finalizer.includes('const PDF_RENDER_VERSION = "16"'));
+assert(finalizer.includes('const PDF_RENDER_VERSION = "17"'));
 assert(finalizer.includes('const valueLines = wrapText(item.text, (pdf as any).__font, 9, continuationWidth)'));
 assert(finalizer.includes('cacheControl: "31536000"'));
 assert(finalizer.includes('pdf.save({ useObjectStreams: formType !== "GPA" })'));
@@ -79,14 +80,14 @@ assert(finalizer.includes('action === "regenerate"') && finalizer.includes('pdf_
 assert(finalizer.includes('x-oneform-internal": service'));
 assert(finalizer.includes('completed_form_" + application.reference_no + PDF_RENDER_SUFFIX'));
 assert(!finalizer.includes('code: "PDF_NOT_FOUND"'));
-assert(rendererHarness.includes('const PDF_RENDER_VERSION = "16"'));
+assert(rendererHarness.includes('const PDF_RENDER_VERSION = "17"'));
 assert(rendererHarness.includes('wrapText(text, page.__font, 9, safeWidth)'));
 assert(!rendererHarness.includes('page.drawRectangle({ x: x - 1, y: baseline - 2'));
 
 assert(portal.includes('applicationId, action') && portal.includes('application.id, "regenerate"'));
 
 
-assert(portal.includes('const PDF_RENDER_VERSION = "16"'));
+assert(portal.includes('const PDF_RENDER_VERSION = "17"'));
 assert(portal.includes('apikey: anon') && portal.includes('x-oneform-internal": service'));
 assert(!portal.slice(portal.indexOf("const invokeFinalize"), portal.indexOf("Deno.serve")).includes('Authorization: "Bearer " + service'));
 assert(portal.includes('document.original_filename?.endsWith("-completed" + PDF_RENDER_SUFFIX + ".pdf")'));

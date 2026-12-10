@@ -17,7 +17,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "16";
+const PDF_RENDER_VERSION = "17";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -379,7 +379,7 @@ const overlayOriginalForm = (
     const p1 = page(1), p2 = page(2), p3 = page(3), p4 = page(4);
     if (p1) {
       drawField(p1,data,"proposalDate",515,747,62,8,1);
-      drawField(p1,data,"companyName",112,481,420,8,1);
+      drawField(p1,data,"companyName",180,481,370,8,1);
       drawField(p1,data,"establishedDate",165,423,160,8,1);
       drawField(p1,data,"businessRegistrationNo",275,447,265,8,1);
       drawField(p1,data,"headOfficeAddress",150,401,400,7,2);
