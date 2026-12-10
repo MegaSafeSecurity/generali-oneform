@@ -17,7 +17,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "14";
+const PDF_RENDER_VERSION = "15";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -422,9 +422,9 @@ const overlayOriginalForm = (
     if (p3) {
       drawField(p3,data,"activityBreakdown",230,776,300,7,8);
       markYesNo(p3,data,"ppkkmAgreement",518,552,571);
-      drawField(p3,data,"screeningProcess",45,489,490,7,3);
-      drawField(p3,data,"sopCompliance",45,443,490,7,3);
-      drawField(p3,data,"armedGuardDocumentation",45,395,490,7,3);
+      drawField(p3,data,"screeningProcess",45,486,490,7,2);
+      drawField(p3,data,"sopCompliance",45,437,490,7,2);
+      drawField(p3,data,"armedGuardDocumentation",45,390,490,7,2);
       markYesNo(p3,data,"outsourcing",518,552,364);
       drawField(p3,data,"indemnityOneClaim",370,295,75,7,1);
       drawField(p3,data,"indemnityAggregate",370,274,75,7,1);
