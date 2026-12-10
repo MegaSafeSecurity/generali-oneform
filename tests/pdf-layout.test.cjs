@@ -32,6 +32,7 @@ assert(finalizer.includes('gstTerminationDate",315,203'));
 assert(finalizer.includes('x:175,y:183') && finalizer.includes('x:263,y:183'));
 assert(finalizer.includes('witnessDate",494,427.66'));
 assert(finalizer.includes('const PDF_RENDER_VERSION = "10"'));
+assert(finalizer.includes('pdf.save({ useObjectStreams: formType !== "GPA" })'));
 assert(finalizer.includes('const normalizeInsuredPersonCells = (values: string[]) => {'));
 assert(finalizer.includes('normalizeInsuredPersonCells(row.split("|").map((v) => v.trim()))'));
 assert(finalizer.includes('Array.isArray(data.insuredPersons)'));
