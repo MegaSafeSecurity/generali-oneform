@@ -320,9 +320,13 @@
         if (opening) { await loadStaffDocuments(docsButton.dataset.appDocs, panel); panel.dataset.loaded = "true"; }
       } else if (pdfButton) {
         pdfButton.disabled = true;
-        try { await applicationAction(pdfButton.dataset.appPdf, "download"); }
-        catch (error) { notify(error.message); }
-        finally { pdfButton.disabled = false; }
+        const originalLabel = pdfButton.textContent;
+        const pdfWindow = window.open("about:blank", "_blank");
+        if (pdfWindow) pdfWindow.document.title = "Generali OneForm — PDF";
+        pdfButton.textContent = formText("Membuka PDF…", "Opening PDF…");
+        try { await applicationAction(pdfButton.dataset.appPdf, "download", pdfWindow); }
+        catch (error) { if (pdfWindow && !pdfWindow.closed) pdfWindow.close(); notify(error.message); }
+        finally { pdfButton.disabled = false; pdfButton.textContent = originalLabel; }
       } else if (retryButton) {
         retryButton.disabled = true;
         try { await applicationAction(retryButton.dataset.appRetry, "finalize"); await loadApplications(archived); }
@@ -365,7 +369,7 @@
     };
   };
 
-  const applicationAction = async (applicationId, action) => {
+  const applicationAction = async (applicationId, action, pdfWindow = null) => {
     const response = await fetch(cfg.supabaseUrl.replace(/\/$/, "") + "/functions/v1/application-finalize", {
       method: "POST",
       headers: {
@@ -387,12 +391,13 @@
       throw new Error(errors[result.code] || result.code || formText("Tindakan permohonan gagal.", "Application action failed."));
     }
     if (action === "download") {
-      const anchor = document.createElement("a");
-      anchor.href = result.url;
-      anchor.target = "_blank";
-      anchor.rel = "noopener";
-      anchor.download = result.fileName || "Generali-OneForm.pdf";
-      document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      if (pdfWindow && !pdfWindow.closed) pdfWindow.location.replace(result.url);
+      else {
+        const anchor = document.createElement("a");
+        anchor.href = result.url; anchor.target = "_blank"; anchor.rel = "noopener";
+        anchor.download = result.fileName || "Generali-OneForm.pdf";
+        document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      }
     } else {
       const status = result.emailStatus || "queued";
       const message = status === "sent"
@@ -1214,17 +1219,22 @@
 
   const downloadCustomerPdf = async () => {
     if (!customerState?.token) return;
+    const pdfWindow = window.open("about:blank", "_blank");
+    if (pdfWindow) pdfWindow.document.title = "Generali OneForm — PDF";
+    const button = $("downloadPdfDone");
+    const originalLabel = button?.textContent || "";
+    if (button) { button.disabled = true; button.textContent = formText("Membuka PDF…", "Opening PDF…"); }
     try {
       const result = await customerPortalRequest({ action: "download", token: customerState.token });
-      const anchor = document.createElement("a");
-      anchor.href = result.url;
-      anchor.target = "_blank";
-      anchor.rel = "noopener";
-      anchor.download = result.fileName || "Generali-OneForm.pdf";
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-    } catch (error) { notify(error.message); }
+      if (pdfWindow && !pdfWindow.closed) pdfWindow.location.replace(result.url);
+      else {
+        const anchor = document.createElement("a");
+        anchor.href = result.url; anchor.target = "_blank"; anchor.rel = "noopener";
+        anchor.download = result.fileName || "Generali-OneForm.pdf";
+        document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      }
+    } catch (error) { if (pdfWindow && !pdfWindow.closed) pdfWindow.close(); notify(error.message); }
+    finally { if (button) { button.disabled = false; button.textContent = originalLabel; } }
   };
 
   const showCallbackError = () => {
