@@ -24,7 +24,7 @@ assert(finalizer.includes('Preserve the uploaded company-stamp PNG alpha channel
 assert(finalizer.includes('drawField(p1,data,"insuranceFrom",128,297,100,8,1)'));
 assert(finalizer.includes('drawField(p1,data,"insuranceTo",268,297,100,8,1)'));
 assert(!finalizer.slice(finalizer.indexOf('const drawStampInBox'), finalizer.indexOf('const markYesNo')).includes('page.drawRectangle'));
-assert(finalizer.slice(clearHelperStart,clearHelperEnd).includes('page.drawRectangle'));
+assert(finalizer.slice(finalizer.indexOf('const drawFieldCleared'), finalizer.indexOf('const drawTableCell')).includes('page.drawRectangle'));
 assert(finalizer.includes('drawField(p2,data,"subcontractorNature",200,451,340,9,1)'));
 assert(finalizer.includes('drawField(p2,data,"subcontractorPayments",220,431.8,320,9,1)'));
 assert(finalizer.includes('drawStampInBox(p4,stampImage,385,151,105,50)'));
