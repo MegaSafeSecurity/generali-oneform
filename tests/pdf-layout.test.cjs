@@ -6,11 +6,11 @@ const email=readSource('supabase/functions/email-notify/index.ts');
 const rendererHarness=readSource('scripts/_renderer-test.ts');
 assert(finalizer.includes('for (const character of Array.from(word))'));
 assert(finalizer.includes('const lines = wrapText(text, page.__font, 9, safeWidth)'));
-assert(finalizer.includes('const lines = wrapText(full, page.__font, 9, maxWidth)'));
+assert(finalizer.includes('page.__font.widthOfTextAtSize(full, size) > maxWidth'));
 assert(finalizer.includes('CONTINUATION OF ANSWERS / LAMPIRAN JAWAPAN'));
 assert(finalizer.includes('x: yesX - 11') && finalizer.includes('x: noX - 11'));
 assert(finalizer.includes('x: 510, y: yesY') && finalizer.includes('x: 510, y: noY'));
-assert(finalizer.includes('{ x: 647, w: 34 }') && finalizer.includes('{ x: 391, w: 52 }'));
+assert(finalizer.includes('{ x: 31, w: 180 }') && finalizer.includes('{ x: 750, w: 60 }'));
 assert(finalizer.includes('x:31,y:127') && finalizer.includes('x:31,y:112') && finalizer.includes('x:98,y:210') && finalizer.includes('x:143,y:210'));
 assert(finalizer.includes('drawField(p1,data,"companyAddress",105,90,430,7,2)'));
 assert(finalizer.includes('drawFieldCleared(p1,data,"proposalDate",515,739,60,510,736,58,14,1)'));
@@ -25,16 +25,22 @@ assert(finalizer.includes('drawField(p2,data,"generalQuestionDetails",32,95,510,
 assert(!finalizer.includes('page.drawRectangle({ x: x - 1, y: baseline - 2'));
 assert(!finalizer.includes('page.drawRectangle({ x: x - 1, y: y - 2'));
 assert(finalizer.includes('wrapText(text, page.__font, 9, safeWidth)'));
-assert(finalizer.includes('wrapText(full, page.__font, 9, maxWidth)'));
+assert(finalizer.includes('page.__font.widthOfTextAtSize(full, size) > maxWidth'));
 assert(finalizer.includes('page.drawText(line, { x, y: baseline, size: 9'));
 assert(!finalizer.includes('shown += "…"'));
 assert(finalizer.includes('gstRegistrationNo",215,222'));
 assert(finalizer.includes('gstTerminationDate",315,203'));
 assert(finalizer.includes('x:175,y:183') && finalizer.includes('x:263,y:183'));
 assert(finalizer.includes('witnessDate",494,427.66'));
-assert(finalizer.includes('const PDF_RENDER_VERSION = "12"'));
+assert(finalizer.includes('const PDF_RENDER_VERSION = "13"'));
 assert(finalizer.includes('pdf.save({ useObjectStreams: formType !== "GPA" })'));
 assert(finalizer.includes('const normalizeInsuredPersonCells = (values: string[]) => {'));
+assert(finalizer.includes('{ x: 31, w: 180 }') && finalizer.includes('{ x: 750, w: 60 }'));
+assert(finalizer.includes('const yStart = 497;'));
+assert(finalizer.includes('drawField(p4,data,"proposalDate",390,200.33,80,7,1);'));
+assert(!finalizer.includes('drawField(p4,data,"proposalDate",350,200.33,90,7,1);'));
+assert(finalizer.includes('size > 6.5'));
+assert(!finalizer.includes('const yStart = 485;'));
 assert(finalizer.includes('normalizeInsuredPersonCells(row.split("|").map((v) => v.trim()))'));
 assert(finalizer.includes('Array.isArray(data.insuredPersons)'));
 assert(finalizer.includes('person?.nricPassport') && finalizer.includes('person?.additionalBenefits'));
@@ -66,14 +72,14 @@ assert(finalizer.includes('action === "regenerate"') && finalizer.includes('pdf_
 assert(finalizer.includes('x-oneform-internal": service'));
 assert(finalizer.includes('completed_form_" + application.reference_no + PDF_RENDER_SUFFIX'));
 assert(!finalizer.includes('code: "PDF_NOT_FOUND"'));
-assert(rendererHarness.includes('const PDF_RENDER_VERSION = "12"'));
+assert(rendererHarness.includes('const PDF_RENDER_VERSION = "13"'));
 assert(rendererHarness.includes('wrapText(text, page.__font, 9, safeWidth)'));
 assert(!rendererHarness.includes('page.drawRectangle({ x: x - 1, y: baseline - 2'));
 
 assert(portal.includes('applicationId, action') && portal.includes('application.id, "regenerate"'));
 
 
-assert(portal.includes('const PDF_RENDER_VERSION = "12"'));
+assert(portal.includes('const PDF_RENDER_VERSION = "13"'));
 assert(portal.includes('apikey: anon') && portal.includes('x-oneform-internal": service'));
 assert(!portal.slice(portal.indexOf("const invokeFinalize"), portal.indexOf("Deno.serve")).includes('Authorization: "Bearer " + service'));
 assert(portal.includes('document.original_filename?.endsWith("-completed" + PDF_RENDER_SUFFIX + ".pdf")'));
