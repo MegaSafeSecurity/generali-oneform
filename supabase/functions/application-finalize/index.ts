@@ -727,7 +727,6 @@ Deno.serve(async (req: Request) => {
     return json(409, { ok: false, code: "APPLICATION_NOT_SUBMITTED" });
   }
 
-  const { data: agent } = await admin.from("profiles").select("full_name").eq("id", application.agent_id).maybeSingle();
   const formType = String(application.insurance_type);
   const template = templateFiles[formType];
   if (!template) return json(400, { ok: false, code: "UNKNOWN_FORM_TYPE" });
@@ -743,7 +742,7 @@ Deno.serve(async (req: Request) => {
     (pdf as any).__font = font;
     (pdf as any).__bold = bold;
     const formData = (application.form_data || {}) as Record<string, unknown>;
-    formData.agentBrokerSignatureName = String(agent?.full_name || "JORDEN SIEW").trim();
+    formData.agentBrokerSignatureName = "JORDEN SIEW";
 
     const { data: documents } = await admin.from("application_documents")
       .select("document_type,storage_bucket,storage_path,mime_type,scan_status")
