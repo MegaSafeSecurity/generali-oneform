@@ -39,7 +39,9 @@ assert(finalizer.includes('{ x: 31, w: 180 }') && finalizer.includes('{ x: 750, 
 assert(finalizer.includes('const yStart = 497;'));
 assert(finalizer.includes('drawField(p4,data,"proposalDate",390,200.33,80,7,1);'));
 assert(!finalizer.includes('drawField(p4,data,"proposalDate",350,200.33,90,7,1);'));
-assert(finalizer.includes('size > 6.5'));
+assert(finalizer.includes('page.__font.widthOfTextAtSize(full, 9) > maxWidth'));
+assert(finalizer.includes('page.drawText(full, { x, y, size: 9'));
+assert(!finalizer.includes('size > 6.5'));
 assert(!finalizer.includes('const yStart = 485;'));
 assert(finalizer.includes('normalizeInsuredPersonCells(row.split("|").map((v) => v.trim()))'));
 assert(finalizer.includes('Array.isArray(data.insuredPersons)'));

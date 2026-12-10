@@ -300,13 +300,13 @@ const drawFieldCleared = (page: any, data: Record<string, unknown>, key: string,
 const drawTableCell = (page: any, key: string, value: string, x: number, y: number, maxWidth: number) => {
   const full = String(value || "").trim();
   if (!full) return;
-  let size = 9;
-  while (size > 6.5 && page.__font.widthOfTextAtSize(full, size) > maxWidth) size -= 0.25;
-  if (page.__font.widthOfTextAtSize(full, size) > maxWidth) {
+  // Keep the user's requested uniform 9pt type. If a value cannot fit this cell,
+  // move it to the continuation sheet instead of shrinking or crossing a border.
+  if (page.__font.widthOfTextAtSize(full, 9) > maxWidth) {
     if (Array.isArray(page.__overflow)) page.__overflow.push({ key, label: labels[key] || key, text: full });
     return;
   }
-  page.drawText(full, { x, y, size, font: page.__font, color: rgb(0.05,0.08,0.12) });
+  page.drawText(full, { x, y, size: 9, font: page.__font, color: rgb(0.05,0.08,0.12) });
 };
 
 const isGenderValue = (value: string) => /^(m|f|l|p|male|female)$/i.test(value.trim());
