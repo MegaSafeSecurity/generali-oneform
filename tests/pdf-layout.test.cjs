@@ -145,13 +145,13 @@ assert(finalizer.includes('cells[2] = formatPdfDate("dateOfBirth", cells[2]);'))
 assert(finalizer.includes('drawImageInBox(p3,signatureImage,238,448,60,40)'));
 assert(!finalizer.includes('drawImageInBox(p3,signatureImage,495,448,60,40)'));
 const dateStart = finalizer.indexOf('const displayValue =');
-const dateEnd = finalizer.indexOf('\\n\\nconst drawField =', dateStart);
+const dateEnd = finalizer.indexOf('\n\nconst drawField =', dateStart);
 assert(dateStart >= 0 && dateEnd > dateStart, 'PDF date formatter helpers must be available');
 const dateSource = finalizer.slice(dateStart, dateEnd)
   .replace('(value: unknown)', '(value)')
   .replace('(key: string, value: unknown)', '(key, value)');
 const dateSandbox = {};
-vm.runInNewContext(dateSource + '\\nthis.formatPdfDate = formatPdfDate;', dateSandbox);
+vm.runInNewContext(dateSource + '\nthis.formatPdfDate = formatPdfDate;', dateSandbox);
 assert.strictEqual(dateSandbox.formatPdfDate('proposalDate', '2026-12-01'), '01/12/2026');
 assert.strictEqual(dateSandbox.formatPdfDate('dateOfBirth', '1963-03-12'), '12/03/1963');
 assert.strictEqual(dateSandbox.formatPdfDate('priorExpiry', '2027-12-01'), '01/12/2027');
