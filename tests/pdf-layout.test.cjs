@@ -6,7 +6,7 @@ const email=readSource('supabase/functions/email-notify/index.ts');
 const rendererHarness=readSource('scripts/_renderer-test.ts');
 assert(finalizer.includes('for (const character of Array.from(word))'));
 assert(finalizer.includes('const lines = wrapText(text, page.__font, 9, safeWidth)'));
-assert(finalizer.includes('page.__font.widthOfTextAtSize(full, size) > maxWidth'));
+assert(finalizer.includes('page.__font.widthOfTextAtSize(full, 9) > maxWidth'));
 assert(finalizer.includes('CONTINUATION OF ANSWERS / LAMPIRAN JAWAPAN'));
 assert(finalizer.includes('x: yesX - 11') && finalizer.includes('x: noX - 11'));
 assert(finalizer.includes('x: 510, y: yesY') && finalizer.includes('x: 510, y: noY'));
@@ -25,7 +25,7 @@ assert(finalizer.includes('drawField(p2,data,"generalQuestionDetails",32,95,510,
 assert(!finalizer.includes('page.drawRectangle({ x: x - 1, y: baseline - 2'));
 assert(!finalizer.includes('page.drawRectangle({ x: x - 1, y: y - 2'));
 assert(finalizer.includes('wrapText(text, page.__font, 9, safeWidth)'));
-assert(finalizer.includes('page.__font.widthOfTextAtSize(full, size) > maxWidth'));
+assert(finalizer.includes('page.__font.widthOfTextAtSize(full, 9) > maxWidth'));
 assert(finalizer.includes('page.drawText(line, { x, y: baseline, size: 9'));
 assert(!finalizer.includes('shown += "…"'));
 assert(finalizer.includes('gstRegistrationNo",215,222'));
