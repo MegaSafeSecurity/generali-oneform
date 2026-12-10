@@ -17,7 +17,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "18";
+const PDF_RENDER_VERSION = "19";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -278,8 +278,10 @@ const drawField = (page: any, data: Record<string, unknown>, key: string, x: num
   // white rectangle: the official Generali artwork, labels and rules must stay visible.
   const lines = wrapText(text, page.__font, 9, safeWidth);
   const visibleLines = lines.slice(0, maxLines);
-  if (lines.length > maxLines && Array.isArray(page.__overflow)) {
-    page.__overflow.push({ key, label: labels[key] || key, text });
+  const remainingLines = lines.slice(maxLines);
+  // Only move unprinted text to continuation. The old full-value copy duplicated visible lines.
+  if (remainingLines.length && Array.isArray(page.__overflow)) {
+    page.__overflow.push({ key, label: labels[key] || key, text: remainingLines.join(" ") });
   }
   visibleLines.forEach((line, index) => {
     const baseline = y - index * 11;
@@ -356,6 +358,12 @@ const drawImageInBox = (page: any, image: any, x: number, y: number, maxWidth: n
   if (!image) return;
   const scale = Math.min(maxWidth / image.width, maxHeight / image.height, 1);
   page.drawImage(image, { x, y, width: image.width * scale, height: image.height * scale });
+};
+// Give company stamps a clean opaque white panel; signatures remain transparent.
+const drawStampInBox = (page: any, image: any, x: number, y: number, maxWidth: number, maxHeight: number) => {
+  if (!image) return;
+  page.drawRectangle({ x, y, width: maxWidth, height: maxHeight, color: rgb(1, 1, 1), borderColor: rgb(1, 1, 1), borderWidth: 0 });
+  drawImageInBox(page, image, x, y, maxWidth, maxHeight);
 };
 
 const overlayOriginalForm = (
@@ -450,7 +458,7 @@ const overlayOriginalForm = (
       drawField(p4,data,"proposerName",115,200.33,190,7,1);
       drawField(p4,data,"proposalDate",390,200.33,80,7,1); // starts after the printed dd/mm/yy hint
       drawImageInBox(p4,signatureImage,118,151,135,42);
-      drawImageInBox(p4,stampImage,385,151,105,50);
+      drawStampInBox(p4,stampImage,385,151,105,50);
     }
   } else if (formType === "PL") {
     const p1 = page(1), p2 = page(2), p3 = page(3);
@@ -524,7 +532,7 @@ const overlayOriginalForm = (
       // Match the PL declaration page's proposer-signature and company-stamp boxes.
       // The lower Agent/Broker verification signature is a separate printed field.
       drawImageInBox(p3,signatureImage,158,384,31,35);
-      drawImageInBox(p3,stampImage,188,376,56,56);
+      drawStampInBox(p3,stampImage,188,376,56,56);
     }
   } else if (formType === "GPA") {
     const p1 = page(1), p2 = page(2), p3 = page(3), p7 = page(7);
@@ -576,7 +584,7 @@ const overlayOriginalForm = (
       drawField(p3,data,"chequeAmount",485,184,70,7,1);
       markCheckbox(p3,data,"declarationAccepted",31,590.42);
       markCheckbox(p3,data,"marketingConsent",31,561.62);
-      drawImageInBox(p3,stampImage,430,448,60,40);
+      drawStampInBox(p3,stampImage,430,448,60,40);
       drawImageInBox(p3,signatureImage,495,448,60,40);
     }
     const insuredRows = Array.isArray(data.insuredPersons)
