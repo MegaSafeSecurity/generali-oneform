@@ -17,7 +17,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "23";
+const PDF_RENDER_VERSION = "22";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -401,7 +401,7 @@ const overlayOriginalForm = (
     const p1 = page(1), p2 = page(2), p3 = page(3), p4 = page(4);
     if (p1) {
       drawField(p1,data,"proposalDate",515,747,62,8,1);
-      drawField(p1,data,"companyName",112,481,420,8,1);
+      drawField(p1,data,"companyName",180,481,370,8,1);
       drawField(p1,data,"establishedDate",165,423,160,8,1);
       drawField(p1,data,"businessRegistrationNo",275,447,265,8,1);
       drawField(p1,data,"headOfficeAddress",150,401,400,7,2);
@@ -429,12 +429,12 @@ const overlayOriginalForm = (
       markYesNo(p2,data,"trainingProvided",518,552,452);
       drawField(p2,data,"trainingDetails",54,433,460,7,2);
       markYesNo(p2,data,"backgroundCheck",518,552,354);
-      drawField(p2,data,"backgroundCheckDetails",54,344,460,7,2);
+      drawField(p2,data,"backgroundCheckDetails",54,333,460,7,2);
       markYesNo(p2,data,"drugTesting",518,552,255);
       markYesNo(p2,data,"sopReviewed",518,552,228);
-      drawField(p2,data,"sopReviewFrequency",54,218,400,7,1);
+      drawField(p2,data,"sopReviewFrequency",54,207,400,7,1);
       markYesNo(p2,data,"codeOfEthics",518,552,149);
-      drawField(p2,data,"codeOfEthicsDetails",54,140,460,7,1);
+      drawField(p2,data,"codeOfEthicsDetails",54,129,460,7,1);
       drawField(p2,data,"turnoverLastYear",280,522,175,7,1);
       drawField(p2,data,"turnoverCurrentYear",280,500,175,7,1);
       drawField(p2,data,"turnoverNextYear",280,479,175,7,1);
@@ -444,9 +444,9 @@ const overlayOriginalForm = (
     if (p3) {
       drawField(p3,data,"activityBreakdown",230,776,300,7,8);
       markYesNo(p3,data,"ppkkmAgreement",518,552,571);
-      drawField(p3,data,"screeningProcess",45,505,490,7,3);
-      drawField(p3,data,"sopCompliance",45,458,490,7,3);
-      drawField(p3,data,"armedGuardDocumentation",45,410,490,7,3);
+      drawField(p3,data,"screeningProcess",45,486,490,7,2);
+      drawField(p3,data,"sopCompliance",45,437,490,7,2);
+      drawField(p3,data,"armedGuardDocumentation",45,390,490,7,2);
       markYesNo(p3,data,"outsourcing",518,552,364);
       drawField(p3,data,"indemnityOneClaim",370,295,75,7,1);
       drawField(p3,data,"indemnityAggregate",370,274,75,7,1);
@@ -470,7 +470,7 @@ const overlayOriginalForm = (
       markCheckbox(p4,data,"declarationAccepted",31,245.53);
       markCheckbox(p4,data,"marketingConsent",31,230.93);
       drawField(p4,data,"proposerName",115,200.33,190,7,1);
-      drawField(p4,data,"proposalDate",350,200.33,90,7,1); // starts after the printed dd/mm/yy hint
+      drawField(p4,data,"proposalDate",390,200.33,80,7,1); // starts after the printed dd/mm/yy hint
       drawImageInBox(p4,signatureImage,118,151,135,42);
       drawStampInBox(p4,stampImage,385,151,105,50);
     }
@@ -478,11 +478,11 @@ const overlayOriginalForm = (
     const p1 = page(1), p2 = page(2), p3 = page(3);
     if (p1) {
       drawField(p1,data,"proposalDate",515,747,62,8,1);
-      drawField(p1,data,"proposerName",120,525,420,8,1);
-      drawField(p1,data,"identityNo",120,486,420,8,1);
-      drawField(p1,data,"postalAddress",120,448,420,7,3);
-      drawField(p1,data,"occupation",120,378,300,8,1);
-      drawField(p1,data,"telephone",120,337,180,8,1);
+      drawField(p1,data,"proposerName",45,506,510,8,1);
+      drawField(p1,data,"identityNo",45,467,510,8,1);
+      drawField(p1,data,"postalAddress",45,430,510,7,3);
+      drawField(p1,data,"occupation",45,359,510,8,1);
+      drawField(p1,data,"telephone",45,319,510,8,1);
       drawField(p1,data,"insuranceFrom",128,297,100,8,1);
       drawField(p1,data,"insuranceTo",268,297,100,8,1);
       drawField(p1,data,"postcode",450,396,90,8,1);
@@ -506,8 +506,8 @@ const overlayOriginalForm = (
       drawField(p2,data,"payrollAtPremises",380,509,100,7,1);
       drawField(p2,data,"employeesElsewhere",130,489,70,7,1);
       drawField(p2,data,"payrollElsewhere",380,489,100,7,1);
-      drawField(p2,data,"subcontractorNature",65,436,470,7,2);
-      drawField(p2,data,"subcontractorPayments",65,417,470,7,1);
+      drawField(p2,data,"subcontractorNature",200,451,340,9,1);
+      drawField(p2,data,"subcontractorPayments",220,431.8,320,9,1);
       drawField(p2,data,"radioactive",65,378,470,7,2);
       drawField(p2,data,"explosives",65,340,470,7,2);
       drawField(p2,data,"effluent",65,301,470,7,2);
@@ -598,8 +598,8 @@ const overlayOriginalForm = (
       drawField(p3,data,"chequeAmount",485,184,70,7,1);
       markCheckbox(p3,data,"declarationAccepted",31,590.42);
       markCheckbox(p3,data,"marketingConsent",31,561.62);
-      drawStampInBox(p3,stampImage,430,510,125,60);
-      drawImageInBox(p3,signatureImage,215,440,195,38);
+      drawStampInBox(p3,stampImage,430,448,60,40);
+      drawImageInBox(p3,signatureImage,495,448,60,40);
     }
     const insuredRows = Array.isArray(data.insuredPersons)
       ? data.insuredPersons.map((person: any) => [
@@ -615,11 +615,11 @@ const overlayOriginalForm = (
       // Official table order: Name, NRIC, DOB, Gender, Plan, Occupation, Class, Nationality, Benefits, Premium.
       const columns = [
         // Values follow the form field order, while the physical column positions follow the printed grid.
-        { x: 97, w: 125 }, { x: 230, w: 92 }, { x: 326, w: 58 }, { x: 447, w: 32 },
-        { x: 647, w: 34 }, { x: 487, w: 96 }, { x: 588, w: 45 }, { x: 391, w: 52 },
-        { x: 675, w: 80 }, { x: 763, w: 65 },
+        { x: 31, w: 180 }, { x: 222, w: 90 }, { x: 324, w: 54 }, { x: 447, w: 37 },
+        { x: 643, w: 32 }, { x: 484, w: 90 }, { x: 582, w: 54 }, { x: 386, w: 52 },
+        { x: 676, w: 68 }, { x: 750, w: 60 },
       ];
-      const yStart = 485;
+      const yStart = 497;
       rows.forEach((row, rowIndex) => {
         const cells = normalizeInsuredPersonCells(row.split("|").map((v) => v.trim()));
         const y = yStart - rowIndex * 27;
