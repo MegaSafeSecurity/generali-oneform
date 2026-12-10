@@ -4,8 +4,25 @@ const finalizer=readSource('supabase/functions/application-finalize/index.ts');
 const portal=readSource('supabase/functions/customer-portal/index.ts');
 const email=readSource('supabase/functions/email-notify/index.ts');
 const rendererHarness=readSource('scripts/_renderer-test.ts');
+const rendererBlock = (source, name) => {
+  const start = source.indexOf('const ' + name + ' =');
+  const end = source.indexOf('\n};', start);
+  assert(start >= 0 && end > start, 'Missing renderer block: ' + name);
+  return source.slice(start, end + 3);
+};
+for (const name of ['wrapText', 'drawField', 'drawFieldCleared', 'drawTableCell', 'markYesNo', 'markYesNoGpa', 'markCheckbox', 'drawImageInBox', 'drawStampInBox', 'overlayOriginalForm']) {
+  assert.strictEqual(rendererBlock(rendererHarness, name), rendererBlock(finalizer, name), 'Renderer harness drift: ' + name);
+}
 assert(finalizer.includes('for (const character of Array.from(word))'));
 assert(finalizer.includes('const lines = wrapText(text, page.__font, 9, safeWidth)'));
+assert(finalizer.includes('const remainingLines = lines.slice(maxLines)'));
+assert(finalizer.includes('remainingLines.join(" ")'));
+assert(!finalizer.includes('page.__overflow.push({ key, label: labels[key] || key, text });'));
+assert(finalizer.includes('const drawStampInBox ='));
+assert(finalizer.includes('color: rgb(1, 1, 1)'));
+assert(finalizer.includes('drawStampInBox(p4,stampImage,385,151,105,50)'));
+assert(finalizer.includes('drawStampInBox(p3,stampImage,188,376,56,56)'));
+assert(finalizer.includes('drawStampInBox(p3,stampImage,430,448,60,40)'));
 assert(finalizer.includes('page.__font.widthOfTextAtSize(full, 9) > maxWidth'));
 assert(finalizer.includes('CONTINUATION OF ANSWERS / LAMPIRAN JAWAPAN'));
 assert(finalizer.includes('x: yesX - 11') && finalizer.includes('x: noX - 11'));
@@ -39,7 +56,7 @@ assert(finalizer.includes('gstRegistrationNo",215,222'));
 assert(finalizer.includes('gstTerminationDate",315,203'));
 assert(finalizer.includes('x:175,y:183') && finalizer.includes('x:263,y:183'));
 assert(finalizer.includes('witnessDate",494,427.66'));
-assert(finalizer.includes('const PDF_RENDER_VERSION = "18"'));
+assert(finalizer.includes('const PDF_RENDER_VERSION = "19"'));
 assert(finalizer.includes('const valueLines = wrapText(item.text, (pdf as any).__font, 9, continuationWidth)'));
 assert(finalizer.includes('cacheControl: "31536000"'));
 assert(finalizer.includes('pdf.save({ useObjectStreams: formType !== "GPA" })'));
@@ -56,7 +73,7 @@ assert(finalizer.includes('normalizeInsuredPersonCells(row.split("|").map((v) =>
 assert(finalizer.includes('Array.isArray(data.insuredPersons)'));
 assert(finalizer.includes('person?.nricPassport') && finalizer.includes('person?.additionalBenefits'));
 assert(finalizer.includes('drawImageInBox(p3,signatureImage,495,448,60,40)'));
-assert(finalizer.includes('drawImageInBox(p3,stampImage,430,448,60,40)'));
+assert(finalizer.includes('drawStampInBox(p3,stampImage,430,448,60,40)'));
 assert(rendererHarness.includes('normalizeInsuredPersonCells(row.split("|").map((v) => v.trim()))'));
 
 const helperStart=finalizer.indexOf('const isGenderValue');
@@ -83,14 +100,14 @@ assert(finalizer.includes('action === "regenerate"') && finalizer.includes('pdf_
 assert(finalizer.includes('x-oneform-internal": service'));
 assert(finalizer.includes('completed_form_" + application.reference_no + PDF_RENDER_SUFFIX'));
 assert(!finalizer.includes('code: "PDF_NOT_FOUND"'));
-assert(rendererHarness.includes('const PDF_RENDER_VERSION = "18"'));
+assert(rendererHarness.includes('const PDF_RENDER_VERSION = "19"'));
 assert(rendererHarness.includes('wrapText(text, page.__font, 9, safeWidth)'));
 assert(!rendererHarness.includes('page.drawRectangle({ x: x - 1, y: baseline - 2'));
 
 assert(portal.includes('applicationId, action') && portal.includes('application.id, "regenerate"'));
 
 
-assert(portal.includes('const PDF_RENDER_VERSION = "18"'));
+assert(portal.includes('const PDF_RENDER_VERSION = "19"'));
 assert(portal.includes('apikey: anon') && portal.includes('x-oneform-internal": service'));
 assert(!portal.slice(portal.indexOf("const invokeFinalize"), portal.indexOf("Deno.serve")).includes('Authorization: "Bearer " + service'));
 assert(portal.includes('document.original_filename?.endsWith("-completed" + PDF_RENDER_SUFFIX + ".pdf")'));
@@ -106,7 +123,7 @@ const clearHelperEnd=finalizer.indexOf('const drawTableCell',clearHelperStart);
 assert(clearHelperStart>=0 && clearHelperEnd>clearHelperStart);
 assert(!finalizer.slice(clearHelperStart,clearHelperEnd).includes('page.drawRectangle'));
 assert(rendererHarness.includes('drawImageInBox(p3,signatureImage,495,448,60,40)'));
-assert(rendererHarness.includes('drawImageInBox(p3,stampImage,430,448,60,40)'));
+assert(rendererHarness.includes('drawStampInBox(p3,stampImage,430,448,60,40)'));
 assert(rendererHarness.includes('drawField(p3,data,"agentBrokerSignatureName",60,396,100,9,1)'));
 assert(!rendererHarness.includes('drawField(p3,data,"agentNameCode"'));
 assert(!rendererHarness.slice(rendererHarness.indexOf('const drawFieldCleared'),rendererHarness.indexOf('const drawTableCell')).includes('page.drawRectangle'));
