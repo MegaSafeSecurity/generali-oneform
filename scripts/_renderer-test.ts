@@ -15,7 +15,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "21";
+const PDF_RENDER_VERSION = "22";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -267,9 +267,22 @@ const drawSummaryPages = async (target: PDFDocument, formType: string, reference
   return pages.length;
 };
 
+const formatPdfDate = (key: string, value: unknown) => {
+  const raw = displayValue(value);
+  const dateKeys = new Set([
+    "establishedDate", "kdnLicenseExpiry", "coverFrom", "coverTo",
+    "financialYearFrom", "financialYearTo", "insuranceFrom", "insuranceTo",
+    "gstRegistrationDate", "gstTerminationDate", "witnessDate",
+    "agentVerificationDate",
+  ]);
+  if (!dateKeys.has(key)) return raw;
+  const match = raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})(?:T.*)?$/);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : raw;
+};
+
 const drawField = (page: any, data: Record<string, unknown>, key: string, x: number, y: number,
   maxWidth = 330, _size = 9, maxLines = 2) => {
-  const text = displayValue(data[key]);
+  const text = formatPdfDate(key, data[key]);
   if (!text) return;
   const safeWidth = Math.max(12, Math.min(maxWidth, page.getWidth() - x - 8));
   // All entered answers use a consistent 9pt Helvetica face. Never paint a
