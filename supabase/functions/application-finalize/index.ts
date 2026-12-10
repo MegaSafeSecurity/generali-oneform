@@ -17,7 +17,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "11";
+const PDF_RENDER_VERSION = "12";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -287,16 +287,13 @@ const drawField = (page: any, data: Record<string, unknown>, key: string, x: num
   });
 };
 
-// Used only where the official template prints a date-format hint inside the
-// writable cell. Clear that hint, not the surrounding form artwork or rules.
+// Used where the official template prints a date-format hint inside a writable cell.
+// Keep the hint and original artwork visible; answer text is drawn transparently.
 const drawFieldCleared = (page: any, data: Record<string, unknown>, key: string,
-  x: number, y: number, maxWidth: number, clearX: number, clearY: number,
-  clearWidth: number, clearHeight: number, maxLines = 1) => {
-  if (!displayValue(data[key])) return;
-  page.drawRectangle({
-    x: clearX, y: clearY, width: clearWidth, height: clearHeight,
-    color: rgb(1, 1, 1), borderWidth: 0,
-  });
+  x: number, y: number, maxWidth: number, _clearX: number, _clearY: number,
+  _clearWidth: number, _clearHeight: number, maxLines = 1) => {
+  // Date hints and all original template artwork remain visible underneath
+  // the entered value. Never paint an opaque white patch behind answer text.
   drawField(page, data, key, x, y, maxWidth, 9, maxLines);
 };
 
@@ -558,7 +555,7 @@ const overlayOriginalForm = (
       drawField(p3,data,"witnessDate",494,427.66,60,7,1);
       drawField(p3,data,"authorizedOfficerName",238,398.86,157,7,1);
       drawField(p3,data,"authorizedOfficerDesignation",260,379.66,175,7,1);
-      drawField(p3,data,"agentNameCode",125,324,250,7,1);
+      drawField(p3,data,"agentBrokerSignatureName",60,396,100,9,1);
       drawField(p3,data,"premiumAmount",175,235,100,8,1);
       const payment = String(data.paymentMethod || "").toLowerCase().replace(/\s+/g, " ");
       if (payment.includes("online")) p3.drawText("X",{x:31,y:127,size:9,font:(p3 as any).__bold});
@@ -570,8 +567,8 @@ const overlayOriginalForm = (
       drawField(p3,data,"chequeAmount",485,184,70,7,1);
       markCheckbox(p3,data,"declarationAccepted",31,590.42);
       markCheckbox(p3,data,"marketingConsent",31,561.62);
-      drawImageInBox(p3,signatureImage,215,440,195,38);
-      drawImageInBox(p3,stampImage,472,445,56,45);
+      drawImageInBox(p3,stampImage,430,448,60,40);
+      drawImageInBox(p3,signatureImage,495,448,60,40);
     }
     const insuredRows = Array.isArray(data.insuredPersons)
       ? data.insuredPersons.map((person: any) => [
@@ -730,7 +727,6 @@ Deno.serve(async (req: Request) => {
     return json(409, { ok: false, code: "APPLICATION_NOT_SUBMITTED" });
   }
 
-  const { data: agent } = await admin.from("profiles").select("full_name").eq("id", application.agent_id).maybeSingle();
   const formType = String(application.insurance_type);
   const template = templateFiles[formType];
   if (!template) return json(400, { ok: false, code: "UNKNOWN_FORM_TYPE" });
@@ -746,6 +742,7 @@ Deno.serve(async (req: Request) => {
     (pdf as any).__font = font;
     (pdf as any).__bold = bold;
     const formData = (application.form_data || {}) as Record<string, unknown>;
+    formData.agentBrokerSignatureName = "JORDEN SIEW";
 
     const { data: documents } = await admin.from("application_documents")
       .select("document_type,storage_bucket,storage_path,mime_type,scan_status")
