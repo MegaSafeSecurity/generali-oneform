@@ -15,7 +15,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "10";
+const PDF_RENDER_VERSION = "11";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -563,7 +563,7 @@ const overlayOriginalForm = (
       markCheckbox(p3,data,"declarationAccepted",31,590.42);
       markCheckbox(p3,data,"marketingConsent",31,561.62);
       drawImageInBox(p3,signatureImage,215,440,195,38);
-      drawImageInBox(p3,stampImage,430,510,125,60);
+      drawImageInBox(p3,stampImage,472,445,56,45);
     }
     if (p7 && typeof data.insuredPersons === "string") {
       const allRows = data.insuredPersons.split(/\r?\n/).filter(Boolean);
