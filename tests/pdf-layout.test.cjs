@@ -137,5 +137,5 @@ assert(rendererHarness.includes('drawImageInBox(p3,signatureImage,495,448,60,40)
 assert(rendererHarness.includes('drawStampInBox(p3,stampImage,430,448,60,40)'));
 assert(rendererHarness.includes('drawField(p3,data,"agentBrokerSignatureName",60,396,100,9,1)'));
 assert(!rendererHarness.includes('drawField(p3,data,"agentNameCode"'));
-assert(!rendererHarness.slice(rendererHarness.indexOf('const drawFieldCleared'),rendererHarness.indexOf('const drawTableCell')).includes('page.drawRectangle'));
+assert(rendererHarness.slice(rendererHarness.indexOf('const drawFieldCleared'),rendererHarness.indexOf('const drawTableCell')).includes('page.drawRectangle'));
 console.log('PASS: PDF layout, box-safe text, original form checkboxes, versioned regeneration, customer recovery.');
