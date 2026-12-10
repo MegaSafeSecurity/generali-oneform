@@ -15,7 +15,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "12";
+const PDF_RENDER_VERSION = "13";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -296,14 +296,13 @@ const drawFieldCleared = (page: any, data: Record<string, unknown>, key: string,
 const drawTableCell = (page: any, key: string, value: string, x: number, y: number, maxWidth: number) => {
   const full = String(value || "").trim();
   if (!full) return;
-  const lines = wrapText(full, page.__font, 9, maxWidth);
-  const visibleLines = lines.slice(0, 2);
-  if (lines.length > 2 && Array.isArray(page.__overflow)) {
-    page.__overflow.push({ key, label: labels[key] || key, text: full });
+  let size = 9;
+  while (size > 6.5 && page.__font.widthOfTextAtSize(full, size) > maxWidth) size -= 0.25;
+  if (page.__font.widthOfTextAtSize(full, size) > maxWidth) {
+    if (Array.isArray(page.__overflow)) page.__overflow.push({ key, label: labels[key] || key, text: full });
+    return;
   }
-  visibleLines.forEach((line, index) => {
-    page.drawText(line, { x, y: y - index * 10, size: 9, font: page.__font, color: rgb(0.05,0.08,0.12) });
-  });
+  page.drawText(full, { x, y, size, font: page.__font, color: rgb(0.05,0.08,0.12) });
 };
 
 const isGenderValue = (value: string) => /^(m|f|l|p|male|female)$/i.test(value.trim());
@@ -445,7 +444,7 @@ const overlayOriginalForm = (
       markCheckbox(p4,data,"declarationAccepted",31,245.53);
       markCheckbox(p4,data,"marketingConsent",31,230.93);
       drawField(p4,data,"proposerName",115,200.33,190,7,1);
-      drawField(p4,data,"proposalDate",350,200.33,90,7,1);
+      drawField(p4,data,"proposalDate",390,200.33,80,7,1); // starts after the printed dd/mm/yy hint
       drawImageInBox(p4,signatureImage,118,151,135,42);
       drawImageInBox(p4,stampImage,385,151,105,50);
     }
@@ -498,7 +497,19 @@ const overlayOriginalForm = (
       drawField(p3,data,"indemnityOneAccident",250,777,260,8,1);
       drawField(p3,data,"indemnityPolicyTerm",250,739,260,8,1);
       drawField(p3,data,"projectTitleDetails",190,700,350,7,3);
-      drawField(p3,data,"proposalDate",240,459.56,160,7,1);
+      const declarationDate = String(data.proposalDate || "").trim();
+      const isoDate = declarationDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const slashDate = declarationDate.match(/^(\d{1,2})[/. -](\d{1,2})[/. -](\d{4})$/);
+      const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+      if (isoDate) {
+        drawField(p3,{proposalDate:isoDate[3]},"proposalDate",75,459.56,55,7,1);
+        drawField(p3,{proposalDate:monthNames[Number(isoDate[2])-1] + " " + isoDate[1]},"proposalDate",172,459.56,65,7,1);
+      } else if (slashDate) {
+        drawField(p3,{proposalDate:slashDate[1]},"proposalDate",75,459.56,55,7,1);
+        drawField(p3,{proposalDate:monthNames[Number(slashDate[2])-1] + " " + slashDate[3]},"proposalDate",172,459.56,65,7,1);
+      } else if (declarationDate) {
+        drawField(p3,{proposalDate:declarationDate},"proposalDate",75,459.56,150,7,1);
+      }
       drawField(p3,data,"proposerName",140,439,140,8,1);
       drawField(p3,data,"proposerDesignation",90,356.64,160,8,1);
       markCheckbox(p3,data,"declarationAccepted",31,535.77);
@@ -567,11 +578,12 @@ const overlayOriginalForm = (
       const rows = allRows.slice(0, 8);
       // Official table order: Name, NRIC, DOB, Gender, Plan, Occupation, Class, Nationality, Benefits, Premium.
       const columns = [
-        { x: 97, w: 125 }, { x: 230, w: 92 }, { x: 326, w: 58 }, { x: 447, w: 32 },
-        { x: 647, w: 34 }, { x: 487, w: 96 }, { x: 588, w: 45 }, { x: 391, w: 52 },
-        { x: 675, w: 80 }, { x: 763, w: 65 },
+        // Values follow the form field order, while the physical column positions follow the printed grid.
+        { x: 31, w: 180 }, { x: 222, w: 90 }, { x: 324, w: 54 }, { x: 447, w: 37 },
+        { x: 643, w: 32 }, { x: 484, w: 90 }, { x: 582, w: 54 }, { x: 386, w: 52 },
+        { x: 676, w: 68 }, { x: 750, w: 60 },
       ];
-      const yStart = 485;
+      const yStart = 497;
       rows.forEach((row, rowIndex) => {
         const cells = normalizeInsuredPersonCells(row.split("|").map((v) => v.trim()));
         const y = yStart - rowIndex * 27;
