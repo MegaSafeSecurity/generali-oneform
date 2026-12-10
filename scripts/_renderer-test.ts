@@ -15,7 +15,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "17";
+const PDF_RENDER_VERSION = "18";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -403,12 +403,12 @@ const overlayOriginalForm = (
       markYesNo(p2,data,"trainingProvided",518,552,452);
       drawField(p2,data,"trainingDetails",54,433,460,7,2);
       markYesNo(p2,data,"backgroundCheck",518,552,354);
-      drawField(p2,data,"backgroundCheckDetails",54,344,460,7,2);
+      drawField(p2,data,"backgroundCheckDetails",54,333,460,7,2);
       markYesNo(p2,data,"drugTesting",518,552,255);
       markYesNo(p2,data,"sopReviewed",518,552,228);
-      drawField(p2,data,"sopReviewFrequency",54,218,400,7,1);
+      drawField(p2,data,"sopReviewFrequency",54,207,400,7,1);
       markYesNo(p2,data,"codeOfEthics",518,552,149);
-      drawField(p2,data,"codeOfEthicsDetails",54,140,460,7,1);
+      drawField(p2,data,"codeOfEthicsDetails",54,129,460,7,1);
       drawField(p2,data,"turnoverLastYear",280,522,175,7,1);
       drawField(p2,data,"turnoverCurrentYear",280,500,175,7,1);
       drawField(p2,data,"turnoverNextYear",280,479,175,7,1);
