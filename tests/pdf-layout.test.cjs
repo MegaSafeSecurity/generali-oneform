@@ -23,7 +23,7 @@ assert(!finalizer.includes('page.drawRectangle({ x, y, width: maxWidth, height: 
 assert(finalizer.includes('Preserve the uploaded company-stamp PNG alpha channel'));
 assert(finalizer.includes('drawField(p1,data,"insuranceFrom",128,297,100,8,1)'));
 assert(finalizer.includes('drawField(p1,data,"insuranceTo",268,297,100,8,1)'));
-assert(finalizer.includes('color: rgb(1, 1, 1)'));
+assert(!finalizer.includes('color: rgb(1, 1, 1)'));
 assert(finalizer.includes('drawStampInBox(p4,stampImage,385,151,105,50)'));
 assert(finalizer.includes('drawStampInBox(p3,stampImage,188,376,56,56)'));
 assert(finalizer.includes('drawStampInBox(p3,stampImage,430,448,60,40)'));
@@ -41,8 +41,8 @@ assert(finalizer.includes('drawField(p2,data,"codeOfEthicsDetails",54,129,460,7,
 assert(finalizer.includes('drawFieldCleared(p1,data,"proposalDate",515,739,60,510,736,58,14,1)'));
 assert(finalizer.includes('drawFieldCleared(p2,data,"insuranceFrom",180,635,90,176,630,84,14,1)'));
 assert(finalizer.includes('drawFieldCleared(p2,data,"insuranceTo",330,635,90,326,630,84,14,1)'));
-assert(finalizer.includes('drawField(p1,data,"insuranceFrom",128,280,100,8,1)'));
-assert(finalizer.includes('drawField(p1,data,"insuranceTo",268,280,100,8,1)'));
+assert(finalizer.includes('drawField(p1,data,"insuranceFrom",128,297,100,8,1)'));
+assert(finalizer.includes('drawField(p1,data,"insuranceTo",268,297,100,8,1)'));
 assert(finalizer.includes('drawField(p3,data,"screeningProcess",45,486,490,7,2)'));
 assert(finalizer.includes('drawField(p3,data,"sopCompliance",45,437,490,7,2)'));
 assert(finalizer.includes('drawField(p3,data,"armedGuardDocumentation",45,390,490,7,2)'));
