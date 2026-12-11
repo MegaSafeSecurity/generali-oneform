@@ -374,7 +374,11 @@
             formType: result.formType, formData: result.formData || {}, sharedProfile: result.sharedProfile || {},
             customerEmail: result.customerEmail || "", referenceNo: result.referenceNo,
             editable: true, status: result.status, updatedAt: result.updatedAt,
+            signatureDocuments: result.signatureDocuments || [],
           };
+          signatureUploaded = (result.signatureDocuments || []).some((doc) => doc.document_type === "applicant_signature" && doc.scan_status === "clean");
+          stampUploaded = (result.signatureDocuments || []).some((doc) => doc.document_type === "company_stamp" && doc.scan_status === "clean");
+          hasSignature = signatureUploaded;
           renderCustomerForm();
           notify(formText("Mod suntingan staf dibuka. Gunakan Simpan atau Simpan & Hantar kepada Customer selepas selesai.", "Staff edit mode opened. Use Save or Save & Send to Customer when finished."));
           return;
