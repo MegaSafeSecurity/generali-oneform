@@ -5,6 +5,8 @@ supabase/pre_repair_snapshot.sql
 inspect-pdf*.cjs
 inspect-pdf*.mjs
 node_modules/
+__pycache__/
+*.py[cod]
 
 # Local OAuth credentials (never commit)
 supabase/.env.gmail

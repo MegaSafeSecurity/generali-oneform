@@ -20,10 +20,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - name: Run application and regression tests
         run: |
-          npm install --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
           npm test
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser flow and responsive smoke tests
+        run: npm run test:e2e
       - name: Set up Deno
         uses: denoland/setup-deno@v2
         with:
