@@ -119,3 +119,9 @@ The short URL is a bearer credential: share it privately with its intended custo
 - Text answers are normalized to uppercase in the customer form and final PDF; PDF answer text uses Helvetica 9pt. Email and date controls keep their native formats.
 - Numeric-keyboard hints are used for telephone, contact phone, NRIC/IC, postcode and numeric amount/count fields. Company registration numbers remain free-text to preserve mixed formats such as 1403636-X /202101003338.
 - Fidelity Guarantee Insurance uses the original templates/Fidelity Guarantee Insurance.pdf (5 pages). Only pages 1–3 receive answer overlays; pages 4–5 remain the original privacy notice. The overlay mapping is a first implementation and must pass visual QA against a rendered sample before customer release.
+
+## Fidelity Guarantee Insurance release notes
+- Original 5-page Generali Fidelity Guarantee Insurance PDF is retained unchanged and served from templates/Fidelity Guarantee Insurance.pdf.
+- Customer fields cover proposer/date, identity, postal/business/contact details, insurance period, property location/postcodes, employee rows, risk questions, third-party verification and declaration.
+- Employee table input is one employee per line: Name / Designation | Years of Service | Limit per Employee | Aggregate Limit. The PDF renderer places each value into its own original table column.
+- A 5-page test PDF was rendered from the original template and visually checked on pages 1–3; privacy notice pages 4–5 remain untouched. Answers render uppercase in Helvetica 9pt.

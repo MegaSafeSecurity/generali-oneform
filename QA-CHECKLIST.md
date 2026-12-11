@@ -44,4 +44,4 @@
 - [ ] Text/textarea answers auto-uppercase while typing and when reopening saved forms; email/date values retain their native formats.
 - [ ] Telephone, IC/NRIC, contact phone and postcode controls expose a numeric keypad hint while preserving leading zeros.
 - [ ] Company registration numbers remain free-text and retain letters, hyphens and slashes.
-- [ ] Fidelity Guarantee Insurance original 5-page PDF is used; overlay positions on pages 1–3 require visual review against the source before customer rollout.
+- [x] Fidelity Guarantee Insurance original 5-page PDF is used; test render visually checked on pages 1–3 and privacy pages 4–5 remain untouched.

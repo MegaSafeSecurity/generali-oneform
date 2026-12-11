@@ -144,7 +144,7 @@
     },
     FGI: {
       title: "Fidelity Guarantee Insurance",
-      version: "FIDELITY-GUARANTEE-INSURANCE-v1",
+      version: "FIDELITY-GUARANTEE-INSURANCE-v2",
       template: "Fidelity Guarantee Insurance.pdf",
       sections: [
         group("Proposer and insurance details", [
@@ -162,11 +162,9 @@
         ]),
         group("Particulars of employees to be insured", [
           field("fgiEmployees", "One employee per line: Name / Designation | Year of Service | Limit per Employee (RM) | Aggregate Limit (RM)", "textarea"),
-          field("fgiOtherExtensions", "Other Extensions Required", "textarea")
         ]),
         group("Risk and control questions", [
           field("fgiQ1", "1. Employee risk / control question — Yes or No", "select", false, { options: yesNo }),
-          field("fgiQ1Details", "Particulars for Question 1", "textarea"),
           field("fgiQ2", "2. Are employees at present in debt?", "select", false, { options: yesNo }),
           field("fgiQ2Details", "Particulars for Question 2", "textarea"),
           field("fgiQ3", "3. Employee checks and supervision — Yes or No", "select", false, { options: yesNo }),

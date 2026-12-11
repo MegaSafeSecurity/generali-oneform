@@ -17,7 +17,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "27";
+const PDF_RENDER_VERSION = "28";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -556,10 +556,10 @@ const overlayOriginalForm = (
       drawField(p1,data,"fgiProposerName",150,501,390,9,1);
       drawField(p1,data,"fgiIdentityNo",150,486,390,9,1);
       drawField(p1,data,"fgiPostalAddress",150,468,390,9,3);
-      drawField(p1,data,"fgiBusiness",150,438,390,9,2);
-      drawField(p1,data,"fgiTelephone",150,416,180,9,1);
-      drawField(p1,data,"fgiInsuranceFrom",150,400,140,9,1);
-      drawField(p1,data,"fgiInsuranceTo",330,400,140,9,1);
+      drawField(p1,data,"fgiBusiness",150,355,390,9,1);
+      drawField(p1,data,"fgiTelephone",150,350,180,9,1);
+      drawField(p1,data,"fgiInsuranceFrom",150,285,140,9,1);
+      drawField(p1,data,"fgiInsuranceTo",330,285,140,9,1);
       drawField(p1,data,"fgiPropertyLocation",32,238,520,9,4);
       drawField(p1,data,"fgiPostcode",460,378,85,9,1);
       drawField(p1,data,"fgiPropertyPostcode",460,200,85,9,1);
@@ -575,8 +575,6 @@ const overlayOriginalForm = (
         drawTableCell(p2,"fgiEmployees",cells[2] || "",382,y,96);
         drawTableCell(p2,"fgiEmployees",cells[3] || "",482,y,96);
       });
-      drawField(p2,data,"fgiOtherExtensions",32,410,530,9,2);
-      drawField(p2,data,"fgiQ1Details",55,390,445,8,2);
       drawField(p2,data,"fgiQ2Details",55,370,445,8,2);
       drawField(p2,data,"fgiQ3Details",55,345,445,8,2);
       drawField(p2,data,"fgiQ4Details",55,320,445,8,2);
@@ -589,21 +587,21 @@ const overlayOriginalForm = (
       markYesNo(p2,data,"fgiQ4",518,552,279.57);
     }
     if (p3) {
-      drawField(p3,data,"fgiQ8Details",55,775,445,8,2);
+      drawField(p3,data,"fgiQ8Details",55,760,445,8,2);
       markYesNo(p3,data,"fgiQ8",518,552,790.37);
       markYesNo(p3,data,"fgiQ9a",518,552,724.74);
       markYesNo(p3,data,"fgiQ9b",518,552,711.23);
       markYesNo(p3,data,"fgiQ9c",518,552,697.73);
       markYesNo(p3,data,"fgiQ9d",518,552,684.22);
-      drawField(p3,data,"fgiQ9Details",55,670,445,8,3);
+      drawField(p3,data,"fgiQ9Details",55,640,445,8,3);
       markCheckbox(p3,data,"fgiDeclarationAccepted",31,300);
       markCheckbox(p3,data,"fgiMarketingConsent",31,285);
-      drawField(p3,data,"fgiProposerSignatureName",160,376,230,9,1);
-      drawField(p3,data,"fgiDeclarationDate",450,376,90,9,1);
-      drawField(p3,data,"fgiThirdPartySignature",130,562,350,8,1);
-      drawField(p3,data,"fgiThirdPartyName",130,559,350,8,1);
-      drawField(p3,data,"fgiThirdPartyNric",130,555,350,8,1);
-      drawField(p3,data,"fgiThirdPartyDate",130,550,350,8,1);
+      drawField(p3,data,"fgiProposerSignatureName",160,220,230,9,1);
+      drawField(p3,data,"fgiDeclarationDate",450,220,90,9,1);
+      drawField(p3,data,"fgiThirdPartySignature",130,510,350,8,1);
+      drawField(p3,data,"fgiThirdPartyName",130,495,350,8,1);
+      drawField(p3,data,"fgiThirdPartyNric",130,480,350,8,1);
+      drawField(p3,data,"fgiThirdPartyDate",130,465,350,8,1);
       drawImageInBox(p3,signatureImage,160,340,110,32);
       drawStampInBox(p3,stampImage,360,340,90,45);
     }

@@ -15,7 +15,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "27";
+const PDF_RENDER_VERSION = "28";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -554,10 +554,10 @@ const overlayOriginalForm = (
       drawField(p1,data,"fgiProposerName",150,501,390,9,1);
       drawField(p1,data,"fgiIdentityNo",150,486,390,9,1);
       drawField(p1,data,"fgiPostalAddress",150,468,390,9,3);
-      drawField(p1,data,"fgiBusiness",150,438,390,9,2);
-      drawField(p1,data,"fgiTelephone",150,416,180,9,1);
-      drawField(p1,data,"fgiInsuranceFrom",150,400,140,9,1);
-      drawField(p1,data,"fgiInsuranceTo",330,400,140,9,1);
+      drawField(p1,data,"fgiBusiness",150,355,390,9,1);
+      drawField(p1,data,"fgiTelephone",150,350,180,9,1);
+      drawField(p1,data,"fgiInsuranceFrom",150,285,140,9,1);
+      drawField(p1,data,"fgiInsuranceTo",330,285,140,9,1);
       drawField(p1,data,"fgiPropertyLocation",32,238,520,9,4);
       drawField(p1,data,"fgiPostcode",460,378,85,9,1);
       drawField(p1,data,"fgiPropertyPostcode",460,200,85,9,1);
@@ -573,8 +573,6 @@ const overlayOriginalForm = (
         drawTableCell(p2,"fgiEmployees",cells[2] || "",382,y,96);
         drawTableCell(p2,"fgiEmployees",cells[3] || "",482,y,96);
       });
-      drawField(p2,data,"fgiOtherExtensions",32,410,530,9,2);
-      drawField(p2,data,"fgiQ1Details",55,390,445,8,2);
       drawField(p2,data,"fgiQ2Details",55,370,445,8,2);
       drawField(p2,data,"fgiQ3Details",55,345,445,8,2);
       drawField(p2,data,"fgiQ4Details",55,320,445,8,2);
@@ -587,21 +585,21 @@ const overlayOriginalForm = (
       markYesNo(p2,data,"fgiQ4",518,552,279.57);
     }
     if (p3) {
-      drawField(p3,data,"fgiQ8Details",55,775,445,8,2);
+      drawField(p3,data,"fgiQ8Details",55,760,445,8,2);
       markYesNo(p3,data,"fgiQ8",518,552,790.37);
       markYesNo(p3,data,"fgiQ9a",518,552,724.74);
       markYesNo(p3,data,"fgiQ9b",518,552,711.23);
       markYesNo(p3,data,"fgiQ9c",518,552,697.73);
       markYesNo(p3,data,"fgiQ9d",518,552,684.22);
-      drawField(p3,data,"fgiQ9Details",55,670,445,8,3);
+      drawField(p3,data,"fgiQ9Details",55,640,445,8,3);
       markCheckbox(p3,data,"fgiDeclarationAccepted",31,300);
       markCheckbox(p3,data,"fgiMarketingConsent",31,285);
-      drawField(p3,data,"fgiProposerSignatureName",160,376,230,9,1);
-      drawField(p3,data,"fgiDeclarationDate",450,376,90,9,1);
-      drawField(p3,data,"fgiThirdPartySignature",130,562,350,8,1);
-      drawField(p3,data,"fgiThirdPartyName",130,559,350,8,1);
-      drawField(p3,data,"fgiThirdPartyNric",130,555,350,8,1);
-      drawField(p3,data,"fgiThirdPartyDate",130,550,350,8,1);
+      drawField(p3,data,"fgiProposerSignatureName",160,220,230,9,1);
+      drawField(p3,data,"fgiDeclarationDate",450,220,90,9,1);
+      drawField(p3,data,"fgiThirdPartySignature",130,510,350,8,1);
+      drawField(p3,data,"fgiThirdPartyName",130,495,350,8,1);
+      drawField(p3,data,"fgiThirdPartyNric",130,480,350,8,1);
+      drawField(p3,data,"fgiThirdPartyDate",130,465,350,8,1);
       drawImageInBox(p3,signatureImage,160,340,110,32);
       drawStampInBox(p3,stampImage,360,340,90,45);
     }
@@ -738,6 +736,32 @@ const values: Record<string, unknown> = Object.fromEntries(Object.keys(labels).m
 for (const key of ['kdnLicensed','ppkkmMember','firearmsEquipped','trainingProvided','backgroundCheck','drugTesting','sopReviewed','codeOfEthics','ppkkmAgreement','outsourcing','disciplinaryProceedings','notifiedCircumstances','priorInsurance','priorDeclinedInsurance','priorSpecialTerms','priorCancelledRenewal','gstRegistrant','premisesGoodRepair','currentlyInsured','declinedInsurance','specialTerms','cancelledRenewal','separateBilling','generalQuestion1','generalQuestion2','generalQuestion3','generalQuestion4','declarationAccepted','marketingConsent']) values[key]='yes';
 values.activityBreakdown='10%\n20%\n5%\n5%\n10%\n10%\n15%\n15%\n10%\n10%';
 values.insuredPersons='JOHN DOE|123456-78-9012|01/01/1990|M|Plan 1|Security Guard|Class 1|Malaysian|A|RM 100.00\nJANE DOE|234567-89-0123|02/02/1991|F|Plan 2|Supervisor|Class 2|Malaysian|B|RM 200.00';
+values.fgiProposalDate='2026-12-11';
+values.fgiProposerName='TEST PROPOSER SDN BHD';
+values.fgiIdentityNo='123456-12-1234';
+values.fgiPostalAddress='A10-2 GRAND PLAZA, PUTATAN, SABAH';
+values.fgiBusiness='SECURITY SERVICES';
+values.fgiTelephone='0123456789';
+values.fgiInsuranceFrom='2026-12-11';
+values.fgiInsuranceTo='2027-12-10';
+values.fgiPropertyLocation='HEAD OFFICE, PUTATAN, SABAH';
+values.fgiPostcode='88200';
+values.fgiPropertyPostcode='88200';
+values.fgiEmployees='ALICE GUARD / SECURITY GUARD|5|RM 100,000|RM 500,000\nBOB SUPERVISOR / SUPERVISOR|3|RM 150,000|RM 500,000';
+values.fgiOtherExtensions='EXTENSION TEST';
+values.fgiQ1='yes'; values.fgiQ1Details='Q1 TEST DETAILS';
+values.fgiQ2='no'; values.fgiQ2Details='Q2 TEST DETAILS';
+values.fgiQ3='yes'; values.fgiQ3Details='Q3 TEST DETAILS';
+values.fgiQ4='no'; values.fgiQ4Details='Q4 TEST DETAILS';
+values.fgiQ5='DAILY STOCK RECONCILIATION';
+values.fgiQ6='ANNUAL EXTERNAL AUDIT';
+values.fgiQ7='SUPERVISOR CHECKS DAILY';
+values.fgiQ8='no'; values.fgiQ8Details='NO PRIOR LOSSES';
+values.fgiQ9a='no'; values.fgiQ9b='no'; values.fgiQ9c='no'; values.fgiQ9d='no'; values.fgiQ9Details='NO PRIOR INSURER RESTRICTIONS';
+values.declarationAccepted=true; values.fgiMarketingConsent=false;
+values.fgiProposerSignatureName='TEST PROPOSER'; values.fgiDeclarationDate='2026-12-11';
+values.fgiThirdPartySignature='TEST SIGNATURE'; values.fgiThirdPartyName='TEST WITNESS';
+values.fgiThirdPartyNric='123456-12-1234'; values.fgiThirdPartyDate='2026-12-11';
 async function build(type, template, out) {
  const pdf=await PDFDocument.load(new Uint8Array(fs.readFileSync(template)));
  const font=await pdf.embedFont(StandardFonts.Helvetica);
@@ -752,4 +776,5 @@ async function build(type, template, out) {
  await build('PI','E:/GitHub/generali-oneform/templates/PI-Security-Guards-02-2025.pdf','C:/Users/User/Downloads/pdf-inspect/test-PI.pdf');
  await build('PL','E:/GitHub/generali-oneform/templates/Public-Liability-02-2025.pdf','C:/Users/User/Downloads/pdf-inspect/test-PL.pdf');
  await build('GPA','E:/GitHub/generali-oneform/templates/Biz-PA-Proposal-12-2025.pdf','C:/Users/User/Downloads/pdf-inspect/test-GPA.pdf');
+  await build('FGI','E:/GitHub/generali-oneform/templates/Fidelity Guarantee Insurance.pdf','C:/Users/User/Downloads/pdf-inspect/test-FGI.pdf');
 })().catch(e=>{console.error(e);process.exit(1)});

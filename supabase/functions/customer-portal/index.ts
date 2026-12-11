@@ -22,7 +22,7 @@ const sha256Bytes = async (value: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(value).buffer as ArrayBuffer)));
 
 const validType = (value: unknown) => ["PI", "PL", "GPA", "FGI"].includes(String(value));
-const PDF_RENDER_VERSION = "27";
+const PDF_RENDER_VERSION = "28";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 const validPayload = (value: unknown) =>
   value !== null && typeof value === "object" && !Array.isArray(value)
@@ -356,7 +356,7 @@ Deno.serve(async (req: Request) => {
       PI: "PI-SECURITY-GUARDS-02-2025-v2",
       PL: "PUBLIC-LIABILITY-02-2025-v2",
       GPA: "BIZ-PA-PR-12-2025-v2",
-      FGI: "FIDELITY-GUARANTEE-INSURANCE-v1",
+      FGI: "FIDELITY-GUARANTEE-INSURANCE-v2",
     };
     const suppliedIdempotencyKey = typeof body.idempotencyKey === "string" ? body.idempotencyKey.trim() : "";
     const idempotencyKey = suppliedIdempotencyKey || crypto.randomUUID();
