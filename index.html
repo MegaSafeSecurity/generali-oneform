@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://xaidyjflzrnzomjsxhfu.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#b12c1b"><meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="description" content="Generali OneForm - portal ejen, HQ dan pelanggan untuk borang PI, PL dan Biz PA">
+<meta name="description" content="Generali OneForm - portal ejen, HQ dan pelanggan untuk borang PI, PL, Biz PA dan Fidelity Guarantee Insurance">
 <link rel="manifest" href="./manifest.webmanifest?v=20261130">
 <link rel="icon" type="image/png" sizes="512x512" href="./assets/icon-512.png?v=20261130">
 <link rel="icon" type="image/svg+xml" href="./assets/icon.svg?v=20261130" sizes="any">
@@ -41,7 +41,7 @@
 <section id="pendingView" class="hero-grid hidden"><div class="selection-card"><div class="card-head"><div><span class="eyebrow" id="pendingEyebrow"></span><h2 data-i18n="pendingTitle">Akaun menunggu kelulusan</h2></div></div><p id="pendingText" class="muted"></p><div class="link-create"><button id="pendingRefresh" class="secondary" type="button" data-i18n="refresh">Semak semula</button><button id="pendingLogout" class="secondary" type="button" data-i18n="logout">Log keluar</button></div></div></section>
 <section id="dashView" class="hero-grid hidden"><div class="selection-card">
   <div class="card-head"><div><span class="eyebrow" id="dashName"></span><h2 data-i18n="createTitle">Cipta pautan pelanggan</h2></div><button id="logoutBtn" class="secondary" type="button" data-i18n="logout">Log keluar</button></div>
-  <div class="link-create"><select id="linkForm" aria-label="Jenis borang" data-i18n-aria="formTypeAria"><option value="PI">PI</option><option value="PL">PL</option><option value="GPA">Biz PA / GPA</option></select><button id="createLink" class="primary" type="button" data-i18n="createBtn">Cipta pautan</button></div>
+  <div class="link-create"><select id="linkForm" aria-label="Jenis borang" data-i18n-aria="formTypeAria"><option value="PI">PI</option><option value="PL">PL</option><option value="GPA">Biz PA / GPA</option><option value="FGI">Fidelity Guarantee Insurance</option></select><button id="createLink" class="primary" type="button" data-i18n="createBtn">Cipta pautan</button></div>
   <div class="field"><label for="customerEmail" data-i18n="custEmail">Emel pelanggan (pilihan)</label><input id="customerEmail" type="email" autocomplete="off" maxlength="254"></div>
   <div id="linkResult" class="link-result hidden"><label id="linkLabel" for="guestUrl" data-i18n="linkLabel">Pautan selamat (sah 7 hari)</label><div class="link-line"><input id="guestUrl" readonly><button id="copyLink" class="secondary" type="button" data-i18n="copy">Salin</button></div><small data-i18n="linkNote"></small></div>
   <div id="hqTabs" class="auth-tabs hq-tabs hidden" role="tablist"><button id="tabApps" type="button" role="tab" aria-selected="true" data-i18n="tabApps">Permohonan</button><button id="tabAgents" type="button" role="tab" aria-selected="false" data-i18n="tabAgents">Ejen</button><button id="inviteHqTeam" type="button" class="secondary" data-i18n="inviteHq">＋ Jemput HQ</button></div>
@@ -59,5 +59,5 @@
 </main>
 <footer><span>Generali OneForm</span><span data-i18n="footer"></span></footer>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="./liquid-nav.js?v=20261130"></script><script src="./config.js?v=20261130"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script src="./form-schemas.js?v=20261211b"></script><script src="./form-translations.js?v=20261211b"></script><script src="./biz-pa-plans.js?v=20261130c"></script><script src="./app.js?v=20261211c"></script>
+<script src="./liquid-nav.js?v=20261130"></script><script src="./config.js?v=20261130"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script src="./form-schemas.js?v=20261211c"></script><script src="./form-translations.js?v=20261211c"></script><script src="./biz-pa-plans.js?v=20261130c"></script><script src="./app.js?v=20261211d"></script>
 </body></html>

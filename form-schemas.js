@@ -142,6 +142,60 @@
         ])
       ]
     },
+    FGI: {
+      title: "Fidelity Guarantee Insurance",
+      version: "FIDELITY-GUARANTEE-INSURANCE-v1",
+      template: "Fidelity Guarantee Insurance.pdf",
+      sections: [
+        group("Proposer and insurance details", [
+          field("fgiProposerName", "1. Name of Proposer", "text", true),
+          field("fgiIdentityNo", "2. I/C or Company No.", "text", true),
+          field("fgiPostalAddress", "3. Postal Address", "textarea", true),
+          field("fgiBusiness", "4. Proposer Business", "textarea", true),
+          field("fgiTelephone", "5. Tel No.", "tel", true),
+          field("fgiInsuranceFrom", "6. Period of Insurance — From", "date", true),
+          field("fgiInsuranceTo", "Period of Insurance — To", "date", true),
+          field("fgiPropertyLocation", "Location Of Property Insured", "textarea"),
+          field("fgiPostcode", "Post Code", "text"),
+          field("fgiPropertyPostcode", "Property Post Code", "text")
+        ]),
+        group("Particulars of employees to be insured", [
+          field("fgiEmployees", "Employees — Item No. | Name / Designation | Year of Service | Limit per Employee (RM) | Aggregate Limit (RM)", "textarea"),
+          field("fgiBasicCover", "Basic Cover — details required", "textarea"),
+          field("fgiOtherExtensions", "Other Extensions Required", "textarea")
+        ]),
+        group("Risk and control questions", [
+          field("fgiQ1", "1. Employee risk / control question — Yes or No", "select", false, { options: yesNo }),
+          field("fgiQ1Details", "Particulars for Question 1", "textarea"),
+          field("fgiQ2", "2. Are employees at present in debt?", "select", false, { options: yesNo }),
+          field("fgiQ2Details", "Particulars for Question 2", "textarea"),
+          field("fgiQ3", "3. Employee checks and supervision — Yes or No", "select", false, { options: yesNo }),
+          field("fgiQ3Details", "Particulars for Question 3", "textarea"),
+          field("fgiQ4", "4. Security / reference checks — Yes or No", "select", false, { options: yesNo }),
+          field("fgiQ4Details", "Particulars for Question 4", "textarea"),
+          field("fgiQ5", "5. Systems of check on stock and how often", "textarea"),
+          field("fgiQ6", "6. Professional audit — by whom and at what intervals", "textarea"),
+          field("fgiQ7", "7. Other control and supervision particulars", "textarea"),
+          field("fgiQ8", "8. Have you ever sustained any loss from the risk to be insured against?", "select", false, { options: yesNo }),
+          field("fgiQ8Details", "Particulars for Question 8", "textarea"),
+          field("fgiQ9a", "9(a). Has any insurer declined to insure you?", "select", false, { options: yesNo }),
+          field("fgiQ9b", "9(b). Has any insurer required special terms?", "select", false, { options: yesNo }),
+          field("fgiQ9c", "9(c). Has any insurer cancelled or refused renewal?", "select", false, { options: yesNo }),
+          field("fgiQ9d", "9(d). Other insurer action / restrictions?", "select", false, { options: yesNo }),
+          field("fgiQ9Details", "Full particulars for Question 9", "textarea")
+        ]),
+        group("Declaration and verification", [
+          field("declarationAccepted", "I/We confirm the answers are true and agree to the declaration in the original form", "checkbox", true),
+          field("fgiMarketingConsent", "Optional marketing consent", "checkbox"),
+          field("fgiProposerSignatureName", "Signature of Proposer — Name", "text"),
+          field("fgiDeclarationDate", "Date", "date"),
+          field("fgiThirdPartySignature", "Third Party verification — Signature", "text"),
+          field("fgiThirdPartyName", "Third Party verification — Name", "text"),
+          field("fgiThirdPartyNric", "Third Party verification — NRIC No.", "text"),
+          field("fgiThirdPartyDate", "Third Party verification — Date", "date")
+        ])
+      ]
+    },
     GPA: {
       title: "Biz PA Proposal Form",
       version: "BIZ-PA-PR-12-2025-v2",

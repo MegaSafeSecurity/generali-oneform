@@ -587,6 +587,20 @@
     }
   };
 
+  const isTextEntryField = (type) => ["text","textarea","tel"].includes(type);
+  const isNumericEntryField = (fieldId, type) => type === "tel" || /(^|_)(phone|telephone|mobile|postcode|postalcode|nric|ic|identitynumber|registrationnumber)$/i.test(fieldId) || /^(contactPerson[12]Phone|agentVerificationNric|identityNo|fgiIdentityNo|nricPassport|postcode|fgiPostcode|fgiPropertyPostcode)$/i.test(fieldId);
+  const uppercaseEntry = (value) => typeof value === "string" ? value.toLocaleUpperCase("en-MY") : value;
+  const normalizeFormDataForSchema = (formType, data) => {
+    const schema = schemas[formType];
+    if (!schema || !data || typeof data !== "object") return data;
+    schema.sections.forEach((section) => section.fields.forEach((field) => {
+      const value = data[field.id];
+      if (isTextEntryField(field.type) && typeof value === "string") data[field.id] = uppercaseEntry(value);
+      else if (field.type === "insuredPersons" && Array.isArray(value)) data[field.id] = value.map((person) => Object.fromEntries(Object.entries(person || {}).map(([key, cell]) => [key, typeof cell === "string" && key !== "dateOfBirth" ? uppercaseEntry(cell) : cell])));
+    }));
+    return data;
+  };
+
   const makeField = (field) => {
     const wrap = document.createElement("div");
     wrap.className = "field";
@@ -660,10 +674,11 @@
                 const option = document.createElement("option"); option.value = value; option.textContent = text || formText("Pilih","Select"); control.appendChild(option);
               });
             } else control.type = key === "dateOfBirth" ? "date" : "text";
-            control.value = person[key] || "";
+            control.value = key === "dateOfBirth" ? (person[key] || "") : uppercaseEntry(person[key] || "");
+            if (key === "nricPassport") control.inputMode = "numeric";
             control.required = key === "name" || key === "nricPassport";
             control.maxLength = 180;
-            control.addEventListener("input", () => { person[key] = control.value; });
+            control.addEventListener("input", () => { if (key !== "dateOfBirth" && key !== "gender") control.value = uppercaseEntry(control.value); person[key] = control.value; });
             control.addEventListener("change", () => { person[key] = control.value; });
             fieldWrap.appendChild(control);
             grid.appendChild(fieldWrap);
@@ -715,7 +730,8 @@
       label.textContent = fieldLabel(field.id, field.label) + (field.required ? " *" : "");
       wrap.replaceChildren(input, label);
     } else {
-      input.value = value === null || value === undefined ? "" : String(value);
+      input.value = value === null || value === undefined ? "" : (isTextEntryField(field.type) ? uppercaseEntry(String(value)) : String(value));
+      if (isTextEntryField(field.type)) customerState.formData[field.id] = input.value;
       wrap.appendChild(input);
     }
     const update = () => {
@@ -880,6 +896,7 @@
     if (!schema) return notify(formText("Definisi borang tidak ditemui. Sila hubungi HQ.", "Form definition not found. Please contact HQ."));
     const translatedTitle = formTitleLabel(customerState.formType, schema.title);
     const sharedProfileApplied = applySharedProfile();
+    normalizeFormDataForSchema(customerState.formType, customerState.formData);
     $("formTitle").textContent = translatedTitle;
     $("formSubtitle").textContent = customerState.staffEdit
       ? formText("Suntingan staf · Rujukan ", "Staff edit · Reference ") + customerState.referenceNo
@@ -1335,7 +1352,7 @@
     const form = $("dynamicForm");
     if (form && !form.reportValidity()) return;
     if (!validateBizPaPlan()) return;
-    try { await saveCustomer(); renderReview(); }
+    try { normalizeFormDataForSchema(customerState.formType, customerState.formData); await saveCustomer(); renderReview(); }
     catch (error) { notify(error.message); }
   });
   $("backForm")?.addEventListener("click", () => showOnly("formView"));
@@ -1354,7 +1371,7 @@
   });
   $("submitApplication")?.addEventListener("click", async () => {
     const button = $("submitApplication"); button.disabled = true;
-    try { await submitCustomer(); }
+    try { normalizeFormDataForSchema(customerState.formType, customerState.formData); await submitCustomer(); }
     catch (error) { notify(error.message); }
     finally { button.disabled = false; }
   });

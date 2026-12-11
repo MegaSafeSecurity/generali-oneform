@@ -114,3 +114,8 @@ The short URL is a bearer credential: share it privately with its intended custo
 ## GPA customer form contact and witness fields
 - Contact Person 1 and Contact Person 2 are separate schema sections/cards, not part of Subsidiaries and General Questions.
 - GPA witness name is optional. Never prefill agent/broker signature name with a fixed staff name; customer-supplied witnessName remains the optional witnessed-by name.
+
+## Global form entry rules and Fidelity Guarantee Insurance
+- Text answers are normalized to uppercase in the customer form and final PDF; PDF answer text uses Helvetica 9pt. Email and date controls keep their native formats.
+- Numeric-keyboard hints are used for telephone, contact phone, NRIC/IC, postcode and numeric amount/count fields. Company registration numbers remain free-text to preserve mixed formats such as 1403636-X /202101003338.
+- Fidelity Guarantee Insurance uses the original templates/Fidelity Guarantee Insurance.pdf (5 pages). Only pages 1–3 receive answer overlays; pages 4–5 remain the original privacy notice. The overlay mapping is a first implementation and must pass visual QA against a rendered sample before customer release.

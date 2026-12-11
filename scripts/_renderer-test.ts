@@ -15,13 +15,14 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "26";
+const PDF_RENDER_VERSION = "27";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
   PI: "PI-Security-Guards-02-2025.pdf",
   PL: "Public-Liability-02-2025.pdf",
   GPA: "Biz-PA-Proposal-12-2025.pdf",
+  FGI: "Fidelity Guarantee Insurance.pdf",
 };
 const labels: Record<string, string> = {
   companyName: "Nama syarikat",
@@ -282,7 +283,7 @@ const formatPdfDate = (key: string, value: unknown) => {
 
 const drawField = (page: any, data: Record<string, unknown>, key: string, x: number, y: number,
   maxWidth = 330, _size = 9, maxLines = 2) => {
-  const text = formatPdfDate(key, data[key]);
+  const text = formatPdfDate(key, data[key]).toLocaleUpperCase("en-MY");
   if (!text) return;
   const safeWidth = Math.max(12, Math.min(maxWidth, page.getWidth() - x - 8));
   // All entered answers use a consistent 9pt Helvetica face. Never paint a
@@ -314,7 +315,7 @@ const drawFieldCleared = (page: any, data: Record<string, unknown>, key: string,
 };
 
 const drawTableCell = (page: any, key: string, value: string, x: number, y: number, maxWidth: number) => {
-  const full = String(value || "").trim();
+  const full = String(value || "").trim().toLocaleUpperCase("en-MY");
   if (!full) return;
   // Keep the user's requested uniform 9pt type. If a value cannot fit this cell,
   // move it to the continuation sheet instead of shrinking or crossing a border.
@@ -545,6 +546,48 @@ const overlayOriginalForm = (
       // The lower Agent/Broker verification signature is a separate printed field.
       drawImageInBox(p3,signatureImage,158,384,31,35);
       drawStampInBox(p3,stampImage,188,376,56,56);
+    }
+  } else if (formType === "FGI") {
+    const p1 = page(1), p2 = page(2), p3 = page(3);
+    if (p1) {
+      drawField(p1,data,"fgiProposerName",150,501,390,9,1);
+      drawField(p1,data,"fgiIdentityNo",150,486,390,9,1);
+      drawField(p1,data,"fgiPostalAddress",150,468,390,9,3);
+      drawField(p1,data,"fgiBusiness",150,438,390,9,2);
+      drawField(p1,data,"fgiTelephone",150,416,180,9,1);
+      drawField(p1,data,"fgiInsuranceFrom",150,400,140,9,1);
+      drawField(p1,data,"fgiInsuranceTo",330,400,140,9,1);
+      drawField(p1,data,"fgiPropertyLocation",32,238,520,9,4);
+      drawField(p1,data,"fgiPostcode",460,378,85,9,1);
+      drawField(p1,data,"fgiPropertyPostcode",460,200,85,9,1);
+    }
+    if (p2) {
+      drawField(p2,data,"fgiEmployees",32,750,530,8,8);
+      drawField(p2,data,"fgiBasicCover",32,452,530,9,2);
+      drawField(p2,data,"fgiOtherExtensions",32,410,530,9,2);
+      drawField(p2,data,"fgiQ1Details",55,390,445,8,2);
+      drawField(p2,data,"fgiQ2Details",55,370,445,8,2);
+      drawField(p2,data,"fgiQ3Details",55,345,445,8,2);
+      drawField(p2,data,"fgiQ4Details",55,320,445,8,2);
+      drawField(p2,data,"fgiQ5",55,300,445,8,2);
+      drawField(p2,data,"fgiQ6",55,250,445,8,2);
+      drawField(p2,data,"fgiQ7",55,190,445,8,2);
+      markYesNo(p2,data,"fgiQ1",518,552,402.34);\n      markYesNo(p2,data,"fgiQ2",518,552,383.48);\n      markYesNo(p2,data,"fgiQ3",518,552,331.87);\n      markYesNo(p2,data,"fgiQ4",518,552,279.57);\n      markYesNo(p2,data,"fgiQ5",518,552,226.70);\n      markYesNo(p2,data,"fgiQ6",518,552,157.88);\n      markYesNo(p2,data,"fgiQ7",518,552,105.40);
+    }
+    if (p3) {
+      drawField(p3,data,"fgiQ8Details",55,775,445,8,2);
+      markYesNo(p3,data,"fgiQ8",518,552,790.37);\n      markYesNo(p3,data,"fgiQ9a",518,552,724.74);\n      markYesNo(p3,data,"fgiQ9b",518,552,711.23);\n      markYesNo(p3,data,"fgiQ9c",518,552,697.73);\n      markYesNo(p3,data,"fgiQ9d",518,552,684.22);
+      drawField(p3,data,"fgiQ9Details",55,670,445,8,3);
+      markCheckbox(p3,data,"fgiDeclarationAccepted",31,300);
+      markCheckbox(p3,data,"fgiMarketingConsent",31,285);
+      drawField(p3,data,"fgiProposerSignatureName",160,376,230,9,1);
+      drawField(p3,data,"fgiDeclarationDate",450,376,90,9,1);
+      drawField(p3,data,"fgiThirdPartySignature",130,562,350,8,1);
+      drawField(p3,data,"fgiThirdPartyName",130,559,350,8,1);
+      drawField(p3,data,"fgiThirdPartyNric",130,555,350,8,1);
+      drawField(p3,data,"fgiThirdPartyDate",130,550,350,8,1);
+      drawImageInBox(p3,signatureImage,160,340,110,32);
+      drawStampInBox(p3,stampImage,360,340,90,45);
     }
   } else if (formType === "GPA") {
     const p1 = page(1), p2 = page(2), p3 = page(3), p7 = page(7);

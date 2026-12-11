@@ -17,4 +17,4 @@ for(const [type,schema] of Object.entries(schemas)){
   }
 }
 if(missing.length){console.error('Missing translations:\n'+missing.join('\n'));process.exit(1);}
-console.log('PASS: all PI, PL and GPA titles, sections, 148 form fields and select options have English translations.');
+console.log('PASS: all PI, PL, GPA and FGI titles, sections, fields and select options have English translations.');

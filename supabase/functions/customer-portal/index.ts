@@ -21,8 +21,8 @@ const sha256 = async (value: string) =>
 const sha256Bytes = async (value: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(value).buffer as ArrayBuffer)));
 
-const validType = (value: unknown) => ["PI", "PL", "GPA"].includes(String(value));
-const PDF_RENDER_VERSION = "26";
+const validType = (value: unknown) => ["PI", "PL", "GPA", "FGI"].includes(String(value));
+const PDF_RENDER_VERSION = "27";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 const validPayload = (value: unknown) =>
   value !== null && typeof value === "object" && !Array.isArray(value)
@@ -33,6 +33,7 @@ const sharedProfileMaps: Record<string, Record<string, string>> = {
   PI: { companyName: "companyName", registrationNo: "businessRegistrationNo", address: "headOfficeAddress" },
   PL: { companyName: "proposerName", address: "postalAddress", postcode: "postcode" },
   GPA: { companyName: "companyName", registrationNo: "companyRegistrationNo", address: "companyAddress", postcode: "postcode", email: "email", natureOfBusiness: "natureOfBusiness" },
+  FGI: { companyName: "fgiProposerName", address: "fgiPostalAddress", postcode: "fgiPostcode" },
 };
 const buildSharedProfile = async (admin: any, application: any) => {
   const email = String(application.customer_email || "").trim().toLowerCase();
@@ -355,6 +356,7 @@ Deno.serve(async (req: Request) => {
       PI: "PI-SECURITY-GUARDS-02-2025-v2",
       PL: "PUBLIC-LIABILITY-02-2025-v2",
       GPA: "BIZ-PA-PR-12-2025-v2",
+      FGI: "FIDELITY-GUARANTEE-INSURANCE-v1",
     };
     const suppliedIdempotencyKey = typeof body.idempotencyKey === "string" ? body.idempotencyKey.trim() : "";
     const idempotencyKey = suppliedIdempotencyKey || crypto.randomUUID();

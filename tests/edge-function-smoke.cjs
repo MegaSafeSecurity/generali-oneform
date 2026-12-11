@@ -6,7 +6,7 @@ require("../form-schemas.js");
 const cfg = window.GENERALI_ONEFORM_CONFIG;
 const schemas = window.GENERALI_FORM_SCHEMAS;
 assert.ok(cfg?.supabaseUrl && cfg?.supabaseAnonKey, "Supabase public config must exist");
-assert.deepEqual(Object.keys(schemas).sort(), ["GPA", "PI", "PL"]);
+assert.deepEqual(Object.keys(schemas).sort(), ["FGI", "GPA", "PI", "PL"]);
 for (const [type, schema] of Object.entries(schemas)) {
   const ids = schema.sections.flatMap((section) => section.fields.map((field) => field.id));
   assert.equal(ids.length, new Set(ids).size, type + " field IDs must be unique");

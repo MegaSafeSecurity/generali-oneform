@@ -5,7 +5,7 @@ global.window = {};
 require("../form-schemas.js");
 
 const schemas = window.GENERALI_FORM_SCHEMAS;
-assert.deepEqual(Object.keys(schemas).sort(), ["GPA", "PI", "PL"]);
+assert.deepEqual(Object.keys(schemas).sort(), ["FGI", "GPA", "PI", "PL"]);
 for (const [type, schema] of Object.entries(schemas)) {
   assert.ok(schema.title && schema.version && schema.template, type + " metadata missing");
   const fields = schema.sections.flatMap((section) => section.fields);
@@ -49,4 +49,4 @@ const appIndex = html.indexOf('src="./app.js');
 assert.ok(schemaIndex >= 0 && planIndex >= 0 && appIndex >= 0, "form schema, Biz PA plan calculator and app scripts must be present");
 assert.ok(schemaIndex < planIndex && planIndex < appIndex, "Biz PA plan calculator must load after schemas and before app.js");
 assert.ok(fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8").includes("validateBizPaPlan"), "Biz PA selection must be validated before review");
-console.log("PASS: PI, PL and GPA schemas, Biz PA plan selector integration, PDF field overlays, backend form versions and original templates verified.");
+console.log("PASS: PI, PL, GPA and FGI schemas, PDF field overlays, backend form versions and original templates verified.");

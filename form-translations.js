@@ -89,6 +89,22 @@
     witnessLocation:"Place of signing / witnessing", witnessDate:"Date of signing",
     paymentMethod:"Payment method", premiumAmount:"Premium / payment amount (RM)", bank:"Bank name",
     chequeNo:"Cheque number", chequeAmount:"Cheque amount (RM)",
+    fgiProposerName:"Name of proposer", fgiIdentityNo:"I/C or company number", fgiPostalAddress:"Postal address",
+    fgiBusiness:"Proposer business", fgiTelephone:"Telephone number", fgiInsuranceFrom:"Insurance period — from",
+    fgiInsuranceTo:"Insurance period — to", fgiPropertyLocation:"Location of property insured",
+    fgiPostcode:"Postcode", fgiPropertyPostcode:"Property postcode", fgiEmployees:"Particulars of employees to be insured",
+    fgiBasicCover:"Basic cover", fgiOtherExtensions:"Other extensions required", fgiQ1:"Risk and control question 1",
+    fgiQ1Details:"Particulars for question 1", fgiQ2:"Are employees at present in debt?", fgiQ2Details:"Particulars for question 2",
+    fgiQ3:"Employee checks and supervision", fgiQ3Details:"Particulars for question 3", fgiQ4:"Security / reference checks",
+    fgiQ4Details:"Particulars for question 4", fgiQ5:"Systems of check on stock and how often",
+    fgiQ6:"Professional audit — by whom and at what intervals", fgiQ7:"Other control and supervision particulars",
+    fgiQ8:"Have you ever sustained any loss from the risk to be insured against?", fgiQ8Details:"Particulars for question 8",
+    fgiQ9a:"Has any insurer declined to insure you?", fgiQ9b:"Has any insurer required special terms?",
+    fgiQ9c:"Has any insurer cancelled or refused renewal?", fgiQ9d:"Other insurer action / restrictions?", fgiQ9Details:"Full particulars for question 9",
+    fgiMarketingConsent:"Optional marketing consent", fgiProposerSignatureName:"Proposer signature name",
+    fgiDeclarationDate:"Declaration date", fgiThirdPartySignature:"Third party verification signature",
+    fgiThirdPartyName:"Third party verification name", fgiThirdPartyNric:"Third party verification NRIC number",
+    fgiThirdPartyDate:"Third party verification date",
     insuredPersons:"List of insured persons"
   };
   const sections = {
@@ -102,12 +118,16 @@
     "Anak syarikat dan soalan umum":"Subsidiaries and general questions",
     "Maklumat Orang Untuk Dihubungi (Contact Persons)":"Contact person 1 details",
     "Orang Untuk Dihubungi 2 (Contact Person 2)":"Contact person 2 details",
-    "Pengakuan, bayaran dan orang diinsuranskan":"Declaration, payment and insured persons"
+    "Pengakuan, bayaran dan orang diinsuranskan":"Declaration, payment and insured persons",
+    "Proposer and insurance details":"Proposer and insurance details",
+    "Particulars of employees to be insured":"Particulars of employees to be insured",
+    "Risk and control questions":"Risk and control questions",
+    "Declaration and verification":"Declaration and verification"
   };
   const titles = {
     PI:"Professional Indemnity — Security Guards Proposal Form",
     PL:"Public Liability Insurance Proposal Form",
-    GPA:"Group Personal Accident / Biz PA Proposal Form"
+    GPA:"Group Personal Accident / Biz PA Proposal Form", FGI:"Fidelity Guarantee Insurance Proposal Form"
   };
   const options = {
     "Ya":"Yes", "Tidak":"No", "Ya / Yes":"Yes", "Tidak / No":"No",
