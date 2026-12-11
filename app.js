@@ -1065,9 +1065,11 @@
   // PL identity/company number and GPA company-registration/business-licence fields can
   // represent different authorities or numbering systems. Never cross-fill them blindly.
   const sharedProfileFields = {
-    PI: { companyName: "companyName", piBusinessRegistrationNo: "businessRegistrationNo", kdnEsimsNo: "kdnLicenseNo", address: "headOfficeAddress" },
-    PL: { companyName: "proposerName", plIdentityNo: "identityNo", address: "postalAddress", postcode: "postcode" },
-    GPA: { companyName: "companyName", gpaCompanyRegistrationNo: "companyRegistrationNo", address: "companyAddress", postcode: "postcode", email: "email", natureOfBusiness: "natureOfBusiness" },
+    // Only fields with equivalent destinations are shared. Regulatory identifiers
+    // remain form-specific; PI's official template has no phone/email/postcode/nature fields.
+    PI: { companyName: "companyName", proposalDate: "proposalDate", piBusinessRegistrationNo: "businessRegistrationNo", kdnEsimsNo: "kdnLicenseNo", address: "headOfficeAddress" },
+    PL: { companyName: "proposerName", proposalDate: "proposalDate", plIdentityNo: "identityNo", address: "postalAddress", postcode: "postcode", telephone: "telephone", natureOfBusiness: "occupation" },
+    GPA: { companyName: "companyName", proposalDate: "proposalDate", gpaCompanyRegistrationNo: "companyRegistrationNo", address: "companyAddress", postcode: "postcode", telephone: "telephone", email: "email", natureOfBusiness: "natureOfBusiness" },
   };
   const readSharedProfile = () => {
     const value = customerState?.sharedProfile;
