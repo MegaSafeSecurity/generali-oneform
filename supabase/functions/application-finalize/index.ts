@@ -781,7 +781,7 @@ Deno.serve(async (req: Request) => {
     (pdf as any).__font = font;
     (pdf as any).__bold = bold;
     const formData = (application.form_data || {}) as Record<string, unknown>;
-    formData.agentBrokerSignatureName = "JORDEN SIEW";
+    // Never prefill the agent/broker signature line with a fixed staff name. Witness name is optional customer input.
 
     const { data: documents } = await admin.from("application_documents")
       .select("document_type,storage_bucket,storage_path,mime_type,scan_status")

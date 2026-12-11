@@ -85,7 +85,7 @@
     contactPerson1Phone:"Contact person 1 phone number", contactPerson2Name:"Contact person 2 name",
     contactPerson2Designation:"Contact person 2 designation", contactPerson2Phone:"Contact person 2 phone number",
     agentNameCode:"Agent name / code", authorizedOfficerName:"Authorised officer name",
-    authorizedOfficerDesignation:"Authorised officer designation", witnessName:"Witness name (Witnessed by)",
+    authorizedOfficerDesignation:"Authorised officer designation", witnessName:"Witness name (Witnessed by — optional)",
     witnessLocation:"Place of signing / witnessing", witnessDate:"Date of signing",
     paymentMethod:"Payment method", premiumAmount:"Premium / payment amount (RM)", bank:"Bank name",
     chequeNo:"Cheque number", chequeAmount:"Cheque amount (RM)",
@@ -100,6 +100,8 @@
     "Insurans terdahulu dan pengakuan":"Previous insurance and declaration",
     "Butiran pencadang":"Proposer details",
     "Anak syarikat dan soalan umum":"Subsidiaries and general questions",
+    "Maklumat Orang Untuk Dihubungi (Contact Persons)":"Contact person 1 details",
+    "Orang Untuk Dihubungi 2 (Contact Person 2)":"Contact person 2 details",
     "Pengakuan, bayaran dan orang diinsuranskan":"Declaration, payment and insured persons"
   };
   const titles = {

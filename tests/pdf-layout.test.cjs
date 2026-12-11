@@ -134,7 +134,6 @@ assert(finalizer.includes('"x-oneform-internal": service'));
 assert(portal.includes('"x-oneform-internal": service'));
 assert(finalizer.includes('drawField(p3,data,"agentBrokerSignatureName",60,396,100,9,1)'));
 assert(finalizer.includes('drawField(p3,data,"agentNameCode",112,324,430,9,1)'));
-assert(finalizer.includes('formData.agentBrokerSignatureName = "JORDEN SIEW";'));
 const clearHelperStart=finalizer.indexOf('const drawFieldCleared');
 const clearHelperEnd=finalizer.indexOf('const drawTableCell',clearHelperStart);
 assert(clearHelperStart>=0 && clearHelperEnd>clearHelperStart);
@@ -166,3 +165,5 @@ assert.strictEqual(dateSandbox.formatPdfDate('dateOfBirth', '1963-03-12'), '12/0
 assert.strictEqual(dateSandbox.formatPdfDate('priorExpiry', '2027-12-01'), '01/12/2027');
 assert.strictEqual(dateSandbox.formatPdfDate('witnessDate', '30/11/2026'), '30/11/2026');
 console.log('PASS: PDF layout, box-safe text, original form checkboxes, versioned regeneration, customer recovery.');
+
+assert(!finalizer.includes("JORDEN SIEW"));

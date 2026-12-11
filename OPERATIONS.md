@@ -110,3 +110,7 @@ The short URL is a bearer credential: share it privately with its intended custo
 - Page 1: print companyRegistrationNo beneath the bilingual “Company Registration / Business License No. / Pendaftaran Syarikat / No. Lesen Perniagaan” label, in a 260pt-wide, one-line 9pt cell. This accommodates identifiers such as “1403636-X / 202101003338”; do not send this field to LAMPIRAN JAWAPAN. SST remains in its separate right-hand field.
 - Increment PDF_RENDER_VERSION in both application-finalize and customer-portal together whenever these PDF coordinates change, so existing downloads regenerate from the same renderer version.
 - Regression checks: npm test, npm run test:smoke, git diff --check, and inspect the next generated GPA PDF with realistic company registration, witness name, Agent’s Name Code and both contact persons populated.
+
+## GPA customer form contact and witness fields
+- Contact Person 1 and Contact Person 2 are separate schema sections/cards, not part of Subsidiaries and General Questions.
+- GPA witness name is optional. Never prefill agent/broker signature name with a fixed staff name; customer-supplied witnessName remains the optional witnessed-by name.

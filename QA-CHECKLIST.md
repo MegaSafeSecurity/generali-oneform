@@ -34,3 +34,8 @@
 - [ ] Witness name appears below “Witnessed by / Disaksikan oleh” on page 3.
 - [ ] Agent’s Name Code is writable in the Agent Use Only field on page 3.
 - [ ] Company Registration / Business License No. appears below its bilingual label and fits “1403636-X / 202101003338” on one line without a continuation page.
+
+## GPA form UX regression checks
+- [ ] Contact Person 1 and Contact Person 2 appear in separate fieldset cards, outside Subsidiaries and General Questions.
+- [ ] Witness name is optional and can remain blank.
+- [ ] No staff name such as JORDEN SIEW is automatically inserted in the GPA PDF.

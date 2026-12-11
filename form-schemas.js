@@ -166,20 +166,24 @@
           field("generalQuestion3", "Adakah tuntutan dibuat dalam tempoh lima tahun lepas?", "select", false, { options: yesNo }),
           field("generalQuestion4", "Adakah mana-mana orang yang diinsuranskan mempunyai kecacatan / keadaan perubatan yang perlu didedahkan?", "select", false, { options: yesNo }),
           field("generalQuestionDetails", "Butiran penuh jika jawapan Ya", "textarea"),
-          field("contactPerson1Name", "Nama orang untuk dihubungi 1", "text"),
-          field("contactPerson1Designation", "Jawatan orang untuk dihubungi 1", "text"),
-          field("contactPerson1Phone", "No. telefon orang untuk dihubungi 1", "tel"),
-          field("contactPerson2Name", "Nama orang untuk dihubungi 2", "text"),
-          field("contactPerson2Designation", "Jawatan orang untuk dihubungi 2", "text"),
-          field("contactPerson2Phone", "No. telefon orang untuk dihubungi 2", "tel"),
           field("insuranceFrom", "Tempoh insurans — dari", "date"),
           field("insuranceTo", "Tempoh insurans — hingga", "date")
         ]),
-        group("Pengakuan, bayaran dan orang diinsuranskan", [
+        group("Maklumat Orang Untuk Dihubungi (Contact Persons)", [
+          field("contactPerson1Name", "Nama orang untuk dihubungi 1", "text"),
+          field("contactPerson1Designation", "Jawatan orang untuk dihubungi 1", "text"),
+          field("contactPerson1Phone", "No. telefon orang untuk dihubungi 1", "tel")
+        ]),
+        group("Orang Untuk Dihubungi 2 (Contact Person 2)", [
+          field("contactPerson2Name", "Nama orang untuk dihubungi 2", "text"),
+          field("contactPerson2Designation", "Jawatan orang untuk dihubungi 2", "text"),
+          field("contactPerson2Phone", "No. telefon orang untuk dihubungi 2", "tel")
+        ]),
+                group("Pengakuan, bayaran dan orang diinsuranskan", [
           field("agentNameCode", "Nama / kod ejen", "text"),
           field("authorizedOfficerName", "Nama pegawai yang diberi kuasa", "text"),
           field("authorizedOfficerDesignation", "Jawatan pegawai yang diberi kuasa", "text"),
-          field("witnessName", "Nama saksi / Disaksikan oleh", "text"),
+          field("witnessName", "Nama saksi / Disaksikan oleh (pilihan)", "text"),
           field("witnessLocation", "Tempat tandatangan / disaksikan", "text"),
           field("witnessDate", "Tarikh tandatangan", "date"),
           field("paymentMethod", "Kaedah bayaran", "select", false, { options: [{ value: "Online Transfer", label: "Pemindahan dalam talian" }, { value: "Credit/Debit Card", label: "Kad kredit / debit" }, { value: "Cash", label: "Tunai" }, { value: "Cheque", label: "Cek" }] }),

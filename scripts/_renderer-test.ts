@@ -676,7 +676,6 @@ const overlayOriginalForm = (
 };
 
 const values: Record<string, unknown> = Object.fromEntries(Object.keys(labels).map((key) => [key, 'TEST ' + key]));
-values.agentBrokerSignatureName = 'JORDEN SIEW';
 for (const key of ['kdnLicensed','ppkkmMember','firearmsEquipped','trainingProvided','backgroundCheck','drugTesting','sopReviewed','codeOfEthics','ppkkmAgreement','outsourcing','disciplinaryProceedings','notifiedCircumstances','priorInsurance','priorDeclinedInsurance','priorSpecialTerms','priorCancelledRenewal','gstRegistrant','premisesGoodRepair','currentlyInsured','declinedInsurance','specialTerms','cancelledRenewal','separateBilling','generalQuestion1','generalQuestion2','generalQuestion3','generalQuestion4','declarationAccepted','marketingConsent']) values[key]='yes';
 values.activityBreakdown='10%\n20%\n5%\n5%\n10%\n10%\n15%\n15%\n10%\n10%';
 values.insuredPersons='JOHN DOE|123456-78-9012|01/01/1990|M|Plan 1|Security Guard|Class 1|Malaysian|A|RM 100.00\nJANE DOE|234567-89-0123|02/02/1991|F|Plan 2|Supervisor|Class 2|Malaysian|B|RM 200.00';
