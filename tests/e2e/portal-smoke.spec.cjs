@@ -138,3 +138,11 @@ test.describe('Agent dashboard responsive actions', () => {
     });
   }
 });
+
+test('customer submission has persistent feedback and a live success target', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#submitFeedback')).toHaveAttribute('role', 'status');
+  await expect(page.locator('#submitFeedback')).toHaveAttribute('aria-live', 'polite');
+  await expect(page.locator('#doneText')).toHaveAttribute('role', 'status');
+  await expect(page.locator('#doneText')).toHaveAttribute('aria-live', 'polite');
+});
