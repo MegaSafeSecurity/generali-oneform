@@ -588,7 +588,7 @@
   };
 
   const isTextEntryField = (type) => ["text","textarea","tel"].includes(type);
-  const isNumericEntryField = (fieldId, type) => type === "tel" || /(^|_)(phone|telephone|mobile|postcode|postalcode|nric|ic|identitynumber|registrationnumber)$/i.test(fieldId) || /^(contactPerson[12]Phone|agentVerificationNric|identityNo|fgiIdentityNo|nricPassport|postcode|fgiPostcode|fgiPropertyPostcode)$/i.test(fieldId);
+  const isNumericEntryField = (fieldId, type) => type === "tel" || /(^|_)(phone|telephone|mobile|postcode|postalcode|nric|ic|identitynumber|registrationnumber)$/i.test(fieldId) || /^(contactPerson[12]Phone|agentVerificationNric|nricPassport|postcode|fgiPostcode|fgiPropertyPostcode)$/i.test(fieldId);
   const uppercaseEntry = (value) => typeof value === "string" ? value.toLocaleUpperCase("en-MY") : value;
   const normalizeFormDataForSchema = (formType, data) => {
     const schema = schemas[formType];
