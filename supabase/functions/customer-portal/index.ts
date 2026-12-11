@@ -49,9 +49,11 @@ const validPayload = (value: unknown) =>
 // number and GPA company-registration/business-licence number are not interchangeable.
 // The KDN eSIMS licence number is also a separate field and must never replace SSM numbers.
 const sharedProfileMaps: Record<string, Record<string, string>> = {
-  PI: { companyName: "companyName", piBusinessRegistrationNo: "businessRegistrationNo", kdnEsimsNo: "kdnLicenseNo", address: "headOfficeAddress" },
-  PL: { companyName: "proposerName", plIdentityNo: "identityNo", address: "postalAddress", postcode: "postcode" },
-  GPA: { companyName: "companyName", gpaCompanyRegistrationNo: "companyRegistrationNo", address: "companyAddress", postcode: "postcode", email: "email", natureOfBusiness: "natureOfBusiness" },
+  // Share only fields that have an equivalent field in the destination form.
+  // Registration, KDN eSIMS and PL identity/company numbers are intentionally separate.
+  PI: { companyName: "companyName", proposalDate: "proposalDate", piBusinessRegistrationNo: "businessRegistrationNo", kdnEsimsNo: "kdnLicenseNo", address: "headOfficeAddress" },
+  PL: { companyName: "proposerName", proposalDate: "proposalDate", plIdentityNo: "identityNo", address: "postalAddress", postcode: "postcode", telephone: "telephone", natureOfBusiness: "occupation" },
+  GPA: { companyName: "companyName", proposalDate: "proposalDate", gpaCompanyRegistrationNo: "companyRegistrationNo", address: "companyAddress", postcode: "postcode", telephone: "telephone", email: "email", natureOfBusiness: "natureOfBusiness" },
   FGI: { companyName: "fgiProposerName", address: "fgiPostalAddress", postcode: "fgiPostcode" },
 };
 const buildSharedProfile = async (admin: any, application: any) => {
