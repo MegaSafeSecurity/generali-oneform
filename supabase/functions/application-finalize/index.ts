@@ -17,7 +17,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "23";
+const PDF_RENDER_VERSION = "24";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -599,7 +599,7 @@ const overlayOriginalForm = (
       markCheckbox(p3,data,"declarationAccepted",31,590.42);
       markCheckbox(p3,data,"marketingConsent",31,561.62);
       drawStampInBox(p3,stampImage,430,448,60,40);
-      drawImageInBox(p3,signatureImage,238,448,60,40);
+      drawImageInBox(p3,signatureImage,350,448,60,40);
     }
     const insuredRows = Array.isArray(data.insuredPersons)
       ? data.insuredPersons.map((person: any) => [
