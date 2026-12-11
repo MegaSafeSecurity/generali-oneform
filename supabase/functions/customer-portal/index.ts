@@ -285,7 +285,7 @@ Deno.serve(async (req: Request) => {
   }
 
   // Staff correction links and reversible application archiving.
-  if (["staff_load", "staff_save", "create_correction_link", "archive_application", "restore_application"].includes(action)) {
+  if (["staff_load", "staff_save", "staff_upload", "create_correction_link", "archive_application", "restore_application"].includes(action)) {
     const authorization = req.headers.get("Authorization") || "";
     if (!authorization.startsWith("Bearer ")) return json(401, { ok: false, code: "AUTH_REQUIRED" });
     const authClient = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
