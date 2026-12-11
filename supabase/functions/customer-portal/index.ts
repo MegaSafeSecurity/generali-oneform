@@ -327,7 +327,7 @@ Deno.serve(async (req: Request) => {
       const bucket = "private-application-files";
       const { error: uploadError } = await admin.storage.from(bucket).upload(storagePath, bytes, { contentType: mimeType, upsert: false });
       if (uploadError) {
-        console.error("staff signature upload failed", uploadError.code || uploadError.message);
+        console.error("staff signature upload failed", uploadError.message);
         return json(500, { ok: false, code: "UPLOAD_FAILED" });
       }
       const { data: document, error: documentError } = await admin.from("application_documents").insert({
