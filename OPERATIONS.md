@@ -16,13 +16,14 @@ HQ provisioning is recorded in migration `20261130110000_provision_primary_hq_te
 
 ## Application workflow
 
-1. An active Agent or HQ creates a PI, PL or GPA customer link in the dashboard.
-2. `customer-portal` creates a draft application and a random 256-bit customer token. Only the SHA-256 token digest is stored in `guest_links`. Links expire after seven days and allow one submission.
-3. The customer fills the versioned form schema in `form-schemas.js`. Data is saved through the Edge Function, not by giving the public browser direct table access.
-4. Signature, company stamp and supporting documents are uploaded through the Edge Function to the private `private-application-files` bucket. Supporting documents remain `pending` scan status; they are not automatically attached to outbound email.
-5. On submission, the application is locked, the guest token is revoked, and `application-finalize` generates a PDF packet. The packet contains a complete field-by-field submission summary plus the original Generali PDF template with key fields overlaid.
-6. The generated PDF is stored privately and recorded in `application_documents`. An email submission and outbox record are created for HQ.
-7. `email-notify` sends the PDF to HQ using Gmail API OAuth. The dashboard can download the PDF and retry email delivery.
+1. An active Agent or HQ creates one customer-case link in the dashboard.
+2. `customer-portal` creates a customer case and a 16-character short-code capability. Only the SHA-256 short-code digest is stored in `customer_case_links`. Links expire after seven days; the customer can use one link to start each available form type.
+3. Each selected form is a separate `applications` record linked to the customer case. Each form keeps its own reference, status, documents, PDF and HQ review. The customer submits each application independently.
+4. The customer fills the versioned form schema in `form-schemas.js`. Data is saved through the Edge Function, not by giving the public browser direct table access.
+5. Signature, company stamp and supporting documents are uploaded through the Edge Function to the private `private-application-files` bucket. Supporting documents remain `pending` scan status; they are not automatically attached to outbound email.
+6. On submission, that application is locked and `application-finalize` generates its PDF packet. The packet contains a complete field-by-field submission summary plus the original Generali PDF template with key fields overlaid.
+7. The generated PDF is stored privately and recorded in `application_documents`. An email submission and outbox record are created for HQ.
+8. `email-notify` sends the PDF to HQ using Gmail API OAuth. The dashboard can download the PDF and retry email delivery.
 
 ## Edge Functions
 
@@ -31,6 +32,7 @@ HQ provisioning is recorded in migration `20261130110000_provision_primary_hq_te
 | `customer-portal` | Disabled at gateway; token and agent JWT are checked in code | Public customer capability links, save, upload, submit, download |
 | `application-finalize` | Required | PDF generation, agent/HQ download, email retry |
 | `email-notify` | Required; service-role bearer only | Gmail API send and outbox state transitions |
+| `storage-usage-monitor` | Disabled at gateway; dedicated shared secret checked in code | Quota alerts and old unreferenced private-file cleanup |
 
 Deploy from the repository root:
 
@@ -39,6 +41,21 @@ npx supabase functions deploy customer-portal --use-api --no-verify-jwt --projec
 npx supabase functions deploy application-finalize --use-api --project-ref xaidyjflzrnzomjsxhfu
 npx supabase functions deploy email-notify --use-api --project-ref xaidyjflzrnzomjsxhfu
 ```
+
+## Supabase quota monitor (optional)
+
+The scheduled GitHub Actions workflow checks database and Storage usage hourly. It sends Telegram alerts at 80%, escalates at 95%, and never blocks application uploads. Supabase itself may reject writes once a hard quota is exhausted. Alerts are rate-limited to once per 24 hours per metric, except for a new 95% escalation.
+
+The monitor only removes objects in `private-application-files` that are older than 30 days and have no matching metadata in `application_documents` or the legacy `application_files` table. It deletes objects through the Supabase Storage API; it never deletes application records or referenced documents. The cleanup is limited to 500 objects per run.
+
+Before enabling it:
+
+1. Apply `20261211064500_supabase_quota_monitor.sql` with `npx supabase db push --project-ref xaidyjflzrnzomjsxhfu`, then deploy `storage-usage-monitor` with `npx supabase functions deploy storage-usage-monitor --use-api --no-verify-jwt --project-ref xaidyjflzrnzomjsxhfu`. Its dedicated `x-oneform-monitor-secret` is checked inside the function.
+2. Set these Supabase Edge Function secrets: `ONEFORM_MONITOR_TRIGGER_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `SUPABASE_DB_LIMIT_BYTES`, and `SUPABASE_STORAGE_LIMIT_BYTES`. Use the current limits shown for this project in Supabase; do not assume plan limits are unchanged.
+3. Add repository Actions secrets `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `ONEFORM_MONITOR_TRIGGER_SECRET`. The trigger secret must match the Supabase Edge secret. Never commit or paste secrets into source files or chat.
+4. After deploying and setting all secrets, add the Actions variable `ONEFORM_MONITOR_ENABLED=true`, then manually run `workflow_dispatch` to confirm Telegram delivery and the monitor response.
+
+The repository is public, so Copilot Automations cannot be created here. This workflow uses a scheduled GitHub-hosted runner instead; scheduled runs are best-effort and may be delayed or disabled by GitHub inactivity policies. It is not a continuously running agent.
 
 ## Gmail delivery — one-time setup
 
@@ -65,6 +82,8 @@ Do not paste OAuth secrets or refresh tokens into ChatGPT, GitHub, `config.js`, 
 ## Database and migration discipline
 
 - The production schema is authoritative. It uses `applications.insurance_type`, `applications.form_data`, and roles `agent` / `admin`.
+- Multi-form customer cases use `customer_cases` as the grouping record and `applications.customer_case_id` to associate independently reviewed forms. A case allows one application per insurance type. `customer_case_links` stores only a hashed capability and is inaccessible to `anon` and `authenticated`; use the `customer-portal` Edge Function for all customer-case operations.
+- A customer case permits one active application per insurance type. Case and application writes that set the association are server-managed; the public customer never receives direct table access or Supabase service-role credentials.
 - New profile creation uses a server-side Auth trigger with a non-empty name fallback and always creates an inactive `agent`.
 - Legacy permissive RLS policies from the old scaffold were removed. Current owner/admin policies and server-only link/outbox policies remain.
 - A pre-repair schema snapshot was inspected during the 30 November repair but is not committed. Create a fresh database backup before any future destructive change.

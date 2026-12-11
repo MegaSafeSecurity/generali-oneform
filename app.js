@@ -96,10 +96,14 @@
     });
     const button = $("langBtn");
     if (button) { button.textContent = currentLanguage === "ms" ? "EN" : "BM"; button.setAttribute("aria-label", currentLanguage === "ms" ? "Switch to English" : "Tukar ke Bahasa Melayu"); }
+    if ($("multiFormHint")) $("multiFormHint").textContent = currentLanguage === "en"
+      ? "One secure link lets a customer choose and complete each available form separately."
+      : "Satu pautan selamat membolehkan pelanggan memilih dan melengkapkan setiap jenis borang secara berasingan.";
     try { localStorage.setItem("generali_oneform_language", currentLanguage); } catch (_) {}
     if (customerState?.formType) {
       if ($("formView") && !$("formView").classList.contains("hidden")) renderCustomerForm();
       else if ($("reviewView") && !$("reviewView").classList.contains("hidden")) renderReview();
+      else if (customerState.caseMode && !$("custHomeView")?.classList.contains("hidden")) renderCustomerCaseHome();
     }
   };
 
@@ -484,6 +488,8 @@
       const messages = {
         LINK_INVALID_OR_EXPIRED: "Pautan pelanggan tidak sah atau telah tamat tempoh.",
         LINK_ALREADY_USED: "Pautan ini telah digunakan. Hubungi ejen jika perlu pembetulan.",
+        CUSTOMER_FORM_ALREADY_EXISTS: currentLanguage === "en" ? "This form is already in your customer case. Refresh the list and continue it there." : "Borang ini sudah tersedia dalam kes pelanggan anda. Muat semula senarai dan teruskan dari sana.",
+        CUSTOMER_CASE_LINK_EXPIRED: currentLanguage === "en" ? "This customer link has expired. Contact your agent for a new link." : "Pautan pelanggan ini telah tamat tempoh. Hubungi ejen untuk pautan baharu.",
         APPLICATION_LOCKED: "Permohonan ini telah dihantar dan tidak boleh diubah.",
         APPLICATION_ARCHIVED: currentLanguage === "en" ? "This application is archived. Ask HQ or your agent to restore it." : "Permohonan ini berada dalam arkib. Hubungi HQ atau ejen untuk memulihkannya.",
         APPLICATION_NOT_READY_FOR_CORRECTION: currentLanguage === "en" ? "This application cannot be reopened for correction while email delivery is pending or it is closed." : "Permohonan belum boleh dibuka untuk pembetulan kerana e-mel masih diproses atau permohonan telah ditutup.",
@@ -510,9 +516,8 @@
     try {
       const idempotencyKey = pendingCreateKey || (pendingCreateKey = crypto.randomUUID());
       const result = await customerPortalRequest({
-        action: "create",
+        action: "create_case",
         idempotencyKey,
-        formType: $("linkForm")?.value || "PI",
         customerEmail: $("customerEmail")?.value.trim() || null,
       }, session.access_token);
       if (!/^[A-Za-z0-9_-]{16}$/.test(String(result.shortCode || ""))) {
@@ -534,7 +539,7 @@
         share.textContent = formText("Kongsi WhatsApp", "Share on WhatsApp");
         $("linkResult").appendChild(share);
       }
-      share.href = "https://wa.me/?text=" + encodeURIComponent("Sila lengkapkan borang Generali OneForm " + result.referenceNo + ": " + brandedCustomerUrl);
+      share.href = "https://wa.me/?text=" + encodeURIComponent("Sila pilih dan lengkapkan borang Generali OneForm untuk rujukan " + result.referenceNo + ": " + brandedCustomerUrl);
       await loadApplications();
       pendingCreateKey = null;
       notify(formText("Pautan pelanggan berjaya dicipta.", "Customer link created successfully."));
@@ -552,6 +557,110 @@
     return hash.get("customer") || "";
   };
 
+  const refreshCustomerCase = async () => {
+    const result = await customerPortalRequest({ action: "case_load", token: customerState.token });
+    customerState.caseReferenceNo = result.referenceNo;
+    customerState.customerEmail = result.customerEmail || customerState.customerEmail || "";
+    customerState.expiresAt = result.expiresAt;
+    customerState.caseApplications = result.applications || [];
+    renderCustomerCaseHome();
+  };
+
+  const renderCustomerCaseHome = () => {
+    $("custTitle").textContent = formText("Pilih borang permohonan", "Choose an application form");
+    $("custRef").textContent = customerState.caseReferenceNo;
+    $("custValidDate").textContent = new Date(customerState.expiresAt).toLocaleString(currentLanguage === "en" ? "en-MY" : "ms-MY");
+    $("custContinue").classList.add("hidden");
+    const host = $("caseApplications");
+    host.classList.remove("hidden");
+    host.replaceChildren();
+    const existing = new Map((customerState.caseApplications || []).map((item) => [item.insurance_type, item]));
+    ["PI", "PL", "GPA", "FGI"].forEach((formType) => {
+      const application = existing.get(formType);
+      const card = document.createElement("div");
+      card.className = "case-form-option";
+      const details = document.createElement("div");
+      const title = document.createElement("strong");
+      title.textContent = formTitleLabel(formType, schemas[formType]?.title || formType);
+      const subtitle = document.createElement("small");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = application ? "secondary" : "primary";
+      if (application) {
+        const archived = Boolean(application.archived_at);
+        subtitle.textContent = application.reference_no + " · " +
+          (archived ? formText("Diarkibkan", "Archived") : String(application.status || "draft").replaceAll("_", " "));
+        if (archived) {
+          button.disabled = true;
+          button.textContent = formText("Hubungi ejen", "Contact agent");
+        } else {
+          const editable = ["draft", "needs_correction", "submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received"].includes(application.status);
+          button.textContent = editable
+            ? formText("Teruskan", "Continue")
+            : formText("Muat turun PDF", "Download PDF");
+          button.dataset.caseApplication = application.id;
+          button.dataset.caseFormType = formType;
+          button.dataset.caseEditable = editable ? "true" : "false";
+        }
+      } else {
+        subtitle.textContent = formText("Belum dimulakan", "Not started");
+        button.textContent = formText("Mulakan", "Start");
+        button.dataset.caseCreateForm = formType;
+      }
+      details.append(title, subtitle);
+      card.append(details, button);
+      host.appendChild(card);
+    });
+    host.onclick = async (event) => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      button.disabled = true;
+      const originalLabel = button.textContent;
+      button.textContent = formText("Memproses…", "Loading…");
+      try {
+        if (button.dataset.caseCreateForm) {
+          const created = await customerPortalRequest({
+            action: "case_create_form", token: customerState.token, formType: button.dataset.caseCreateForm,
+          });
+          await openCustomerCaseApplication(created.application.id);
+        } else if (button.dataset.caseApplication) {
+          customerState.applicationId = button.dataset.caseApplication;
+          customerState.formType = button.dataset.caseFormType;
+          if (button.dataset.caseEditable === "true") await openCustomerCaseApplication(button.dataset.caseApplication);
+          else await downloadCustomerPdf();
+        }
+      } catch (error) {
+        notify(error.message);
+        if (button.dataset.caseCreateForm) {
+          try { await refreshCustomerCase(); } catch (refreshError) { notify(refreshError.message); }
+        }
+      } finally {
+        button.disabled = false;
+        button.textContent = originalLabel;
+      }
+    };
+  };
+
+  const openCustomerCaseApplication = async (applicationId) => {
+    const result = await customerPortalRequest({
+      action: "case_load_form", token: customerState.token, applicationId,
+    });
+    customerState.applicationId = applicationId;
+    customerState.formType = result.formType;
+    customerState.formData = result.formData || {};
+    customerState.sharedProfile = result.sharedProfile || {};
+    customerState.customerEmail = result.customerEmail || customerState.customerEmail || "";
+    customerState.referenceNo = result.referenceNo;
+    customerState.editable = result.editable;
+    customerState.status = result.status;
+    customerState.documents = result.documents || [];
+    customerState.updatedAt = result.updatedAt;
+    signatureUploaded = customerState.documents.some((doc) => doc.document_type === "applicant_signature");
+    stampUploaded = customerState.documents.some((doc) => doc.document_type === "company_stamp");
+    renderCustomerForm();
+    initSignaturePad();
+  };
+
   const startCustomerPortal = async (token) => {
     customerState = { token, formType: null, formData: {}, customerEmail: "" };
     document.body.dataset.mode = "app";
@@ -559,6 +668,15 @@
     $("custTitle").textContent = formText("Memuatkan borang pelanggan…", "Loading customer form…");
     try {
       const result = await customerPortalRequest({ action: "load", token });
+      if (result.isCustomerCase) {
+        customerState.caseMode = true;
+        customerState.caseReferenceNo = result.referenceNo;
+        customerState.expiresAt = result.expiresAt;
+        customerState.customerEmail = result.customerEmail || "";
+        customerState.caseApplications = result.applications || [];
+        renderCustomerCaseHome();
+        return;
+      }
       customerState.formType = result.formType;
       customerState.formData = result.formData || {};
       customerState.sharedProfile = result.sharedProfile || {};
@@ -1070,8 +1188,9 @@
     if (!["image/png","image/jpeg","application/pdf"].includes(file.type)) throw new Error(formText("Format fail tidak disokong: ", "Unsupported file format: ") + file.name);
     const fileBase64 = await fileToDataUrl(file);
     const result = await customerPortalRequest({
-      action: "upload",
+      action: customerState.caseMode ? "case_upload" : "upload",
       token: customerState.token,
+      ...(customerState.caseMode ? { applicationId: customerState.applicationId } : {}),
       documentType,
       fileName: file.name,
       mimeType: file.type,
@@ -1228,8 +1347,9 @@
       return;
     }
     const result = await customerPortalRequest({
-      action: "save",
+      action: customerState.caseMode ? "case_save" : "save",
       token: customerState.token,
+      ...(customerState.caseMode ? { applicationId: customerState.applicationId } : {}),
       formData: customerState.formData,
       customerEmail: customerState.customerEmail,
       expectedUpdatedAt: customerState.updatedAt,
@@ -1277,8 +1397,9 @@
       return;
     }
     const result = await customerPortalRequest({
-      action: "submit",
+      action: customerState.caseMode ? "case_submit" : "submit",
       token: customerState.token,
+      ...(customerState.caseMode ? { applicationId: customerState.applicationId } : {}),
       formData: customerState.formData,
       customerEmail: customerState.customerEmail,
       expectedUpdatedAt: customerState.updatedAt,
@@ -1305,7 +1426,11 @@
     const originalLabel = button?.textContent || "";
     if (button) { button.disabled = true; button.textContent = formText("Membuka PDF…", "Opening PDF…"); }
     try {
-      const result = await customerPortalRequest({ action: "download", token: customerState.token });
+      const result = await customerPortalRequest({
+        action: customerState.caseMode ? "case_download" : "download",
+        token: customerState.token,
+        ...(customerState.caseMode ? { applicationId: customerState.applicationId } : {}),
+      });
       if (pdfWindow && !pdfWindow.closed) pdfWindow.location.replace(result.url);
       else {
         const anchor = document.createElement("a");
@@ -1372,7 +1497,6 @@
   ["logoutBtn","pendingLogout"].forEach((id) => $(id)?.addEventListener("click", logout));
   $("pendingRefresh")?.addEventListener("click", async () => { try { await loadProfile(); } catch (e) { notify(e.message); } });
   $("createLink")?.addEventListener("click", createCustomerLink);
-  $("linkForm")?.addEventListener("change", () => { pendingCreateKey = null; });
   $("customerEmail")?.addEventListener("input", () => { pendingCreateKey = null; });
   $("copyLink")?.addEventListener("click", async () => {
     const value = $("guestUrl")?.value;
@@ -1416,6 +1540,9 @@
       customerState = null;
       showOnly("dashView");
       try { await loadApplications(); } catch (error) { notify(error.message); }
+    } else if (customerState?.caseMode) {
+      try { await refreshCustomerCase(); } catch (error) { notify(error.message); }
+      showOnly("custHomeView");
     } else showOnly("custHomeView");
   });
   $("saveAndSendCustomer")?.addEventListener("click", async () => {
@@ -1432,7 +1559,12 @@
   });
   $("downloadPdfDone")?.addEventListener("click", downloadCustomerPdf);
   $("downloadPdfReview")?.addEventListener("click", () => notify(formText("PDF akhir dijana selepas permohonan dihantar.", "The final PDF is generated after the application is submitted.")));
-  $("doneHome")?.addEventListener("click", () => {
+  $("doneHome")?.addEventListener("click", async () => {
+    if (customerState?.caseMode) {
+      try { await refreshCustomerCase(); showOnly("custHomeView"); }
+      catch (error) { notify(error.message); }
+      return;
+    }
     history.replaceState(null, "", location.pathname + location.search);
     customerState = null;
     showOnly("authView");
@@ -1487,7 +1619,7 @@
     }
   });
   $("downloadTemplate")?.addEventListener("click", () => {
-    const type = customerState?.formType || $("linkForm")?.value || "PI";
+    const type = customerState?.formType || "PI";
     const template = schemas[type]?.template || ({ PI:"PI-Security-Guards-02-2025.pdf", PL:"Public-Liability-02-2025.pdf", GPA:"Biz-PA-Proposal-12-2025.pdf" })[type];
     const anchor = document.createElement("a");
     anchor.href = "./templates/" + template;

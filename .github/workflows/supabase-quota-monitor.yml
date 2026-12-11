@@ -1,0 +1,44 @@
+name: Supabase quota monitor
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-quota-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    if: vars.ONEFORM_MONITOR_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate monitor secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          ONEFORM_MONITOR_TRIGGER_SECRET: ${{ secrets.ONEFORM_MONITOR_TRIGGER_SECRET }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_URL" || { echo "Missing SUPABASE_URL repository secret"; exit 1; }
+          test -n "$SUPABASE_ANON_KEY" || { echo "Missing SUPABASE_ANON_KEY repository secret"; exit 1; }
+          test -n "$ONEFORM_MONITOR_TRIGGER_SECRET" || { echo "Missing ONEFORM_MONITOR_TRIGGER_SECRET repository secret"; exit 1; }
+
+      - name: Check usage, alert and clean unreferenced storage objects
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          ONEFORM_MONITOR_TRIGGER_SECRET: ${{ secrets.ONEFORM_MONITOR_TRIGGER_SECRET }}
+        run: |
+          set -euo pipefail
+          curl --fail-with-body --silent --show-error --max-time 120 \
+            "$SUPABASE_URL/functions/v1/storage-usage-monitor" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "x-oneform-monitor-secret: $ONEFORM_MONITOR_TRIGGER_SECRET" \
+            -H "Content-Type: application/json" \
+            --data '{}'

@@ -100,6 +100,14 @@ h1 em{font-style:italic}
 .link-create{display:grid;grid-template-columns:1fr auto;gap:8px}
 .link-create select{min-width:0;border:1px solid var(--line);border-radius:11px;padding:12px;background:#fff;font:600 13px var(--sans);color:var(--ink)}
 .link-create .primary{width:auto}
+.multi-form-create{grid-template-columns:1fr}
+.multi-form-create .primary{justify-self:end}
+.multi-form-hint{display:block;margin-top:8px}
+.case-applications{display:grid;gap:10px;margin-top:18px}
+.case-form-option{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.case-form-option strong,.case-form-option small{display:block}
+.case-form-option small{margin-top:4px;color:#6a7482}
+.case-form-option button{flex:0 0 auto}
 .summary-title{grid-column:1/-1;margin:16px 0 0;font-size:16px;padding-bottom:6px;border-bottom:1px solid var(--line)}
 .summary-title:first-child{margin-top:0}
 .row-del{border:0;background:#f0f2f5;border-radius:6px;width:28px;height:28px;cursor:pointer;color:#6a7482;font-size:16px;line-height:1}

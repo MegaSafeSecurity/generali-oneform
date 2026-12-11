@@ -22,6 +22,12 @@ const sha256Bytes = async (value: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(value).buffer as ArrayBuffer)));
 
 const validType = (value: unknown) => ["PI", "PL", "GPA", "FGI"].includes(String(value));
+const formVersions: Record<string, string> = {
+  PI: "PI-SECURITY-GUARDS-02-2025-v2",
+  PL: "PUBLIC-LIABILITY-02-2025-v2",
+  GPA: "BIZ-PA-PR-12-2025-v2",
+  FGI: "FIDELITY-GUARANTEE-INSURANCE-v3",
+};
 const PDF_RENDER_VERSION = "29";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 const validPayload = (value: unknown) =>
@@ -107,7 +113,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
-  const action = String(body.action || "");
+  let action = String(body.action || "");
 
   if (action === "invite_hq") {
     const authorization = req.headers.get("Authorization") || "";
@@ -355,12 +361,6 @@ Deno.serve(async (req: Request) => {
 
     const customerEmail = typeof body.customerEmail === "string" && body.customerEmail.length <= 254
       ? body.customerEmail.trim() || null : null;
-    const formVersions: Record<string, string> = {
-      PI: "PI-SECURITY-GUARDS-02-2025-v2",
-      PL: "PUBLIC-LIABILITY-02-2025-v2",
-      GPA: "BIZ-PA-PR-12-2025-v2",
-      FGI: "FIDELITY-GUARANTEE-INSURANCE-v3",
-    };
     const suppliedIdempotencyKey = typeof body.idempotencyKey === "string" ? body.idempotencyKey.trim() : "";
     const idempotencyKey = suppliedIdempotencyKey || crypto.randomUUID();
     if (!/^[a-zA-Z0-9-]{16,100}$/.test(idempotencyKey)) {
@@ -466,27 +466,215 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  if (!["load", "save", "submit", "upload", "download"].includes(action)) {
+  if (action === "create_case") {
+    const authorization = req.headers.get("Authorization") || "";
+    if (!authorization.startsWith("Bearer ")) return json(401, { ok: false, code: "AUTH_REQUIRED" });
+    const authClient = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: userData, error: userError } = await authClient.auth.getUser(authorization.slice(7));
+    if (userError || !userData.user) return json(401, { ok: false, code: "INVALID_SESSION" });
+    const { data: profile, error: profileError } = await admin.from("profiles")
+      .select("id,role,is_active").eq("id", userData.user.id).maybeSingle();
+    if (profileError || !profile || !profile.is_active || !["agent", "admin"].includes(profile.role)) {
+      return json(403, { ok: false, code: "ACCOUNT_NOT_ACTIVE" });
+    }
+    const customerEmail = typeof body.customerEmail === "string" && body.customerEmail.length <= 254
+      ? body.customerEmail.trim() || null : null;
+    const suppliedIdempotencyKey = typeof body.idempotencyKey === "string" ? body.idempotencyKey.trim() : "";
+    const idempotencyKey = suppliedIdempotencyKey || crypto.randomUUID();
+    if (!/^[a-zA-Z0-9-]{16,100}$/.test(idempotencyKey)) {
+      return json(400, { ok: false, code: "INVALID_IDEMPOTENCY_KEY" });
+    }
+    const hmacKey = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(service).buffer as ArrayBuffer,
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const digest = new Uint8Array(await crypto.subtle.sign(
+      "HMAC", hmacKey, new TextEncoder().encode("case:" + idempotencyKey).buffer as ArrayBuffer,
+    ));
+    const shortCode = btoa(String.fromCharCode(...digest.slice(0, 12)))
+      .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+    const shortCodeHash = await sha256(shortCode);
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const { data: existingCase, error: existingError } = await admin.from("customer_cases")
+      .select("id,reference_no,agent_id,expires_at,customer_email")
+      .eq("creation_idempotency_key", idempotencyKey).maybeSingle();
+    if (existingError) return json(500, { ok: false, code: "CUSTOMER_CASE_LOOKUP_FAILED" });
+
+    let customerCase = existingCase;
+    let created = false;
+    if (customerCase && profile.role !== "admin" && customerCase.agent_id !== profile.id) {
+      return json(403, { ok: false, code: "CUSTOMER_CASE_FORBIDDEN" });
+    }
+    if (!customerCase) {
+      const { data: createdCase, error: createError } = await admin.from("customer_cases").insert({
+        reference_no: "GC-" + crypto.randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase(),
+        agent_id: profile.id,
+        customer_email: customerEmail,
+        expires_at: expiresAt,
+        creation_idempotency_key: idempotencyKey,
+      }).select("id,reference_no,agent_id,expires_at,customer_email").single();
+      if (createError || !createdCase) {
+        console.error("create customer case failed", createError?.code);
+        return json(500, { ok: false, code: "CUSTOMER_CASE_CREATE_FAILED" });
+      }
+      customerCase = createdCase;
+      created = true;
+    }
+
+    let { data: caseLink, error: linkError } = await admin.from("customer_case_links")
+      .select("id,expires_at,revoked_at,short_code_hash")
+      .eq("customer_case_id", customerCase.id).maybeSingle();
+    if (linkError) return json(500, { ok: false, code: "CUSTOMER_CASE_LINK_LOOKUP_FAILED" });
+    if (caseLink && (caseLink.revoked_at || new Date(caseLink.expires_at).getTime() <= Date.now())) {
+      return json(409, { ok: false, code: "CUSTOMER_CASE_LINK_EXPIRED" });
+    }
+    if (!caseLink) {
+      const { data: createdLink, error: createLinkError } = await admin.from("customer_case_links").insert({
+        customer_case_id: customerCase.id,
+        short_code_hash: shortCodeHash,
+        expires_at: customerCase.expires_at,
+      }).select("id,expires_at,revoked_at,short_code_hash").single();
+      if (createLinkError || !createdLink) {
+        console.error("create customer case link failed", createLinkError?.code);
+        return json(500, { ok: false, code: "CUSTOMER_CASE_LINK_CREATE_FAILED" });
+      }
+      caseLink = createdLink;
+    } else if (caseLink.short_code_hash !== shortCodeHash) {
+      return json(409, { ok: false, code: "IDEMPOTENCY_KEY_ALREADY_USED" });
+    }
+    return json(created ? 201 : 200, {
+      ok: true,
+      referenceNo: customerCase.reference_no,
+      shortCode,
+      expiresAt: caseLink.expires_at,
+      reused: !created,
+    });
+  }
+
+  let isCaseAction = action.startsWith("case_");
+  if (isCaseAction) {
+    const caseAction = action.slice("case_".length);
+    action = caseAction === "load" ? "case_index" : caseAction === "load_form" ? "load" : caseAction;
+  }
+  if (!["load", "save", "submit", "upload", "download", "case_index", "create_form"].includes(action)) {
     return json(400, { ok: false, code: "INVALID_ACTION" });
   }
   const token = typeof body.token === "string" ? body.token : "";
   const isShortCode = /^[A-Za-z0-9_-]{16}$/.test(token);
+  if (isCaseAction && !isShortCode) return json(401, { ok: false, code: "INVALID_TOKEN" });
   if (!isShortCode && !/^[a-f0-9]{64}$/.test(token)) return json(401, { ok: false, code: "INVALID_TOKEN" });
   const tokenHash = await sha256(token);
-  let linkQuery = admin.from("guest_links").select("id,application_id,expires_at,max_uses,use_count,revoked_at");
-  linkQuery = isShortCode ? linkQuery.eq("short_code_hash", tokenHash) : linkQuery.eq("token_hash", tokenHash);
-  const { data: link, error: linkError } = await linkQuery.maybeSingle();
+  let link: any = null;
+  let linkError: any = null;
+  if (!isCaseAction && isShortCode && action === "load") {
+    const result = await admin.from("customer_case_links")
+      .select("id,customer_case_id,expires_at,revoked_at")
+      .eq("short_code_hash", tokenHash).maybeSingle();
+    if (result.error) return json(500, { ok: false, code: "CUSTOMER_CASE_LINK_LOOKUP_FAILED" });
+    if (result.data) {
+      isCaseAction = true;
+      action = "case_index";
+      link = result.data;
+    }
+  }
+  if (!link && isCaseAction) {
+    const result = await admin.from("customer_case_links")
+      .select("id,customer_case_id,expires_at,revoked_at")
+      .eq("short_code_hash", tokenHash).maybeSingle();
+    link = result.data;
+    linkError = result.error;
+  } else if (!link) {
+    let linkQuery = admin.from("guest_links").select("id,application_id,expires_at,max_uses,use_count,revoked_at");
+    linkQuery = isShortCode ? linkQuery.eq("short_code_hash", tokenHash) : linkQuery.eq("token_hash", tokenHash);
+    const result = await linkQuery.maybeSingle();
+    link = result.data;
+    linkError = result.error;
+  }
   if (linkError || !link || new Date(link.expires_at).getTime() <= Date.now()) {
     return json(404, { ok: false, code: "LINK_INVALID_OR_EXPIRED" });
   }
-  const isReadOnlyAction = action === "load" || action === "download";
+  if (isCaseAction && link.revoked_at) return json(410, { ok: false, code: "LINK_ALREADY_USED" });
+  const isReadOnlyAction = action === "load" || action === "download" || action === "case_index";
   if (!isReadOnlyAction && link.revoked_at) {
     return json(410, { ok: false, code: "LINK_ALREADY_USED" });
   }
 
-  const { data: application, error: appError } = await admin.from("applications")
+  let customerCase: any = null;
+  if (isCaseAction) {
+    const { data, error } = await admin.from("customer_cases")
+      .select("id,reference_no,agent_id,customer_email,expires_at")
+      .eq("id", link.customer_case_id).maybeSingle();
+    if (error || !data) return json(404, { ok: false, code: "CUSTOMER_CASE_NOT_FOUND" });
+    customerCase = data;
+  }
+
+  if (action === "case_index") {
+    const { data: applications, error } = await admin.from("applications")
+      .select("id,reference_no,insurance_type,status,updated_at,created_at,archived_at")
+      .eq("customer_case_id", customerCase.id).order("created_at", { ascending: true });
+    if (error) return json(500, { ok: false, code: "CUSTOMER_CASE_APPLICATIONS_FAILED" });
+    return json(200, {
+      ok: true,
+      isCustomerCase: true,
+      referenceNo: customerCase.reference_no,
+      customerEmail: customerCase.customer_email || "",
+      expiresAt: link.expires_at,
+      applications: applications || [],
+    });
+  }
+
+  if (action === "create_form") {
+    const formType = String(body.formType || "");
+    if (!validType(formType)) return json(400, { ok: false, code: "INVALID_FORM_TYPE" });
+    const { data: existing, error: existingError } = await admin.from("applications")
+      .select("id").eq("customer_case_id", customerCase.id).eq("insurance_type", formType).maybeSingle();
+    if (existingError) return json(500, { ok: false, code: "CUSTOMER_FORM_LOOKUP_FAILED" });
+    if (existing) return json(409, { ok: false, code: "CUSTOMER_FORM_ALREADY_EXISTS" });
+    let customerEmail = customerCase.customer_email;
+    if (!customerEmail) {
+      const { data: previousApplication, error: previousError } = await admin.from("applications")
+        .select("customer_email").eq("customer_case_id", customerCase.id)
+        .not("customer_email", "is", null).order("updated_at", { ascending: false }).limit(1).maybeSingle();
+      if (previousError) return json(500, { ok: false, code: "CUSTOMER_EMAIL_LOOKUP_FAILED" });
+      customerEmail = previousApplication?.customer_email || null;
+    }
+    const { data: createdApplication, error: createError } = await admin.from("applications").insert({
+      reference_no: "GO-" + crypto.randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase(),
+      agent_id: customerCase.agent_id,
+      insurance_type: formType,
+      form_version: formVersions[formType],
+      form_data: {},
+      status: "draft",
+      customer_email: customerEmail,
+      customer_case_id: customerCase.id,
+    }).select("id,reference_no,insurance_type,status,updated_at,created_at").single();
+    if (createError || !createdApplication) {
+      if (createError?.code === "23505") return json(409, { ok: false, code: "CUSTOMER_FORM_ALREADY_EXISTS" });
+      console.error("create customer form failed", createError?.code);
+      return json(500, { ok: false, code: "CUSTOMER_FORM_CREATE_FAILED" });
+    }
+    const { error: eventError } = await admin.from("application_events").insert({
+      application_id: createdApplication.id,
+      actor_type: "customer",
+      event_type: "customer_form_created",
+      metadata: { customer_case_id: customerCase.id, form_type: formType },
+    });
+    if (eventError) return json(500, { ok: false, code: "CUSTOMER_FORM_AUDIT_FAILED" });
+    return json(201, { ok: true, application: createdApplication });
+  }
+
+  const requestedApplicationId = isCaseAction ? String(body.applicationId || "") : String(link.application_id || "");
+  if (!/^[0-9a-f-]{36}$/i.test(requestedApplicationId)) {
+    return json(400, { ok: false, code: "INVALID_APPLICATION_ID" });
+  }
+  let appQuery = admin.from("applications")
     .select("id,agent_id,reference_no,insurance_type,form_data,status,customer_email,updated_at,archived_at")
-    .eq("id", link.application_id).maybeSingle();
+    .eq("id", requestedApplicationId);
+  if (isCaseAction) appQuery = appQuery.eq("customer_case_id", customerCase.id);
+  const { data: application, error: appError } = await appQuery.maybeSingle();
   if (appError || !application) return json(404, { ok: false, code: "APPLICATION_NOT_FOUND" });
   if (application.archived_at) return json(410, { ok: false, code: "APPLICATION_ARCHIVED" });
 
@@ -665,7 +853,9 @@ Deno.serve(async (req: Request) => {
     .in("status", ["draft", "needs_correction"]).select("id").maybeSingle();
   if (lockError || !locked) return json(409, { ok: false, code: "SUBMIT_CONFLICT" });
 
-  await admin.from("guest_links").update({ use_count: Math.max(1, Number(link.use_count || 0)) }).eq("id", link.id);
+  if (!isCaseAction) {
+    await admin.from("guest_links").update({ use_count: Math.max(1, Number(link.use_count || 0)) }).eq("id", link.id);
+  }
   await admin.from("application_events").insert({
     application_id: application.id,
     actor_type: "customer",
