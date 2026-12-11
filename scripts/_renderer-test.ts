@@ -15,7 +15,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "25";
+const PDF_RENDER_VERSION = "26";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -550,7 +550,9 @@ const overlayOriginalForm = (
     const p1 = page(1), p2 = page(2), p3 = page(3), p7 = page(7);
     if (p1) {
       drawField(p1,data,"companyName",105,178,430,8,1);
-      drawField(p1,data,"companyRegistrationNo",205,152,100,7,1);
+      // Put the full registration/business licence number below the bilingual label.
+      // This 260pt single-line cell fits long SSM formats without continuation output.
+      drawField(p1,data,"companyRegistrationNo",32,126,260,9,1);
       drawField(p1,data,"sstRegistrationNo",400,152,145,7,1);
       drawField(p1,data,"companyAddress",105,90,430,7,2);
       drawField(p1,data,"postcode",90,72,110,8,1);
@@ -569,22 +571,26 @@ const overlayOriginalForm = (
       markYesNoGpa(p2,data,"generalQuestion3",208,196);
       markYesNoGpa(p2,data,"generalQuestion4",180,168);
       drawField(p2,data,"generalQuestionDetails",32,95,510,6.5,3);
-      drawField(p2,data,"contactPerson1Name",150,805,140,7,1);
-      drawField(p2,data,"contactPerson1Designation",355,805,160,7,1);
-      drawField(p2,data,"contactPerson1Phone",355,763,160,7,1);
-      drawField(p2,data,"contactPerson2Name",150,721,140,7,1);
-      drawField(p2,data,"contactPerson2Designation",355,721,160,7,1);
-      drawField(p2,data,"contactPerson2Phone",355,679,160,7,1);
+      drawField(p2,data,"contactPerson1Name",32,770,250,9,1);
+      drawField(p2,data,"contactPerson1Designation",305,770,250,9,1);
+      drawField(p2,data,"contactPerson1Phone",305,738,250,9,1);
+      drawField(p2,data,"contactPerson2Name",32,686,250,9,1);
+      drawField(p2,data,"contactPerson2Designation",305,686,250,9,1);
+      drawField(p2,data,"contactPerson2Phone",305,654,250,9,1);
       drawFieldCleared(p2,data,"insuranceFrom",180,635,90,176,630,84,14,1);
       drawFieldCleared(p2,data,"insuranceTo",330,635,90,326,630,84,14,1);
     }
     if (p3) {
-      drawField(p3,data,"witnessName",90,500.33,260,7,1);
+      // The source form prints “Witnessed by / Disaksikan oleh” at the top of this cell.
+      // Keep the answer below the printed label, not over it.
+      drawField(p3,data,"witnessName",32,470,150,9,1);
       drawField(p3,data,"witnessLocation",465,427.66,30,7,1);
       drawField(p3,data,"witnessDate",494,427.66,60,7,1);
       drawField(p3,data,"authorizedOfficerName",238,398.86,157,7,1);
       drawField(p3,data,"authorizedOfficerDesignation",260,379.66,175,7,1);
       drawField(p3,data,"agentBrokerSignatureName",60,396,100,9,1);
+      // Agent’s Name Code is a printed blank line immediately to the right of its label.
+      drawField(p3,data,"agentNameCode",112,324,430,9,1);
       drawField(p3,data,"premiumAmount",175,235,100,8,1);
       const payment = String(data.paymentMethod || "").toLowerCase().replace(/\s+/g, " ");
       if (payment.includes("online")) p3.drawText("X",{x:31,y:127,size:9,font:(p3 as any).__bold});

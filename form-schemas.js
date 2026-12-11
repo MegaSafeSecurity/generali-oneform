@@ -179,7 +179,7 @@
           field("agentNameCode", "Nama / kod ejen", "text"),
           field("authorizedOfficerName", "Nama pegawai yang diberi kuasa", "text"),
           field("authorizedOfficerDesignation", "Jawatan pegawai yang diberi kuasa", "text"),
-          field("witnessName", "Nama saksi", "text"),
+          field("witnessName", "Nama saksi / Disaksikan oleh", "text"),
           field("witnessLocation", "Tempat tandatangan / disaksikan", "text"),
           field("witnessDate", "Tarikh tandatangan", "date"),
           field("paymentMethod", "Kaedah bayaran", "select", false, { options: [{ value: "Online Transfer", label: "Pemindahan dalam talian" }, { value: "Credit/Debit Card", label: "Kad kredit / debit" }, { value: "Cash", label: "Tunai" }, { value: "Cheque", label: "Cek" }] }),

@@ -101,3 +101,12 @@ This is a production requirement for every new customer link created by **HQ or 
 - Tests in `tests/customer-short-links.test.cjs` must enforce the branded base, 16-character short code, no long-token fallback, hashed storage and legacy-link compatibility.
 
 The short URL is a bearer credential: share it privately with its intended customer only.
+
+## GPA/Biz PA PDF field mapping — renderer 26
+
+- Keep the original Generali Biz PA Proposal template unchanged.
+- Page 2: map both contact persons’ name, designation and contact number inside their blank cells, below the printed bilingual labels. Preserve the visual order shown on the official form and keep the insurance period row clear.
+- Page 3: map the editable witnessName field below the printed “Witnessed by / Disaksikan oleh” label. Map agentNameCode immediately after the printed “Agent’s Name Code / Kod Nama Ejen” label in the Agent Use Only section.
+- Page 1: print companyRegistrationNo beneath the bilingual “Company Registration / Business License No. / Pendaftaran Syarikat / No. Lesen Perniagaan” label, in a 260pt-wide, one-line 9pt cell. This accommodates identifiers such as “1403636-X / 202101003338”; do not send this field to LAMPIRAN JAWAPAN. SST remains in its separate right-hand field.
+- Increment PDF_RENDER_VERSION in both application-finalize and customer-portal together whenever these PDF coordinates change, so existing downloads regenerate from the same renderer version.
+- Regression checks: npm test, npm run test:smoke, git diff --check, and inspect the next generated GPA PDF with realistic company registration, witness name, Agent’s Name Code and both contact persons populated.

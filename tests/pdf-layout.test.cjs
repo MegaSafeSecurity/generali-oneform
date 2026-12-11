@@ -63,7 +63,17 @@ assert(finalizer.includes('gstRegistrationNo",215,222'));
 assert(finalizer.includes('gstTerminationDate",315,203'));
 assert(finalizer.includes('x:175,y:183') && finalizer.includes('x:263,y:183'));
 assert(finalizer.includes('witnessDate",494,427.66'));
-assert(finalizer.includes('const PDF_RENDER_VERSION = "25"'));
+assert(finalizer.includes('drawField(p1,data,"companyRegistrationNo",32,126,260,9,1);'));
+assert(finalizer.includes('drawField(p2,data,"contactPerson1Name",32,770,250,9,1);'));
+assert(finalizer.includes('drawField(p2,data,"contactPerson1Designation",305,770,250,9,1);'));
+assert(finalizer.includes('drawField(p2,data,"contactPerson1Phone",305,738,250,9,1);'));
+assert(finalizer.includes('drawField(p2,data,"contactPerson2Name",32,686,250,9,1);'));
+assert(finalizer.includes('drawField(p2,data,"contactPerson2Designation",305,686,250,9,1);'));
+assert(finalizer.includes('drawField(p2,data,"contactPerson2Phone",305,654,250,9,1);'));
+assert(finalizer.includes('drawField(p3,data,"witnessName",32,470,150,9,1);'));
+assert(finalizer.includes('drawField(p3,data,"agentNameCode",112,324,430,9,1);'));
+assert(!finalizer.includes('drawField(p3,data,"witnessName",90,500.33'));
+assert(finalizer.includes('const PDF_RENDER_VERSION = "26"'));
 assert(finalizer.includes('const valueLines = wrapText(item.text, (pdf as any).__font, 9, continuationWidth)'));
 assert(finalizer.includes('cacheControl: "31536000"'));
 assert(finalizer.includes('pdf.save({ useObjectStreams: formType !== "GPA" })'));
@@ -107,14 +117,14 @@ assert(finalizer.includes('action === "regenerate"') && finalizer.includes('pdf_
 assert(finalizer.includes('x-oneform-internal": service'));
 assert(finalizer.includes('completed_form_" + application.reference_no + PDF_RENDER_SUFFIX'));
 assert(!finalizer.includes('code: "PDF_NOT_FOUND"'));
-assert(rendererHarness.includes('const PDF_RENDER_VERSION = "25"'));
+assert(rendererHarness.includes('const PDF_RENDER_VERSION = "26"'));
 assert(rendererHarness.includes('wrapText(text, page.__font, 9, safeWidth)'));
 assert(!rendererHarness.includes('page.drawRectangle({ x: x - 1, y: baseline - 2'));
 
 assert(portal.includes('applicationId, action') && portal.includes('application.id, "regenerate"'));
 
 
-assert(portal.includes('const PDF_RENDER_VERSION = "25"'));
+assert(portal.includes('const PDF_RENDER_VERSION = "26"'));
 assert(portal.includes('apikey: anon') && portal.includes('x-oneform-internal": service'));
 assert(!portal.slice(portal.indexOf("const invokeFinalize"), portal.indexOf("Deno.serve")).includes('Authorization: "Bearer " + service'));
 assert(portal.includes('document.original_filename?.endsWith("-completed" + PDF_RENDER_SUFFIX + ".pdf")'));
@@ -123,7 +133,7 @@ assert(!email.includes('req.headers.get("Authorization") || "") !== "Bearer " + 
 assert(finalizer.includes('"x-oneform-internal": service'));
 assert(portal.includes('"x-oneform-internal": service'));
 assert(finalizer.includes('drawField(p3,data,"agentBrokerSignatureName",60,396,100,9,1)'));
-assert(!finalizer.includes('drawField(p3,data,"agentNameCode"'));
+assert(finalizer.includes('drawField(p3,data,"agentNameCode",112,324,430,9,1)'));
 assert(finalizer.includes('formData.agentBrokerSignatureName = "JORDEN SIEW";'));
 const clearHelperStart=finalizer.indexOf('const drawFieldCleared');
 const clearHelperEnd=finalizer.indexOf('const drawTableCell',clearHelperStart);
@@ -132,11 +142,11 @@ assert(finalizer.slice(clearHelperStart,clearHelperEnd).includes('page.drawRecta
 assert(finalizer.includes('clearX: number, clearY: number'));
 assert(finalizer.includes('drawField(p2,data,"subcontractorNature",200,451,340,9,1)'));
 assert(finalizer.includes('drawField(p2,data,"subcontractorPayments",220,431.8,320,9,1)'));
-assert(finalizer.includes('const PDF_RENDER_VERSION = "25"'));
+assert(finalizer.includes('const PDF_RENDER_VERSION = "26"'));
 assert(rendererHarness.includes('drawImageInBox(p3,signatureImage,430,448,35,40)'));
 assert(rendererHarness.includes('drawStampInBox(p3,stampImage,470,448,65,40)'));
 assert(rendererHarness.includes('drawField(p3,data,"agentBrokerSignatureName",60,396,100,9,1)'));
-assert(!rendererHarness.includes('drawField(p3,data,"agentNameCode"'));
+assert(rendererHarness.includes('drawField(p3,data,"agentNameCode",112,324,430,9,1)'));
 assert(rendererHarness.slice(rendererHarness.indexOf('const drawFieldCleared'),rendererHarness.indexOf('const drawTableCell')).includes('page.drawRectangle'));
 assert(finalizer.includes('"proposalDate", "establishedDate"'));
 assert(finalizer.includes('"priorExpiry"'));

@@ -25,7 +25,7 @@ for (const [type, schema] of Object.entries(schemas)) {
   for (const section of schema.sections) {
     for (const field of section.fields) {
       if (type === "GPA" && field.id === "agentNameCode") {
-        assert.ok(!finalizer.includes('drawField(p3,data,"agentNameCode"'), "Agent Name Code must remain blank on the completed GPA PDF");
+        assert.ok(finalizer.includes('drawField(p3,data,"agentNameCode",112,324,430,9,1)'), "Agent Name Code must be overlaid into the official Agent’s Name Code field");
         continue;
       }
       assert.ok(mappedFields.has(field.id), type + " field missing original PDF overlay: " + field.id);

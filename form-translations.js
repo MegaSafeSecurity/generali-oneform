@@ -85,7 +85,7 @@
     contactPerson1Phone:"Contact person 1 phone number", contactPerson2Name:"Contact person 2 name",
     contactPerson2Designation:"Contact person 2 designation", contactPerson2Phone:"Contact person 2 phone number",
     agentNameCode:"Agent name / code", authorizedOfficerName:"Authorised officer name",
-    authorizedOfficerDesignation:"Authorised officer designation", witnessName:"Witness name",
+    authorizedOfficerDesignation:"Authorised officer designation", witnessName:"Witness name (Witnessed by)",
     witnessLocation:"Place of signing / witnessing", witnessDate:"Date of signing",
     paymentMethod:"Payment method", premiumAmount:"Premium / payment amount (RM)", bank:"Bank name",
     chequeNo:"Cheque number", chequeAmount:"Cheque amount (RM)",

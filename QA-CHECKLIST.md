@@ -28,3 +28,9 @@
 - [ ] Run browser/mobile/accessibility/load tests and backup/restore test
 - [ ] Obtain Generali business owner, privacy and security approval
 - [ ] Deploy only after all release gates pass
+
+## GPA PDF regression checks
+- [ ] Contact Person 1 and 2 values appear below the correct labels in the official page 2 cells.
+- [ ] Witness name appears below “Witnessed by / Disaksikan oleh” on page 3.
+- [ ] Agent’s Name Code is writable in the Agent Use Only field on page 3.
+- [ ] Company Registration / Business License No. appears below its bilingual label and fits “1403636-X / 202101003338” on one line without a continuation page.
