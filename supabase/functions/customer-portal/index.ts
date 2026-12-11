@@ -55,8 +55,42 @@ const sharedProfileMaps: Record<string, Record<string, string>> = {
   FGI: { companyName: "fgiProposerName", address: "fgiPostalAddress", postcode: "fgiPostcode" },
 };
 const buildSharedProfile = async (admin: any, application: any) => {
+  const shared: Record<string, string> = {};
+  const mergeRows = (rows: any[]) => {
+    for (const row of rows || []) {
+      const source = row.form_data && typeof row.form_data === "object" ? row.form_data : {};
+      const map = sharedProfileMaps[String(row.insurance_type)] || {};
+      for (const [key, field] of Object.entries(map)) {
+        const value = source[field];
+        if (!shared[key] && typeof value === "string" && value.trim()) shared[key] = value.trim();
+      }
+    }
+  };
+
+  // Share common fields between PI, PL and GPA inside the same pack even when
+  // the agent did not prefill a customer email before creating the pack.
+  const { data: membership, error: membershipError } = await admin.from("application_pack_items")
+    .select("pack_id").eq("application_id", application.id).maybeSingle();
+  if (membershipError) console.error("pack shared profile lookup failed", membershipError.code);
+  if (membership) {
+    const { data: packItems, error: packItemsError } = await admin.from("application_pack_items")
+      .select("application_id").eq("pack_id", membership.pack_id).neq("application_id", application.id);
+    if (packItemsError) {
+      console.error("pack shared profile items lookup failed", packItemsError.code);
+    } else {
+      const siblingIds = (packItems || []).map((item: any) => item.application_id).filter(Boolean);
+      if (siblingIds.length) {
+        const { data: siblings, error: siblingError } = await admin.from("applications")
+          .select("insurance_type,form_data,updated_at").in("id", siblingIds)
+          .is("archived_at", null).order("updated_at", { ascending: false });
+        if (siblingError) console.error("pack sibling profile lookup failed", siblingError.code);
+        else mergeRows(siblings || []);
+      }
+    }
+  }
+
   const email = String(application.customer_email || "").trim().toLowerCase();
-  if (!email || !application.agent_id) return {};
+  if (!email || !application.agent_id) return shared;
   const { data: owner } = await admin.from("profiles").select("role").eq("id", application.agent_id).maybeSingle();
   const emailPattern = email.replace(/[\\%_]/g, "\\$&");
   let previousQuery = admin.from("applications")
@@ -66,16 +100,8 @@ const buildSharedProfile = async (admin: any, application: any) => {
   if (owner?.role !== "admin") previousQuery = previousQuery.eq("agent_id", application.agent_id);
   const { data: previous, error } = await previousQuery
     .order("updated_at", { ascending: false }).limit(10);
-  if (error) { console.error("shared profile lookup failed", error.code); return {}; }
-  const shared: Record<string, string> = {};
-  for (const row of previous || []) {
-    const source = row.form_data && typeof row.form_data === "object" ? row.form_data : {};
-    const map = sharedProfileMaps[String(row.insurance_type)] || {};
-    for (const [key, field] of Object.entries(map)) {
-      const value = source[field];
-      if (!shared[key] && typeof value === "string" && value.trim()) shared[key] = value.trim();
-    }
-  }
+  if (error) { console.error("shared profile lookup failed", error.code); return shared; }
+  mergeRows(previous || []);
   return shared;
 };
 
