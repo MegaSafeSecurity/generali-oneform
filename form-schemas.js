@@ -148,6 +148,7 @@
       template: "Fidelity Guarantee Insurance.pdf",
       sections: [
         group("Proposer and insurance details", [
+          field("fgiProposalDate", "Date (top of original form)", "date", true),
           field("fgiProposerName", "1. Name of Proposer", "text", true),
           field("fgiIdentityNo", "2. I/C or Company No.", "text", true),
           field("fgiPostalAddress", "3. Postal Address", "textarea", true),
@@ -160,8 +161,7 @@
           field("fgiPropertyPostcode", "Property Post Code", "text")
         ]),
         group("Particulars of employees to be insured", [
-          field("fgiEmployees", "Employees — Item No. | Name / Designation | Year of Service | Limit per Employee (RM) | Aggregate Limit (RM)", "textarea"),
-          field("fgiBasicCover", "Basic Cover — details required", "textarea"),
+          field("fgiEmployees", "One employee per line: Name / Designation | Year of Service | Limit per Employee (RM) | Aggregate Limit (RM)", "textarea"),
           field("fgiOtherExtensions", "Other Extensions Required", "textarea")
         ]),
         group("Risk and control questions", [

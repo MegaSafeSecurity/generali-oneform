@@ -550,6 +550,7 @@ const overlayOriginalForm = (
   } else if (formType === "FGI") {
     const p1 = page(1), p2 = page(2), p3 = page(3);
     if (p1) {
+      drawField(p1,data,"fgiProposalDate",520,739,55,9,1);
       drawField(p1,data,"fgiProposerName",150,501,390,9,1);
       drawField(p1,data,"fgiIdentityNo",150,486,390,9,1);
       drawField(p1,data,"fgiPostalAddress",150,468,390,9,3);
@@ -562,8 +563,16 @@ const overlayOriginalForm = (
       drawField(p1,data,"fgiPropertyPostcode",460,200,85,9,1);
     }
     if (p2) {
-      drawField(p2,data,"fgiEmployees",32,750,530,8,8);
-      drawField(p2,data,"fgiBasicCover",32,452,530,9,2);
+      const employeeRows = String(data.fgiEmployees || "").split(/\r?\n/).map((row) => row.trim()).filter(Boolean).slice(0, 22);
+      employeeRows.forEach((row, index) => {
+        const cells = row.split("|").map((cell) => cell.trim());
+        const y = 748 - index * 26;
+        drawTableCell(p2,"fgiEmployees",String(index + 1),32,y,24);
+        drawTableCell(p2,"fgiEmployees",cells[0] || "",62,y,274);
+        drawTableCell(p2,"fgiEmployees",cells[1] || "",340,y,38);
+        drawTableCell(p2,"fgiEmployees",cells[2] || "",382,y,96);
+        drawTableCell(p2,"fgiEmployees",cells[3] || "",482,y,96);
+      });
       drawField(p2,data,"fgiOtherExtensions",32,410,530,9,2);
       drawField(p2,data,"fgiQ1Details",55,390,445,8,2);
       drawField(p2,data,"fgiQ2Details",55,370,445,8,2);
