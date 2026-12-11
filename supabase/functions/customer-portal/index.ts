@@ -29,10 +29,13 @@ const validPayload = (value: unknown) =>
   && JSON.stringify(value).length <= 200_000;
 
 
+// Keep company identifiers separate: PI business-registration number, PL identity/company
+// number and GPA company-registration/business-licence number are not interchangeable.
+// The KDN eSIMS licence number is also a separate field and must never replace SSM numbers.
 const sharedProfileMaps: Record<string, Record<string, string>> = {
-  PI: { companyName: "companyName", registrationNo: "businessRegistrationNo", address: "headOfficeAddress" },
-  PL: { companyName: "proposerName", address: "postalAddress", postcode: "postcode" },
-  GPA: { companyName: "companyName", registrationNo: "companyRegistrationNo", address: "companyAddress", postcode: "postcode", email: "email", natureOfBusiness: "natureOfBusiness" },
+  PI: { companyName: "companyName", piBusinessRegistrationNo: "businessRegistrationNo", kdnEsimsNo: "kdnLicenseNo", address: "headOfficeAddress" },
+  PL: { companyName: "proposerName", plIdentityNo: "identityNo", address: "postalAddress", postcode: "postcode" },
+  GPA: { companyName: "companyName", gpaCompanyRegistrationNo: "companyRegistrationNo", address: "companyAddress", postcode: "postcode", email: "email", natureOfBusiness: "natureOfBusiness" },
   FGI: { companyName: "fgiProposerName", address: "fgiPostalAddress", postcode: "fgiPostcode" },
 };
 const buildSharedProfile = async (admin: any, application: any) => {

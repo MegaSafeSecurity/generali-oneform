@@ -62,3 +62,14 @@ assert.ok(app.includes('formText("Buat pembetulan", "Make corrections")'));
 assert.ok(app.includes('formText("Pembetulan diminta · Sila semak dan kemas kini maklumat yang diperlukan.'));
 assert.ok(html.includes('id="tabArchived"'));
 console.log("PASS: correction links, staff role checks, reversible archive/restore and portal controls.");
+
+assert.ok(portal.includes('piBusinessRegistrationNo: "businessRegistrationNo"'));
+assert.ok(portal.includes('plIdentityNo: "identityNo"'));
+assert.ok(portal.includes('gpaCompanyRegistrationNo: "companyRegistrationNo"'));
+assert.ok(portal.includes('kdnEsimsNo: "kdnLicenseNo"'));
+assert.ok(!portal.includes('registrationNo: "businessRegistrationNo"'));
+assert.ok(!portal.includes('registrationNo: "companyRegistrationNo"'));
+assert.ok(app.includes('piBusinessRegistrationNo: "businessRegistrationNo"'));
+assert.ok(app.includes('plIdentityNo: "identityNo"'));
+assert.ok(app.includes('gpaCompanyRegistrationNo: "companyRegistrationNo"'));
+assert.ok(app.includes('kdnEsimsNo: "kdnLicenseNo"'));
