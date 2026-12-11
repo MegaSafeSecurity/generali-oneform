@@ -1196,8 +1196,19 @@
     host.appendChild(list);
     const staffEdit = Boolean(customerState.staffEdit);
     $("saveAndSendCustomer")?.classList.toggle("hidden", !staffEdit);
-    document.querySelectorAll("#reviewView .signature-grid, #reviewView .document-library-upload, #reviewView .consent, #reviewView #downloadPdfReview")
+    document.querySelectorAll("#reviewView .signature-grid")
+      .forEach((element) => element.classList.toggle("hidden", false));
+    document.querySelectorAll("#reviewView .document-library-upload, #reviewView .consent, #reviewView #downloadPdfReview")
       .forEach((element) => element.classList.toggle("hidden", staffEdit));
+    if (staffEdit) {
+      const signatureGrid = document.querySelector("#reviewView .signature-grid");
+      if (signatureGrid && !signatureGrid.querySelector(".staff-signature-note")) {
+        const note = document.createElement("p");
+        note.className = "muted staff-signature-note";
+        note.textContent = formText("HQ / Ejen boleh muat naik tandatangan pemohon dan cop syarikat bagi pihak pelanggan. Fail imej PNG/JPG sahaja, maksimum 4MB.", "HQ / Agents may upload the applicant signature and company stamp on the customer's behalf. PNG/JPG images only, maximum 4MB.");
+        signatureGrid.prepend(note);
+      }
+    }
     $("submitApplication").textContent = staffEdit
       ? formText("Simpan perubahan", "Save changes")
       : formText("Hantar permohonan", "Submit application");
@@ -1216,14 +1227,12 @@
     if (file.size > max) throw new Error("Fail " + file.name + " melebihi had " + (max / 1024 / 1024) + "MB.");
     if (!["image/png","image/jpeg","application/pdf"].includes(file.type)) throw new Error(formText("Format fail tidak disokong: ", "Unsupported file format: ") + file.name);
     const fileBase64 = await fileToDataUrl(file);
-    const result = await customerPortalRequest({
-      action: "upload",
-      token: customerState.token,
-      documentType,
-      fileName: file.name,
-      mimeType: file.type,
-      fileBase64,
-    });
+    const payload = {
+      action: customerState.staffEdit ? "staff_upload" : "upload",
+      ...(customerState.staffEdit ? { applicationId: customerState.applicationId } : { token: customerState.token }),
+      documentType, fileName: file.name, mimeType: file.type, fileBase64,
+    };
+    const result = await customerPortalRequest(payload, customerState.staffEdit ? session.access_token : undefined);
     return result.document;
   };
 
