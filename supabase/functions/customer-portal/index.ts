@@ -304,16 +304,69 @@ Deno.serve(async (req: Request) => {
     const { data: application, error: appError } = await appQuery.maybeSingle();
     if (appError || !application) return json(404, { ok: false, code: "APPLICATION_NOT_FOUND" });
 
+    if (action === "staff_upload") {
+      if (application.archived_at) return json(410, { ok: false, code: "APPLICATION_ARCHIVED" });
+      if (!["draft", "needs_correction", "submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received"].includes(application.status)) {
+        return json(409, { ok: false, code: "STAFF_EDIT_NOT_ALLOWED" });
+      }
+      const documentType = String(body.documentType || "");
+      if (!["applicant_signature", "company_stamp"].includes(documentType)) return json(400, { ok: false, code: "INVALID_DOCUMENT_TYPE" });
+      const fileName = typeof body.fileName === "string" ? cleanFileName(body.fileName) : "image";
+      const mimeType = String(body.mimeType || "");
+      const base64 = typeof body.fileBase64 === "string" ? body.fileBase64.replace(/^data:[^;]+;base64,/, "") : "";
+      if (!["image/png", "image/jpeg"].includes(mimeType) || !base64 || base64.length > 6_000_000) {
+        return json(400, { ok: false, code: "INVALID_FILE" });
+      }
+      let bytes: Uint8Array;
+      try { const binary = atob(base64); bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0)); }
+      catch { return json(400, { ok: false, code: "INVALID_FILE_ENCODING" }); }
+      if (!bytes.byteLength || bytes.byteLength > 4 * 1024 * 1024 || !validMagic(bytes, mimeType)) {
+        return json(400, { ok: false, code: "FILE_SIZE_OR_TYPE_REJECTED" });
+      }
+      const storagePath = application.id + "/" + crypto.randomUUID() + "-" + fileName;
+      const bucket = "private-application-files";
+      const { error: uploadError } = await admin.storage.from(bucket).upload(storagePath, bytes, { contentType: mimeType, upsert: false });
+      if (uploadError) {
+        console.error("staff signature upload failed", uploadError.code || uploadError.message);
+        return json(500, { ok: false, code: "UPLOAD_FAILED" });
+      }
+      const { data: document, error: documentError } = await admin.from("application_documents").insert({
+        application_id: application.id, uploaded_by: staff.id, document_type: documentType,
+        storage_bucket: bucket, storage_path: storagePath, original_filename: fileName,
+        mime_type: mimeType, byte_size: bytes.byteLength, sha256: await sha256Bytes(bytes), scan_status: "clean",
+      }).select("id,document_type,original_filename,mime_type,byte_size,scan_status").single();
+      if (documentError || !document) {
+        await admin.storage.from(bucket).remove([storagePath]);
+        console.error("staff signature metadata failed", documentError?.code);
+        return json(500, { ok: false, code: "DOCUMENT_RECORD_FAILED" });
+      }
+      const { error: auditError } = await admin.from("application_events").insert({
+        application_id: application.id, actor_id: staff.id, actor_type: staff.role,
+        event_type: "staff_document_uploaded",
+        metadata: { document_type: documentType, file_name: fileName, size_bytes: bytes.byteLength },
+      });
+      if (auditError) return json(500, { ok: false, code: "DOCUMENT_AUDIT_FAILED" });
+      const refreshedPdf = ["submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received"].includes(application.status)
+        ? await invokeFinalize(url, anon, service, application.id, "regenerate") : null;
+      return json(201, { ok: true, document, pdfReady: refreshedPdf ? refreshedPdf.ok && refreshedPdf.result?.pdfReady === true : null });
+    }
+
     if (action === "staff_load") {
       if (application.archived_at) return json(410, { ok: false, code: "APPLICATION_ARCHIVED" });
       if (!["draft", "needs_correction", "submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received"].includes(application.status)) {
         return json(409, { ok: false, code: "STAFF_EDIT_NOT_ALLOWED" });
       }
       const sharedProfile = await buildSharedProfile(admin, application);
+      const { data: signatureDocs, error: signatureDocsError } = await admin.from("application_documents")
+        .select("id,document_type,original_filename,mime_type,byte_size,scan_status,created_at")
+        .eq("application_id", application.id)
+        .in("document_type", ["applicant_signature", "company_stamp"])
+        .order("created_at", { ascending: true });
+      if (signatureDocsError) return json(500, { ok: false, code: "SIGNATURE_DOCUMENT_LOOKUP_FAILED" });
       return json(200, {
         ok: true, referenceNo: application.reference_no, formType: application.insurance_type,
         formData: application.form_data || {}, sharedProfile, customerEmail: application.customer_email || "",
-        status: application.status, updatedAt: application.updated_at,
+        status: application.status, updatedAt: application.updated_at, signatureDocuments: signatureDocs || [],
       });
     }
 
