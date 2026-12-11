@@ -1433,7 +1433,8 @@
     if (postSubmitEdit) {
       await saveCustomer();
       $("referenceNo").textContent = customerState.referenceNo;
-      $("doneText").textContent = formText("Maklumat, tandatangan dan cop berjaya dikemas kini. PDF telah dijana semula jika servis PDF tersedia.", "Details, signature and stamp updated. The PDF has been regenerated if the PDF service is available.");
+      $("doneText").textContent = formText("Maklumat, tandatangan dan cop berjaya dikemas kini. PDF akan dikemas kini jika servis PDF tersedia.", "Details, signature and stamp were updated. The PDF will be refreshed if the PDF service is available.");
+      $("doneHome").textContent = activeCustomerPack?.token ? formText("Kembali ke senarai borang", "Back to form list") : formText("Utama", "Home");
       $("downloadPdfDone").classList.remove("hidden");
       showOnly("doneView");
       return;
@@ -1447,15 +1448,16 @@
     });
     $("referenceNo").textContent = result.referenceNo || customerState.referenceNo;
     const pdfText = result.pdfReady
-      ? "Permohonan diterima. PDF akhir telah dijana."
-      : "Permohonan diterima. PDF akhir sedang diproses; sila hubungi ejen jika belum tersedia.";
+      ? "Permohonan anda berjaya dihantar. PDF akhir telah dijana."
+      : "Permohonan anda berjaya dihantar. PDF akhir sedang diproses; sila hubungi ejen jika belum tersedia.";
     const emailText = result.emailStatus === "sent"
       ? "E-mel telah dihantar kepada HQ."
       : result.emailStatus === "pending_setup"
         ? "PDF tersedia, tetapi penghantaran e-mel memerlukan konfigurasi Gmail OAuth."
         : "Status e-mel: " + (result.emailStatus || "menunggu");
-    $("doneText").textContent = pdfText + " " + emailText;
-    $("downloadPdfDone").classList.remove("hidden");
+    $("doneText").textContent = pdfText + " " + emailText + " " + formText("Borang ini telah ditutup daripada mod pengisian. Simpan nombor rujukan untuk semakan seterusnya.", "This form is now closed for editing. Keep your reference number for future follow-up.");
+    $("doneHome").textContent = activeCustomerPack?.token ? formText("Kembali ke senarai borang", "Back to form list") : formText("Utama", "Home");
+    $("downloadPdfDone").classList.toggle("hidden", !result.pdfReady);
     showOnly("doneView");
   };
 
@@ -1589,10 +1591,29 @@
     finally { button.disabled = false; }
   });
   $("submitApplication")?.addEventListener("click", async () => {
-    const button = $("submitApplication"); button.disabled = true;
-    try { normalizeFormDataForSchema(customerState.formType, customerState.formData); await submitCustomer(); }
-    catch (error) { notify(error.message); }
-    finally { button.disabled = false; }
+    const button = $("submitApplication");
+    const feedback = $("submitFeedback");
+    button.disabled = true;
+    if (feedback) {
+      feedback.hidden = false;
+      feedback.dataset.state = "pending";
+      feedback.textContent = formText("Sedang menghantar permohonan dengan selamat. Jangan tutup atau muat semula halaman ini.", "Submitting your application securely. Please do not close or refresh this page.");
+    }
+    try {
+      normalizeFormDataForSchema(customerState.formType, customerState.formData);
+      await submitCustomer();
+      if (feedback) feedback.hidden = true;
+    } catch (error) {
+      if (feedback) {
+        feedback.hidden = false;
+        feedback.dataset.state = "error";
+        feedback.textContent = formText("Permohonan belum berjaya dihantar: ", "Your application has not been submitted: ") + error.message + formText(" Sila betulkan perkara ini dan cuba semula.", " Please correct this issue and try again.");
+        feedback.focus();
+        feedback.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    } finally {
+      button.disabled = false;
+    }
   });
   $("downloadPdfDone")?.addEventListener("click", downloadCustomerPdf);
   $("downloadPdfReview")?.addEventListener("click", () => notify(formText("PDF akhir dijana selepas permohonan dihantar.", "The final PDF is generated after the application is submitted.")));

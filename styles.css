@@ -311,3 +311,50 @@ body[data-mode="app"] .card-head h2{font-size:26px}
   .pack-dashboard-form{align-items:flex-start;flex-direction:column}
   .pack-dashboard-form .row-actions{justify-content:flex-start;width:100%}
 }
+
+/* Customer submission feedback + dashboard layout refinement */
+.submit-feedback{margin:14px 0 10px;padding:14px 16px;border:1px solid #d7e5dc;border-radius:12px;background:#f0f8f3;color:#175b35;font-size:14px;line-height:1.55;font-weight:600}
+.submit-feedback[data-state="error"]{border-color:#f1c8c3;background:#fff3f1;color:#922b20}
+.submit-feedback[data-state="pending"]{border-color:#d9e3f3;background:#f2f6fc;color:#284a75}
+body[data-mode="app"] .shell{width:100%;max-width:1120px;padding:24px clamp(14px,3vw,32px) 56px}
+body[data-mode="app"] .selection-card{max-width:980px;padding:clamp(18px,3vw,34px);border-radius:22px}
+body[data-mode="app"] .card-head{gap:16px;align-items:center;flex-wrap:wrap}
+body[data-mode="app"] .card-head h2{font-size:clamp(22px,2.6vw,29px);line-height:1.2}
+body[data-mode="app"] .link-create{grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:stretch}
+body[data-mode="app"] .link-create select,body[data-mode="app"] .link-create button{min-height:48px}
+body[data-mode="app"] .field input{min-height:46px;font-size:15px}
+body[data-mode="app"] .app-list{gap:14px;margin-top:16px}
+body[data-mode="app"] .app-row{grid-template-columns:minmax(0,1fr) minmax(210px,auto);gap:12px 18px;padding:18px;border-radius:16px}
+body[data-mode="app"] .app-row-head{gap:10px}
+body[data-mode="app"] .app-ref{font-size:14px;line-height:1.35}
+body[data-mode="app"] .app-row-meta{gap:8px 14px;font-size:13px}
+body[data-mode="app"] .app-row .row-actions{display:flex;justify-content:flex-end;gap:8px;max-width:100%}
+body[data-mode="app"] .row-btn,body[data-mode="app"] .row-pdf{min-height:42px;padding:9px 12px;font-size:12px;white-space:nowrap}
+body[data-mode="app"] .pill{min-height:28px;padding:6px 10px;font-size:11px}
+body[data-mode="app"] #hqTabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+body[data-mode="app"] #tabArchived{min-height:42px;margin-top:10px}
+@media(max-width:760px){
+  body[data-mode="app"] .shell{padding:16px 14px 76px}
+  body[data-mode="app"] .selection-card{padding:18px;border-radius:18px}
+  body[data-mode="app"] .app-row{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "meta" "actions";gap:12px;padding:15px}
+  body[data-mode="app"] .app-row .row-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));justify-content:stretch;width:100%;gap:8px}
+  body[data-mode="app"] .app-row .row-actions>*{width:100%;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+  body[data-mode="app"] .app-row .app-date{white-space:normal}
+  body[data-mode="app"] .link-create{grid-template-columns:minmax(0,1fr)}
+  body[data-mode="app"] .link-create select,body[data-mode="app"] .link-create button{width:100%;min-height:48px;font-size:16px}
+  body[data-mode="app"] .card-head h2{font-size:23px}
+  body[data-mode="app"] .hq-tabs{display:flex;flex-wrap:wrap}
+  body[data-mode="app"] .hq-tabs button{flex:1 1 120px;min-height:44px}
+}
+@media(max-width:380px){
+  body[data-mode="app"] .selection-card{padding:14px}
+  body[data-mode="app"] .app-row .row-actions{grid-template-columns:minmax(0,1fr)}
+  body[data-mode="app"] .app-row .row-actions>*{min-height:46px}
+  body[data-mode="app"] .app-ref{font-size:13px}
+}
+
+@media(min-width:761px) and (max-width:1100px){
+  body[data-mode="app"] .app-row{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "meta" "actions";gap:12px;padding:16px}
+  body[data-mode="app"] .app-row .row-actions{display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));width:100%;justify-content:stretch;gap:8px}
+  body[data-mode="app"] .app-row .row-actions>*{width:100%;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+}

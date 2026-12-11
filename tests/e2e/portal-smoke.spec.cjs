@@ -96,3 +96,53 @@ test('opens a PI + PL + GPA customer pack and returns to the three-form overview
   await page.locator('#backHome').click();
   await expect(page.locator('.pack-form-card')).toHaveCount(3);
 });
+
+
+test.describe('Agent dashboard responsive actions', () => {
+  for (const width of [320, 375, 768, 1024]) {
+    test(`dashboard action buttons remain readable at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      await page.evaluate(() => {
+        document.body.dataset.mode = 'app';
+        const card = document.createElement('section');
+        card.className = 'selection-card';
+        card.innerHTML = `
+          <div class="app-list">
+            <article class="app-row">
+              <div class="app-row-head"><span class="app-ref">GO-20261211-ABCDEF</span><span class="pill st-submitted">Submitted</span></div>
+              <div class="app-row-meta"><small>PI + PL + GPA</small><small class="app-date">11 Dec 2026</small></div>
+              <div class="row-actions">
+                <button class="row-btn">PDF</button><button class="row-btn">Edit / Pembetulan</button>
+                <button class="row-btn">Pautan</button><button class="row-btn neutral">Arkib</button>
+              </div>
+            </article>
+          </div>
+        `;
+        document.querySelector('#main').replaceChildren(card);
+      });
+      const row = page.locator('.app-row');
+      await expect(row).toBeVisible();
+      const buttons = page.locator('.row-actions button');
+      await expect(buttons).toHaveCount(4);
+      for (const button of await buttons.all()) {
+        const box = await button.boundingBox();
+        expect(box.height).toBeGreaterThanOrEqual(42);
+        expect(box.width).toBeGreaterThanOrEqual(70);
+      }
+      const dimensions = await page.evaluate(() => ({
+        viewport: document.documentElement.clientWidth,
+        document: document.documentElement.scrollWidth
+      }));
+      expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport + 1);
+    });
+  }
+});
+
+test('customer submission has persistent feedback and a live success target', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#submitFeedback')).toHaveAttribute('role', 'status');
+  await expect(page.locator('#submitFeedback')).toHaveAttribute('aria-live', 'polite');
+  await expect(page.locator('#doneText')).toHaveAttribute('role', 'status');
+  await expect(page.locator('#doneText')).toHaveAttribute('aria-live', 'polite');
+});
