@@ -374,7 +374,11 @@
             formType: result.formType, formData: result.formData || {}, sharedProfile: result.sharedProfile || {},
             customerEmail: result.customerEmail || "", referenceNo: result.referenceNo,
             editable: true, status: result.status, updatedAt: result.updatedAt,
+            signatureDocuments: result.signatureDocuments || [],
           };
+          signatureUploaded = (result.signatureDocuments || []).some((doc) => doc.document_type === "applicant_signature" && doc.scan_status === "clean");
+          stampUploaded = (result.signatureDocuments || []).some((doc) => doc.document_type === "company_stamp" && doc.scan_status === "clean");
+          hasSignature = signatureUploaded;
           renderCustomerForm();
           notify(formText("Mod suntingan staf dibuka. Gunakan Simpan atau Simpan & Hantar kepada Customer selepas selesai.", "Staff edit mode opened. Use Save or Save & Send to Customer when finished."));
           return;
@@ -1065,9 +1069,11 @@
   // PL identity/company number and GPA company-registration/business-licence fields can
   // represent different authorities or numbering systems. Never cross-fill them blindly.
   const sharedProfileFields = {
-    PI: { companyName: "companyName", piBusinessRegistrationNo: "businessRegistrationNo", kdnEsimsNo: "kdnLicenseNo", address: "headOfficeAddress" },
-    PL: { companyName: "proposerName", plIdentityNo: "identityNo", address: "postalAddress", postcode: "postcode" },
-    GPA: { companyName: "companyName", gpaCompanyRegistrationNo: "companyRegistrationNo", address: "companyAddress", postcode: "postcode", email: "email", natureOfBusiness: "natureOfBusiness" },
+    // Only fields with equivalent destinations are shared. Regulatory identifiers
+    // remain form-specific; PI's official template has no phone/email/postcode/nature fields.
+    PI: { companyName: "companyName", proposalDate: "proposalDate", piBusinessRegistrationNo: "businessRegistrationNo", kdnEsimsNo: "kdnLicenseNo", address: "headOfficeAddress" },
+    PL: { companyName: "proposerName", proposalDate: "proposalDate", plIdentityNo: "identityNo", address: "postalAddress", postcode: "postcode", telephone: "telephone", natureOfBusiness: "occupation" },
+    GPA: { companyName: "companyName", proposalDate: "proposalDate", gpaCompanyRegistrationNo: "companyRegistrationNo", address: "companyAddress", postcode: "postcode", telephone: "telephone", email: "email", natureOfBusiness: "natureOfBusiness" },
   };
   const readSharedProfile = () => {
     const value = customerState?.sharedProfile;
@@ -1194,8 +1200,19 @@
     host.appendChild(list);
     const staffEdit = Boolean(customerState.staffEdit);
     $("saveAndSendCustomer")?.classList.toggle("hidden", !staffEdit);
-    document.querySelectorAll("#reviewView .signature-grid, #reviewView .document-library-upload, #reviewView .consent, #reviewView #downloadPdfReview")
+    document.querySelectorAll("#reviewView .signature-grid")
+      .forEach((element) => element.classList.toggle("hidden", false));
+    document.querySelectorAll("#reviewView .document-library-upload, #reviewView .consent, #reviewView #downloadPdfReview")
       .forEach((element) => element.classList.toggle("hidden", staffEdit));
+    if (staffEdit) {
+      const signatureGrid = document.querySelector("#reviewView .signature-grid");
+      if (signatureGrid && !signatureGrid.querySelector(".staff-signature-note")) {
+        const note = document.createElement("p");
+        note.className = "muted staff-signature-note";
+        note.textContent = formText("HQ / Ejen boleh muat naik tandatangan pemohon dan cop syarikat bagi pihak pelanggan. Fail imej PNG/JPG sahaja, maksimum 4MB.", "HQ / Agents may upload the applicant signature and company stamp on the customer's behalf. PNG/JPG images only, maximum 4MB.");
+        signatureGrid.prepend(note);
+      }
+    }
     $("submitApplication").textContent = staffEdit
       ? formText("Simpan perubahan", "Save changes")
       : formText("Hantar permohonan", "Submit application");
@@ -1214,14 +1231,12 @@
     if (file.size > max) throw new Error("Fail " + file.name + " melebihi had " + (max / 1024 / 1024) + "MB.");
     if (!["image/png","image/jpeg","application/pdf"].includes(file.type)) throw new Error(formText("Format fail tidak disokong: ", "Unsupported file format: ") + file.name);
     const fileBase64 = await fileToDataUrl(file);
-    const result = await customerPortalRequest({
-      action: "upload",
-      token: customerState.token,
-      documentType,
-      fileName: file.name,
-      mimeType: file.type,
-      fileBase64,
-    });
+    const payload = {
+      action: customerState.staffEdit ? "staff_upload" : "upload",
+      ...(customerState.staffEdit ? { applicationId: customerState.applicationId } : { token: customerState.token }),
+      documentType, fileName: file.name, mimeType: file.type, fileBase64,
+    };
+    const result = await customerPortalRequest(payload, customerState.staffEdit ? session.access_token : undefined);
     return result.document;
   };
 

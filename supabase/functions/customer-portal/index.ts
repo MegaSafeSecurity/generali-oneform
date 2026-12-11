@@ -49,9 +49,11 @@ const validPayload = (value: unknown) =>
 // number and GPA company-registration/business-licence number are not interchangeable.
 // The KDN eSIMS licence number is also a separate field and must never replace SSM numbers.
 const sharedProfileMaps: Record<string, Record<string, string>> = {
-  PI: { companyName: "companyName", piBusinessRegistrationNo: "businessRegistrationNo", kdnEsimsNo: "kdnLicenseNo", address: "headOfficeAddress" },
-  PL: { companyName: "proposerName", plIdentityNo: "identityNo", address: "postalAddress", postcode: "postcode" },
-  GPA: { companyName: "companyName", gpaCompanyRegistrationNo: "companyRegistrationNo", address: "companyAddress", postcode: "postcode", email: "email", natureOfBusiness: "natureOfBusiness" },
+  // Share only fields that have an equivalent field in the destination form.
+  // Registration, KDN eSIMS and PL identity/company numbers are intentionally separate.
+  PI: { companyName: "companyName", proposalDate: "proposalDate", piBusinessRegistrationNo: "businessRegistrationNo", kdnEsimsNo: "kdnLicenseNo", address: "headOfficeAddress" },
+  PL: { companyName: "proposerName", proposalDate: "proposalDate", plIdentityNo: "identityNo", address: "postalAddress", postcode: "postcode", telephone: "telephone", natureOfBusiness: "occupation" },
+  GPA: { companyName: "companyName", proposalDate: "proposalDate", gpaCompanyRegistrationNo: "companyRegistrationNo", address: "companyAddress", postcode: "postcode", telephone: "telephone", email: "email", natureOfBusiness: "natureOfBusiness" },
   FGI: { companyName: "fgiProposerName", address: "fgiPostalAddress", postcode: "fgiPostcode" },
 };
 const buildSharedProfile = async (admin: any, application: any) => {
@@ -283,7 +285,7 @@ Deno.serve(async (req: Request) => {
   }
 
   // Staff correction links and reversible application archiving.
-  if (["staff_load", "staff_save", "create_correction_link", "archive_application", "restore_application"].includes(action)) {
+  if (["staff_load", "staff_save", "staff_upload", "create_correction_link", "archive_application", "restore_application"].includes(action)) {
     const authorization = req.headers.get("Authorization") || "";
     if (!authorization.startsWith("Bearer ")) return json(401, { ok: false, code: "AUTH_REQUIRED" });
     const authClient = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -302,16 +304,69 @@ Deno.serve(async (req: Request) => {
     const { data: application, error: appError } = await appQuery.maybeSingle();
     if (appError || !application) return json(404, { ok: false, code: "APPLICATION_NOT_FOUND" });
 
+    if (action === "staff_upload") {
+      if (application.archived_at) return json(410, { ok: false, code: "APPLICATION_ARCHIVED" });
+      if (!["draft", "needs_correction", "submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received"].includes(application.status)) {
+        return json(409, { ok: false, code: "STAFF_EDIT_NOT_ALLOWED" });
+      }
+      const documentType = String(body.documentType || "");
+      if (!["applicant_signature", "company_stamp"].includes(documentType)) return json(400, { ok: false, code: "INVALID_DOCUMENT_TYPE" });
+      const fileName = typeof body.fileName === "string" ? cleanFileName(body.fileName) : "image";
+      const mimeType = String(body.mimeType || "");
+      const base64 = typeof body.fileBase64 === "string" ? body.fileBase64.replace(/^data:[^;]+;base64,/, "") : "";
+      if (!["image/png", "image/jpeg"].includes(mimeType) || !base64 || base64.length > 6_000_000) {
+        return json(400, { ok: false, code: "INVALID_FILE" });
+      }
+      let bytes: Uint8Array;
+      try { const binary = atob(base64); bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0)); }
+      catch { return json(400, { ok: false, code: "INVALID_FILE_ENCODING" }); }
+      if (!bytes.byteLength || bytes.byteLength > 4 * 1024 * 1024 || !validMagic(bytes, mimeType)) {
+        return json(400, { ok: false, code: "FILE_SIZE_OR_TYPE_REJECTED" });
+      }
+      const storagePath = application.id + "/" + crypto.randomUUID() + "-" + fileName;
+      const bucket = "private-application-files";
+      const { error: uploadError } = await admin.storage.from(bucket).upload(storagePath, bytes, { contentType: mimeType, upsert: false });
+      if (uploadError) {
+        console.error("staff signature upload failed", uploadError.message);
+        return json(500, { ok: false, code: "UPLOAD_FAILED" });
+      }
+      const { data: document, error: documentError } = await admin.from("application_documents").insert({
+        application_id: application.id, uploaded_by: staff.id, document_type: documentType,
+        storage_bucket: bucket, storage_path: storagePath, original_filename: fileName,
+        mime_type: mimeType, byte_size: bytes.byteLength, sha256: await sha256Bytes(bytes), scan_status: "clean",
+      }).select("id,document_type,original_filename,mime_type,byte_size,scan_status").single();
+      if (documentError || !document) {
+        await admin.storage.from(bucket).remove([storagePath]);
+        console.error("staff signature metadata failed", documentError?.code);
+        return json(500, { ok: false, code: "DOCUMENT_RECORD_FAILED" });
+      }
+      const { error: auditError } = await admin.from("application_events").insert({
+        application_id: application.id, actor_id: staff.id, actor_type: staff.role,
+        event_type: "staff_document_uploaded",
+        metadata: { document_type: documentType, file_name: fileName, size_bytes: bytes.byteLength },
+      });
+      if (auditError) return json(500, { ok: false, code: "DOCUMENT_AUDIT_FAILED" });
+      const refreshedPdf = ["submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received"].includes(application.status)
+        ? await invokeFinalize(url, anon, service, application.id, "regenerate") : null;
+      return json(201, { ok: true, document, pdfReady: refreshedPdf ? refreshedPdf.ok && refreshedPdf.result?.pdfReady === true : null });
+    }
+
     if (action === "staff_load") {
       if (application.archived_at) return json(410, { ok: false, code: "APPLICATION_ARCHIVED" });
       if (!["draft", "needs_correction", "submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received"].includes(application.status)) {
         return json(409, { ok: false, code: "STAFF_EDIT_NOT_ALLOWED" });
       }
       const sharedProfile = await buildSharedProfile(admin, application);
+      const { data: signatureDocs, error: signatureDocsError } = await admin.from("application_documents")
+        .select("id,document_type,original_filename,mime_type,byte_size,scan_status,created_at")
+        .eq("application_id", application.id)
+        .in("document_type", ["applicant_signature", "company_stamp"])
+        .order("created_at", { ascending: true });
+      if (signatureDocsError) return json(500, { ok: false, code: "SIGNATURE_DOCUMENT_LOOKUP_FAILED" });
       return json(200, {
         ok: true, referenceNo: application.reference_no, formType: application.insurance_type,
         formData: application.form_data || {}, sharedProfile, customerEmail: application.customer_email || "",
-        status: application.status, updatedAt: application.updated_at,
+        status: application.status, updatedAt: application.updated_at, signatureDocuments: signatureDocs || [],
       });
     }
 
