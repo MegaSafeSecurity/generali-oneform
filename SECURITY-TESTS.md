@@ -13,19 +13,24 @@ Use a non-production project with synthetic users for destructive and cross-user
 - [ ] Agent B cannot read Agent A's application, even when UUID is known.
 - [ ] Pending Agent cannot create an application.
 - [ ] Agent can create only an owned draft; the client must explicitly set status=draft because the live database default is submitted.
-- [ ] Agent can edit form_data only while the application is draft or needs_correction.
-- [ ] Agent cannot change agent_id, reference_no, insurance_type, status or submitted_at.
-- [ ] Agent cannot update an application after it is submitted.
+- [ ] Direct PostgREST updates remain restricted by RLS and column grants; staff edits after submission must use authenticated `staff_save`, which checks role, ownership, allowed status and `expected_updated_at`, then records an audit event.
+- [ ] Agent cannot change agent_id, reference_no, insurance_type, status or submitted_at through direct PostgREST requests.
+- [ ] Customer edits after submission are allowed only through a valid, unexpired customer capability link; no direct application-table access is granted.
 - [ ] HQ can read all application rows; only trusted provisioning can assign role=admin.
 - [ ] Legacy permissive policies from the initial scaffold remain absent.
-- [ ] customer_links, guest_links and email_outbox remain server-only.
+- [ ] customer_links, guest_links, email_outbox, application_packs, application_pack_items and guest_pack_links remain server-only.
+- [ ] Anonymous and authenticated roles cannot read or mutate pack tables; only trusted Edge Functions using service_role can.
+- [ ] PI, PL, GPA and FGI all remain valid application types; FGI remains a standalone flow.
 - [ ] Service-role operations are used only inside trusted Edge Functions.
 
 ## Customer-link tests
 
-- [ ] Link token contains at least 256 bits of randomness; only SHA-256 digest is stored.
-- [ ] Link expires after seven days.
-- [ ] Link can be submitted only once; successful submission revokes it.
+- [ ] Underlying capability and child tokens are 256-bit HMAC values; branded short codes are 96-bit random-looking values; only SHA-256 digests are stored.
+- [ ] Single-form and pack links expire after seven days; a pack correction may extend the parent and its active child links.
+- [ ] `max_uses` limits successful submissions (one for an initial link, up to five for a correction/pack child link); customer saves and PDF downloads do not consume another submission.
+- [ ] A customer may edit after submission until the link expires or is revoked.
+- [ ] Pack child tokens revalidate the parent pack link on every request; parent expiry or revocation blocks every child token.
+- [ ] A correction link rotates only the targeted pack form's `link_version`; the other two forms remain accessible.
 - [ ] Expired, revoked and unknown tokens are rejected.
 - [ ] Customer cannot read application tables directly through PostgREST.
 - [ ] A submitted customer can download only their own final PDF through a time-limited signed URL.

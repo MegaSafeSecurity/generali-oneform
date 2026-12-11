@@ -21,6 +21,22 @@ const sha256 = async (value: string) =>
 const sha256Bytes = async (value: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(value).buffer as ArrayBuffer)));
 
+const hmacBytes = async (secret: string, value: string) => {
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret).buffer as ArrayBuffer,
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  return new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value).buffer as ArrayBuffer));
+};
+const hmacHex = async (secret: string, value: string) => hex(await hmacBytes(secret, value));
+const uuidFromHmac = async (secret: string, value: string) => {
+  const bytes = (await hmacBytes(secret, value)).slice(0, 16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const id = hex(bytes);
+  return id.slice(0, 8) + "-" + id.slice(8, 12) + "-" + id.slice(12, 16) + "-" + id.slice(16, 20) + "-" + id.slice(20);
+};
+
 const validType = (value: unknown) => ["PI", "PL", "GPA", "FGI"].includes(String(value));
 const PDF_RENDER_VERSION = "29";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
@@ -146,6 +162,66 @@ Deno.serve(async (req: Request) => {
     return json(201, { ok: true, invited: true, email });
   }
 
+  if (action === "staff_list_packs") {
+    const authorization = req.headers.get("Authorization") || "";
+    if (!authorization.startsWith("Bearer ")) return json(401, { ok: false, code: "AUTH_REQUIRED" });
+    const authClient = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: userData, error: userError } = await authClient.auth.getUser(authorization.slice(7));
+    if (userError || !userData.user) return json(401, { ok: false, code: "INVALID_SESSION" });
+    const { data: staff, error: staffError } = await admin.from("profiles")
+      .select("id,role,is_active").eq("id", userData.user.id).maybeSingle();
+    if (staffError || !staff || !staff.is_active || !["admin", "agent"].includes(staff.role)) {
+      return json(403, { ok: false, code: "STAFF_ACCESS_REQUIRED" });
+    }
+    let packQuery = admin.from("application_packs")
+      .select("id,agent_id,customer_email,status,created_at,updated_at,completed_at")
+      .order("created_at", { ascending: false }).limit(100);
+    if (staff.role !== "admin") packQuery = packQuery.eq("agent_id", staff.id);
+    const { data: packs, error: packsError } = await packQuery;
+    if (packsError) return json(500, { ok: false, code: "APPLICATION_PACK_LIST_FAILED" });
+    if (!packs?.length) return json(200, { ok: true, packs: [] });
+
+    const packIds = packs.map((pack) => pack.id);
+    const { data: items, error: itemsError } = await admin.from("application_pack_items")
+      .select("pack_id,application_id,form_type,position,link_version")
+      .in("pack_id", packIds).order("position", { ascending: true });
+    if (itemsError) return json(500, { ok: false, code: "APPLICATION_PACK_ITEMS_FAILED" });
+    const applicationIds = (items || []).map((item) => item.application_id);
+    const { data: applications, error: applicationsError } = applicationIds.length
+      ? await admin.from("applications")
+        .select("id,reference_no,insurance_type,status,created_at,updated_at,archived_at")
+        .in("id", applicationIds)
+      : { data: [], error: null };
+    if (applicationsError) return json(500, { ok: false, code: "APPLICATION_PACK_APPLICATIONS_FAILED" });
+    const appById = new Map((applications || []).map((application) => [application.id, application]));
+    const formsByPack = new Map();
+    for (const item of items || []) {
+      const application = appById.get(item.application_id);
+      if (!application) continue;
+      if (!formsByPack.has(item.pack_id)) formsByPack.set(item.pack_id, []);
+      formsByPack.get(item.pack_id).push({
+        applicationId: application.id,
+        referenceNo: application.reference_no,
+        formType: application.insurance_type,
+        status: application.archived_at ? "archived" : application.status,
+        createdAt: application.created_at,
+        updatedAt: application.updated_at,
+      });
+    }
+    return json(200, {
+      ok: true,
+      packs: packs.map((pack) => ({
+        id: pack.id,
+        customerEmail: pack.customer_email || "",
+        status: pack.status,
+        createdAt: pack.created_at,
+        updatedAt: pack.updated_at,
+        completedAt: pack.completed_at,
+        forms: formsByPack.get(pack.id) || [],
+      })),
+    });
+  }
+
   if (action === "staff_documents") {
     const authorization = req.headers.get("Authorization") || "";
     if (!authorization.startsWith("Bearer ")) return json(401, { ok: false, code: "AUTH_REQUIRED" });
@@ -254,10 +330,40 @@ Deno.serve(async (req: Request) => {
       if (!["draft", "needs_correction", "submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received"].includes(application.status)) {
         return json(409, { ok: false, code: "APPLICATION_NOT_READY_FOR_CORRECTION" });
       }
-      const rawToken = hex(crypto.getRandomValues(new Uint8Array(32)));
-      const tokenHash = await sha256(rawToken);
-      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
       const now = new Date().toISOString();
+      let rawToken = hex(crypto.getRandomValues(new Uint8Array(32)));
+      let tokenHash = await sha256(rawToken);
+      let expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      let shortCode: string | null = null;
+      let nextLinkVersion: number | null = null;
+      const { data: packItem, error: packItemError } = await admin.from("application_pack_items")
+        .select("pack_id,link_version").eq("application_id", application.id).maybeSingle();
+      if (packItemError) return json(500, { ok: false, code: "APPLICATION_PACK_LOOKUP_FAILED" });
+      if (packItem) {
+        const { data: pack, error: packError } = await admin.from("application_packs")
+          .select("id,agent_id,creation_idempotency_key").eq("id", packItem.pack_id).maybeSingle();
+        const { data: packLink, error: packLinkError } = await admin.from("guest_pack_links")
+          .select("id,revoked_at").eq("pack_id", packItem.pack_id)
+          .order("created_at", { ascending: false }).limit(1).maybeSingle();
+        if (packError || packLinkError || !pack || !packLink || packLink.revoked_at) {
+          return json(409, { ok: false, code: "APPLICATION_PACK_LINK_UNAVAILABLE" });
+        }
+        nextLinkVersion = Number(packItem.link_version || 1) + 1;
+        rawToken = await hmacHex(service, "pack-child:" + pack.id + ":" + application.id + ":" + nextLinkVersion);
+        tokenHash = await sha256(rawToken);
+        const shortDigest = await hmacBytes(service, "pack-short-link:" + pack.agent_id + ":" + pack.creation_idempotency_key);
+        shortCode = btoa(String.fromCharCode(...shortDigest.slice(0, 12)))
+          .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+        const { data: packItems, error: packItemsError } = await admin.from("application_pack_items")
+          .select("application_id").eq("pack_id", pack.id);
+        if (packItemsError || !packItems?.length) return json(500, { ok: false, code: "APPLICATION_PACK_ITEMS_FAILED" });
+        const memberIds = packItems.map((item) => item.application_id);
+        const { error: packExpiryError } = await admin.from("guest_pack_links")
+          .update({ expires_at: expiresAt }).eq("id", packLink.id);
+        const { error: memberExpiryError } = await admin.from("guest_links")
+          .update({ expires_at: expiresAt }).in("application_id", memberIds).is("revoked_at", null);
+        if (packExpiryError || memberExpiryError) return json(500, { ok: false, code: "APPLICATION_PACK_EXPIRY_UPDATE_FAILED" });
+      }
       const { data: activeLinks, error: activeLinksError } = await admin.from("guest_links")
         .select("id").eq("application_id", application.id).is("revoked_at", null);
       if (activeLinksError) return json(500, { ok: false, code: "OLD_LINK_LOOKUP_FAILED" });
@@ -266,11 +372,21 @@ Deno.serve(async (req: Request) => {
         .update({ revoked_at: now }).eq("application_id", application.id).is("revoked_at", null);
       if (revokeError) return json(500, { ok: false, code: "OLD_LINK_REVOCATION_FAILED" });
       const { error: linkError } = await admin.from("guest_links").insert({
-        application_id: application.id, token_hash: tokenHash, expires_at: expiresAt, max_uses: 100, use_count: 0,
+        application_id: application.id, token_hash: tokenHash, expires_at: expiresAt, max_uses: 5, use_count: 0,
       });
       if (linkError) {
         if (previousLinkIds.length) await admin.from("guest_links").update({ revoked_at: null }).in("id", previousLinkIds);
         return json(500, { ok: false, code: "CORRECTION_LINK_CREATE_FAILED" });
+      }
+      if (nextLinkVersion !== null) {
+        const { error: versionError } = await admin.from("application_pack_items")
+          .update({ link_version: nextLinkVersion }).eq("application_id", application.id)
+          .eq("link_version", nextLinkVersion - 1);
+        if (versionError) {
+          await admin.from("guest_links").update({ revoked_at: now }).eq("application_id", application.id).eq("token_hash", tokenHash);
+          if (previousLinkIds.length) await admin.from("guest_links").update({ revoked_at: null }).in("id", previousLinkIds);
+          return json(500, { ok: false, code: "APPLICATION_PACK_LINK_ROTATION_FAILED" });
+        }
       }
       const { error: updateError } = await admin.from("applications").update({
         status: "needs_correction", updated_at: now,
@@ -279,13 +395,16 @@ Deno.serve(async (req: Request) => {
         await admin.from("guest_links").update({ revoked_at: new Date().toISOString() })
           .eq("application_id", application.id).eq("token_hash", tokenHash);
         if (previousLinkIds.length) await admin.from("guest_links").update({ revoked_at: null }).in("id", previousLinkIds);
+        if (nextLinkVersion !== null) await admin.from("application_pack_items").update({ link_version: nextLinkVersion - 1 }).eq("application_id", application.id);
         return json(500, { ok: false, code: "CORRECTION_STATUS_UPDATE_FAILED" });
       }
       const origin = req.headers.get("origin") || Deno.env.get("APP_BASE_URL") || "";
       let emailStatus = "not_configured";
       if (application.customer_email && /^https:\/\//i.test(origin)) {
         try {
-          const customerUrl = new URL("/", origin).toString() + "#customer=" + rawToken;
+          const customerUrl = shortCode
+            ? new URL("/", origin).toString() + "?l=" + shortCode
+            : new URL("/", origin).toString() + "#customer=" + rawToken;
           const mailResponse = await fetch(url + "/functions/v1/email-notify", {
             method: "POST", headers: { apikey: anon, "x-oneform-internal": service, "Content-Type": "application/json" },
             body: JSON.stringify({ action: "customer_link", customerEmail: application.customer_email, customerUrl, referenceNo: application.reference_no, formType: application.insurance_type, expiresAt }),
@@ -299,7 +418,7 @@ Deno.serve(async (req: Request) => {
         actor_type: staff.role, event_type: "customer_correction_link_created",
         metadata: { expires_at: expiresAt, previous_status: application.status, email_status: emailStatus },
       });
-      return json(201, { ok: true, token: rawToken, referenceNo: application.reference_no, expiresAt, emailStatus });
+      return json(201, { ok: true, token: rawToken, shortCode, packAware: Boolean(shortCode), referenceNo: application.reference_no, expiresAt, emailStatus });
     }
 
     if (action === "archive_application") {
@@ -335,6 +454,164 @@ Deno.serve(async (req: Request) => {
       event_type: "application_restored", metadata: {},
     });
     return json(200, { ok: true, archived: false });
+  }
+
+  // Create PI + PL + GPA together; the database RPC commits all six related records atomically.
+  if (action === "create_pack") {
+    const authorization = req.headers.get("Authorization") || "";
+    if (!authorization.startsWith("Bearer ")) return json(401, { ok: false, code: "AUTH_REQUIRED" });
+    const authClient = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: userData, error: userError } = await authClient.auth.getUser(authorization.slice(7));
+    if (userError || !userData.user) return json(401, { ok: false, code: "INVALID_SESSION" });
+    const { data: profile, error: profileError } = await admin.from("profiles")
+      .select("id,role,is_active").eq("id", userData.user.id).maybeSingle();
+    if (profileError || !profile || !profile.is_active || !["agent", "admin"].includes(profile.role)) {
+      return json(403, { ok: false, code: "ACCOUNT_NOT_ACTIVE" });
+    }
+
+    const suppliedKey = typeof body.idempotencyKey === "string" ? body.idempotencyKey.trim() : "";
+    const idempotencyKey = suppliedKey || crypto.randomUUID();
+    if (!/^[a-zA-Z0-9-]{16,100}$/.test(idempotencyKey)) {
+      return json(400, { ok: false, code: "INVALID_IDEMPOTENCY_KEY" });
+    }
+    const customerEmail = typeof body.customerEmail === "string" && body.customerEmail.length <= 254
+      ? body.customerEmail.trim().toLowerCase() || null : null;
+    if (body.customerEmail != null && customerEmail === null) {
+      return json(400, { ok: false, code: "INVALID_CUSTOMER_EMAIL" });
+    }
+
+    const packId = await uuidFromHmac(service, "pack-id:" + profile.id + ":" + idempotencyKey);
+    const rawPackToken = await hmacHex(service, "pack-token:" + profile.id + ":" + idempotencyKey);
+    const shortDigest = await hmacBytes(service, "pack-short-link:" + profile.id + ":" + idempotencyKey);
+    const shortCode = btoa(String.fromCharCode(...shortDigest.slice(0, 12)))
+      .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const formVersions: Record<string, string> = {
+      PI: "PI-SECURITY-GUARDS-02-2025-v2",
+      PL: "PUBLIC-LIABILITY-02-2025-v2",
+      GPA: "BIZ-PA-PR-12-2025-v2",
+    };
+    const items = await Promise.all(["PI", "PL", "GPA"].map(async (formType, index) => {
+      const applicationId = await uuidFromHmac(service, "pack-app:" + packId + ":" + formType);
+      const childToken = await hmacHex(service, "pack-child:" + packId + ":" + applicationId + ":1");
+      const referenceDigest = await hmacHex(service, "pack-reference:" + packId + ":" + formType);
+      return {
+        application_id: applicationId,
+        reference_no: "GO-" + referenceDigest.slice(0, 10).toUpperCase(),
+        form_type: formType,
+        position: index + 1,
+        form_version: formVersions[formType],
+        child_token_hash: await sha256(childToken),
+      };
+    }));
+
+    const { data: createdPack, error: createError } = await admin.rpc("create_customer_application_pack", {
+      p_pack_id: packId,
+      p_agent_id: profile.id,
+      p_actor_role: profile.role,
+      p_customer_email: customerEmail,
+      p_idempotency_key: idempotencyKey,
+      p_company_profile: {},
+      p_pack_token_hash: await sha256(rawPackToken),
+      p_pack_short_code_hash: await sha256(shortCode),
+      p_expires_at: expiresAt,
+      p_items: items,
+    });
+    if (createError || !createdPack?.pack_id) {
+      const message = String(createError?.message || "");
+      console.error("customer pack creation failed", createError?.code || "UNKNOWN");
+      const conflict = message.includes("PACK_IDEMPOTENCY_KEY_ALREADY_USED");
+      return json(conflict ? 409 : 500, {
+        ok: false, code: conflict ? "PACK_IDEMPOTENCY_KEY_ALREADY_USED" : "APPLICATION_PACK_CREATE_FAILED",
+      });
+    }
+    let responseExpiresAt = expiresAt;
+    if (createdPack.reused) {
+      const { data: existingPackLink, error: existingPackLinkError } = await admin.from("guest_pack_links")
+        .select("expires_at").eq("pack_id", createdPack.pack_id).is("revoked_at", null)
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (existingPackLinkError || !existingPackLink) {
+        return json(409, { ok: false, code: "PACK_LINK_EXPIRY_LOOKUP_FAILED" });
+      }
+      responseExpiresAt = existingPackLink.expires_at;
+    }
+    return json(createdPack.reused ? 200 : 201, {
+      ok: true,
+      packId: createdPack.pack_id,
+      shortCode,
+      expiresAt: responseExpiresAt,
+      reused: createdPack.reused === true,
+      forms: items.map((item) => ({ formType: item.form_type, referenceNo: item.reference_no })),
+    });
+  }
+
+  // Resolve the branded pack short code and return only the three applications linked to it.
+  if (action === "load_pack") {
+    const shortCode = typeof body.token === "string" ? body.token : "";
+    if (!/^[A-Za-z0-9_-]{16}$/.test(shortCode)) return json(401, { ok: false, code: "INVALID_PACK_TOKEN" });
+    const shortCodeHash = await sha256(shortCode);
+    const { data: packLink, error: packLinkError } = await admin.from("guest_pack_links")
+      .select("id,pack_id,expires_at,revoked_at,max_uses,use_count")
+      .eq("short_code_hash", shortCodeHash).maybeSingle();
+    if (packLinkError || !packLink || packLink.revoked_at || new Date(packLink.expires_at).getTime() <= Date.now()) {
+      return json(404, { ok: false, code: "PACK_LINK_INVALID_OR_EXPIRED" });
+    }
+    const { data: pack, error: packError } = await admin.from("application_packs")
+      .select("id,customer_email,status,created_at,updated_at")
+      .eq("id", packLink.pack_id).maybeSingle();
+    if (packError || !pack || ["cancelled", "expired"].includes(pack.status)) {
+      return json(410, { ok: false, code: "APPLICATION_PACK_UNAVAILABLE" });
+    }
+    const { data: items, error: itemsError } = await admin.from("application_pack_items")
+      .select("application_id,form_type,position,link_version")
+      .eq("pack_id", pack.id).order("position", { ascending: true });
+    if (itemsError || !items || items.length !== 3) {
+      return json(500, { ok: false, code: "APPLICATION_PACK_INCOMPLETE" });
+    }
+
+    const forms = [];
+    for (const item of items) {
+      const { data: application, error: applicationError } = await admin.from("applications")
+        .select("id,reference_no,insurance_type,status,form_data,updated_at,archived_at")
+        .eq("id", item.application_id).maybeSingle();
+      if (applicationError || !application || application.insurance_type !== item.form_type) {
+        return json(500, { ok: false, code: "APPLICATION_PACK_MEMBER_INVALID" });
+      }
+      const childToken = await hmacHex(
+        service, "pack-child:" + pack.id + ":" + application.id + ":" + Number(item.link_version || 1),
+      );
+      const childHash = await sha256(childToken);
+      const { data: childLink, error: childLinkError } = await admin.from("guest_links")
+        .select("expires_at,revoked_at").eq("application_id", application.id)
+        .eq("token_hash", childHash).maybeSingle();
+      if (childLinkError) return json(500, { ok: false, code: "APPLICATION_PACK_LINK_LOOKUP_FAILED" });
+      const available = !application.archived_at && childLink && !childLink.revoked_at
+        && new Date(childLink.expires_at).getTime() > Date.now();
+      const data = application.form_data && typeof application.form_data === "object" ? application.form_data : {};
+      const completedFields = Object.values(data).filter((value) =>
+        value !== null && value !== undefined && value !== "" &&
+        !(Array.isArray(value) && value.length === 0) &&
+        !(typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0)
+      ).length;
+      forms.push({
+        applicationId: application.id,
+        referenceNo: application.reference_no,
+        formType: application.insurance_type,
+        status: application.archived_at ? "archived" : application.status,
+        updatedAt: application.updated_at,
+        progressCount: completedFields,
+        token: available ? childToken : null,
+        editable: Boolean(available && ["draft", "needs_correction", "submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received"].includes(application.status)),
+      });
+    }
+    return json(200, {
+      ok: true,
+      packId: pack.id,
+      customerEmail: pack.customer_email || "",
+      status: pack.status,
+      expiresAt: packLink.expires_at,
+      forms,
+    });
   }
 
   // Agent/HQ creates a draft and a single-use capability link.
@@ -479,9 +756,12 @@ Deno.serve(async (req: Request) => {
   if (linkError || !link || new Date(link.expires_at).getTime() <= Date.now()) {
     return json(404, { ok: false, code: "LINK_INVALID_OR_EXPIRED" });
   }
-  const isReadOnlyAction = action === "load" || action === "download";
-  if (!isReadOnlyAction && link.revoked_at) {
+  if (link.revoked_at) {
     return json(410, { ok: false, code: "LINK_ALREADY_USED" });
+  }
+  // max_uses limits successful submissions, not later customer edits or PDF downloads.
+  if (action === "submit" && Number(link.use_count || 0) >= Number(link.max_uses || 1)) {
+    return json(410, { ok: false, code: "LINK_SUBMISSION_LIMIT_REACHED" });
   }
 
   const { data: application, error: appError } = await admin.from("applications")
@@ -489,6 +769,23 @@ Deno.serve(async (req: Request) => {
     .eq("id", link.application_id).maybeSingle();
   if (appError || !application) return json(404, { ok: false, code: "APPLICATION_NOT_FOUND" });
   if (application.archived_at) return json(410, { ok: false, code: "APPLICATION_ARCHIVED" });
+
+  // Pack child tokens are delegated capabilities: every request must revalidate the parent pack link.
+  const { data: packMembership, error: packMembershipError } = await admin.from("application_pack_items")
+    .select("pack_id").eq("application_id", application.id).maybeSingle();
+  if (packMembershipError) return json(500, { ok: false, code: "APPLICATION_PACK_MEMBERSHIP_FAILED" });
+  if (packMembership) {
+    const { data: parentLink, error: parentLinkError } = await admin.from("guest_pack_links")
+      .select("expires_at,revoked_at").eq("pack_id", packMembership.pack_id)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const { data: parentPack, error: parentPackError } = await admin.from("application_packs")
+      .select("status").eq("id", packMembership.pack_id).maybeSingle();
+    if (parentLinkError || parentPackError) return json(500, { ok: false, code: "APPLICATION_PACK_PARENT_LOOKUP_FAILED" });
+    if (!parentLink || parentLink.revoked_at || new Date(parentLink.expires_at).getTime() <= Date.now()
+      || !parentPack || ["cancelled", "expired"].includes(parentPack.status)) {
+      return json(404, { ok: false, code: "PACK_LINK_INVALID_OR_EXPIRED" });
+    }
+  }
 
   if (action === "load") {
     const { data: docs } = await admin.from("application_documents")
@@ -665,7 +962,7 @@ Deno.serve(async (req: Request) => {
     .in("status", ["draft", "needs_correction"]).select("id").maybeSingle();
   if (lockError || !locked) return json(409, { ok: false, code: "SUBMIT_CONFLICT" });
 
-  await admin.from("guest_links").update({ use_count: Math.max(1, Number(link.use_count || 0)) }).eq("id", link.id);
+  await admin.from("guest_links").update({ use_count: Math.min(Number(link.max_uses || 1), Number(link.use_count || 0) + 1) }).eq("id", link.id);
   await admin.from("application_events").insert({
     application_id: application.id,
     actor_type: "customer",
