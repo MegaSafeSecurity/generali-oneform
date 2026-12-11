@@ -371,6 +371,7 @@ Deno.serve(async (req: Request) => {
     const rawToken = hex(new Uint8Array(await crypto.subtle.sign(
       "HMAC", hmacKey, new TextEncoder().encode(idempotencyKey).buffer as ArrayBuffer,
     )));
+    // Canonical customer URL credential: 16-char HMAC shortCode. The 256-bit rawToken is retained only for legacy/API compatibility and must never be placed in a newly generated URL. Store only hashes in guest_links.
     const shortDigest = new Uint8Array(await crypto.subtle.sign(
       "HMAC", hmacKey, new TextEncoder().encode("short-link:" + idempotencyKey).buffer as ArrayBuffer,
     ));

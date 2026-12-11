@@ -87,3 +87,17 @@ npm run test:smoke
 - Supporting documents are stored privately with `pending` scan status and are not automatically attached to email until a scanning workflow is approved.
 - The generated PDF includes a complete structured summary page and overlays the key fields onto the original template. Each official PDF page still requires business-owner review before treating the output as a legally approved final insurance proposal.
 - Do not accept real customer data until a controlled end-to-end test has verified link creation, customer submission, PDF download, Gmail delivery, and HQ review.
+
+## Mandatory customer-link branding policy — Generali OneForm
+
+This is a production requirement for every new customer link created by **HQ or any active Agent**. Do not weaken or bypass it in future changes.
+
+- Canonical customer URL base: `https://megasafesecurity.github.io/generali-oneform/` (the `generali-oneform` path is the brand identifier).
+- Every newly generated link must be short and use only the 16-character `shortCode` query parameter: `?l=<shortCode>`.
+- The dashboard must reject link creation for display/share if `shortCode` is missing or malformed. Never fall back to the 64-character raw token when constructing a URL.
+- Supabase `customer-portal` generates the short code, stores its SHA-256 digest in `guest_links.short_code_hash`, and resolves it by hash. The raw 256-bit token and its hash remain only for backward compatibility; do not expose the raw token in newly generated URLs.
+- Existing legacy links (including `#customer=...` and 64-character tokens) must continue to resolve until their existing expiry/revocation/use limits apply. Do not invalidate old links as part of this policy.
+- Keep the same branded URL format in the dashboard copy field and WhatsApp share text. This policy applies to all future PI, PL and GPA/Biz PA links.
+- Tests in `tests/customer-short-links.test.cjs` must enforce the branded base, 16-character short code, no long-token fallback, hashed storage and legacy-link compatibility.
+
+The short URL is a bearer credential: share it privately with its intended customer only.

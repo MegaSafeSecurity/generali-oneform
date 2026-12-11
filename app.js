@@ -515,8 +515,13 @@
         formType: $("linkForm")?.value || "PI",
         customerEmail: $("customerEmail")?.value.trim() || null,
       }, session.access_token);
-      const url = location.origin + location.pathname + "?l=" + encodeURIComponent(result.shortCode || result.token);
-      $("guestUrl").value = url;
+      if (!/^[A-Za-z0-9_-]{16}$/.test(String(result.shortCode || ""))) {
+        throw new Error(formText("Pautan pendek Generali OneForm tidak dapat dijana. Sila cuba semula; pautan token panjang tidak akan digunakan.", "Generali OneForm short link could not be generated. Please retry; a long token URL will not be used."));
+      }
+      const url = new URL("https://megasafesecurity.github.io/generali-oneform/");
+      url.searchParams.set("l", result.shortCode);
+      const brandedCustomerUrl = url.toString();
+      $("guestUrl").value = brandedCustomerUrl;
       $("linkResult").classList.remove("hidden");
       $("linkLabel").textContent = formText("Pautan selamat untuk rujukan ", "Secure link for reference ") + result.referenceNo + formText(" (sah sehingga ", " (valid until ") + new Date(result.expiresAt).toLocaleString(currentLanguage === "en" ? "en-MY" : "ms-MY") + ")";
       let share = $("shareWhatsapp");
@@ -529,7 +534,7 @@
         share.textContent = formText("Kongsi WhatsApp", "Share on WhatsApp");
         $("linkResult").appendChild(share);
       }
-      share.href = "https://wa.me/?text=" + encodeURIComponent("Sila lengkapkan borang Generali OneForm " + result.referenceNo + ": " + url);
+      share.href = "https://wa.me/?text=" + encodeURIComponent("Sila lengkapkan borang Generali OneForm " + result.referenceNo + ": " + brandedCustomerUrl);
       await loadApplications();
       pendingCreateKey = null;
       notify(formText("Pautan pelanggan berjaya dicipta.", "Customer link created successfully."));
