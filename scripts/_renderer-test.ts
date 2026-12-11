@@ -597,7 +597,7 @@ const overlayOriginalForm = (
       markCheckbox(p3,data,"declarationAccepted",31,590.42);
       markCheckbox(p3,data,"marketingConsent",31,561.62);
       drawStampInBox(p3,stampImage,430,448,60,40);
-      drawImageInBox(p3,signatureImage,238,448,60,40);
+      drawImageInBox(p3,signatureImage,350,448,60,40);
     }
     const insuredRows = Array.isArray(data.insuredPersons)
       ? data.insuredPersons.map((person: any) => [
