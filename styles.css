@@ -352,3 +352,9 @@ body[data-mode="app"] #tabArchived{min-height:42px;margin-top:10px}
   body[data-mode="app"] .app-row .row-actions>*{min-height:46px}
   body[data-mode="app"] .app-ref{font-size:13px}
 }
+
+@media(min-width:761px) and (max-width:1100px){
+  body[data-mode="app"] .app-row{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "meta" "actions";gap:12px;padding:16px}
+  body[data-mode="app"] .app-row .row-actions{display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));width:100%;justify-content:stretch;gap:8px}
+  body[data-mode="app"] .app-row .row-actions>*{width:100%;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+}
