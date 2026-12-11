@@ -29,6 +29,7 @@ assert.ok(customerApplicationLoad >= 0 && customerPackGuard > customerApplicatio
 assert.ok(portal.includes('code: "PACK_LINK_INVALID_OR_EXPIRED"'), "Expired or revoked parent links must fail closed.");
 assert.ok(portal.includes('code: "PACK_LINK_EXPIRY_LOOKUP_FAILED"'), "Idempotent retries must return the stored parent-link expiry.");
 assert.ok(portal.includes("link_version"), "Correction links must rotate the child token version.");
+assert.ok(portal.includes("pack sibling profile lookup failed"), "Shared company details must flow across forms even when pack email was not prefilled.");
 
 assert.ok(migration.includes("create_customer_application_pack"), "Atomic RPC must be present.");
 assert.ok(migration.includes("security invoker"), "RPC must not run with an elevated definer context.");
