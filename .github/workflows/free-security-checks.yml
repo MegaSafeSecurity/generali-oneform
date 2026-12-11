@@ -32,18 +32,16 @@ jobs:
       - name: Analyze
         uses: github/codeql-action/analyze@v3
 
-  dependency-review:
-    name: Dependency vulnerability review
-    if: github.event_name == 'pull_request'
+  npm-audit:
+    name: npm dependency security audit
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Review dependency changes
-        uses: actions/dependency-review-action@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          fail-on-severity: high
-          comment-summary-in-pr: always
+          node-version: 22
+          cache: npm
+      - name: Audit locked dependencies
+        run: npm audit --audit-level=high
