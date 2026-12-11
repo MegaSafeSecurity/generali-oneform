@@ -1,5 +1,11 @@
 const { defineConfig, devices } = require('@playwright/test');
 
+// GitHub-hosted Ubuntu runners provide python3; Windows development machines
+// commonly expose the Python launcher as "py -3" instead.
+const staticServerCommand = process.platform === 'win32'
+  ? 'py -3 -m http.server 4173 --bind 127.0.0.1'
+  : 'python3 -m http.server 4173 --bind 127.0.0.1';
+
 module.exports = defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
@@ -17,7 +23,7 @@ module.exports = defineConfig({
     { name: 'mobile-chromium', use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium' } }
   ],
   webServer: {
-    command: 'py -3 -m http.server 4173 --bind 127.0.0.1',
+    command: staticServerCommand,
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: !process.env.CI,
     timeout: 30_000
