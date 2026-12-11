@@ -45,3 +45,54 @@ test.describe('Generali OneForm public portal', () => {
     });
   }
 });
+
+test('opens a PI + PL + GPA customer pack and returns to the three-form overview', async ({ page }) => {
+  await page.route('**/functions/v1/customer-portal', async (route) => {
+    const payload = route.request().postDataJSON();
+    if (payload.action === 'load_pack') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true,
+          packId: '00000000-0000-4000-8000-000000000001',
+          customerEmail: 'customer@example.test',
+          status: 'open',
+          expiresAt: '2026-12-18T00:00:00.000Z',
+          forms: [
+            { applicationId: '00000000-0000-4000-8000-000000000011', referenceNo: 'GO-PI00000001', formType: 'PI', status: 'draft', updatedAt: '2026-12-11T00:00:00.000Z', progressCount: 0, token: 'a'.repeat(64), editable: true },
+            { applicationId: '00000000-0000-4000-8000-000000000012', referenceNo: 'GO-PL00000001', formType: 'PL', status: 'draft', updatedAt: '2026-12-11T00:00:00.000Z', progressCount: 2, token: 'b'.repeat(64), editable: true },
+            { applicationId: '00000000-0000-4000-8000-000000000013', referenceNo: 'GO-GPA000001', formType: 'GPA', status: 'submitted', updatedAt: '2026-12-11T00:00:00.000Z', progressCount: 8, token: 'c'.repeat(64), editable: true }
+          ]
+        })
+      });
+      return;
+    }
+    if (payload.action === 'load') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true, formType: 'PI', formData: {}, sharedProfile: {},
+          customerEmail: 'customer@example.test', referenceNo: 'GO-PI00000001',
+          status: 'draft', editable: true, expiresAt: '2026-12-18T00:00:00.000Z',
+          updatedAt: '2026-12-11T00:00:00.000Z', documents: []
+        })
+      });
+      return;
+    }
+    await route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'UNEXPECTED_TEST_ACTION' }) });
+  });
+
+  await page.goto('/?l=abcdefghijklmnop');
+  await expect(page.locator('#packCards')).toBeVisible();
+  await expect(page.locator('.pack-form-card')).toHaveCount(3);
+  await expect(page.locator('#custTitle')).toContainText(/Permohonan Insurans Generali|Generali Insurance Applications/);
+  await page.getByRole('button', { name: /Mula borang|Start form/ }).first().click();
+  await expect(page.locator('#custContinue')).toBeVisible();
+  await expect(page.locator('#custTitle')).toContainText(/Professional Indemnity|PI/i);
+  await page.locator('#custContinue').click();
+  await expect(page.locator('#formView')).toBeVisible();
+  await page.locator('#backHome').click();
+  await expect(page.locator('.pack-form-card')).toHaveCount(3);
+});

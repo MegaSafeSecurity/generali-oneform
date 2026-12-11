@@ -135,6 +135,7 @@
   let stampUploaded = false;
   let uploadedSupport = [];
   let activeDashboardTab = "apps";
+  let activeCustomerPack = null;
 
   const notify = (message) => {
     const toast = $("toast");
@@ -173,6 +174,7 @@
     if (!response.ok) {
       const error = new Error(body.msg || body.message || body.error_description || body.error || "Permintaan gagal (" + response.status + ")");
       error.status = response.status;
+      error.code = body.code || body.error || null;
       throw error;
     }
     return body;
@@ -260,16 +262,46 @@
 
   const loadApplications = async (archived = false) => {
     const archiveFilter = archived ? "not.is.null" : "is.null";
-    const rows = await api("/rest/v1/applications?select=id,reference_no,insurance_type,status,customer_email,created_at,archived_at&archived_at=" + archiveFilter + "&order=created_at.desc&limit=100");
+    let rows = await api("/rest/v1/applications?select=id,reference_no,insurance_type,status,customer_email,created_at,archived_at&archived_at=" + archiveFilter + "&order=created_at.desc&limit=100");
     const host = $("appList");
     if (!host) return;
-    if (!rows.length) {
+    let packs = [];
+    if (!archived && session?.access_token) {
+      const packResult = await customerPortalRequest({ action: "staff_list_packs" }, session.access_token);
+      packs = Array.isArray(packResult.packs) ? packResult.packs : [];
+      const packedIds = new Set(packs.flatMap((pack) => (pack.forms || []).map((form) => form.applicationId)));
+      rows = rows.filter((row) => !packedIds.has(row.id));
+    }
+    if (!rows.length && !packs.length) {
       host.textContent = archived
         ? formText("Tiada permohonan dalam arkib.", "No archived applications.")
         : formText("Belum ada permohonan. Cipta pautan pelanggan untuk memulakan permohonan baharu.", "No applications yet. Create a customer link to start a new application.");
       return;
     }
-    host.innerHTML = rows.map((row) => {
+    const packMarkup = packs.map((pack) => {
+      const forms = (pack.forms || []).map((form) => {
+        const status = String(form.status || "draft");
+        const statusLabels = {
+          draft: formText("Draf", "Draft"), submitted: formText("Dihantar", "Submitted"),
+          under_review: formText("Dalam semakan", "Under review"), needs_correction: formText("Pembetulan diperlukan", "Correction required"),
+          approved_by_agent: formText("Diluluskan ejen", "Agent approved"), email_queued: formText("E-mel dalam giliran", "Email queued"),
+          email_sent: formText("E-mel dihantar", "Email sent"), delivery_failed: formText("Penghantaran gagal", "Delivery failed"),
+          hq_acknowledged: formText("Diterima HQ", "Acknowledged by HQ"), hq_reference_received: formText("Rujukan HQ diterima", "HQ reference received"),
+          closed: formText("Ditutup", "Closed"), archived: formText("Diarkibkan", "Archived"),
+        };
+        const statusText = statusLabels[status] || status.replaceAll("_", " ");
+        const pdf = !archived && ["submitted","under_review","needs_correction","approved_by_agent","email_queued","email_sent","delivery_failed","hq_acknowledged","hq_reference_received","closed"].includes(status)
+          ? '<button class="row-pdf" type="button" data-app-pdf="' + safeText(form.applicationId) + '">PDF</button>' : "";
+        const edit = !archived && ["draft","needs_correction","submitted","under_review","approved_by_agent","email_queued","email_sent","delivery_failed","hq_acknowledged","hq_reference_received"].includes(status)
+          ? '<button class="row-btn neutral" type="button" data-app-edit="' + safeText(form.applicationId) + '" data-app-status="' + safeText(status) + '">' + formText("Edit / Pembetulan","Edit / Correction") + '</button>' : "";
+        const archive = status !== "archived"
+          ? '<button class="row-btn neutral" type="button" data-app-archive="' + safeText(form.applicationId) + '">' + formText("Arkib","Archive") + '</button>'
+          : '<button class="row-btn neutral" type="button" data-app-restore="' + safeText(form.applicationId) + '">' + formText("Pulihkan","Restore") + '</button>';
+        return '<div class="pack-dashboard-form"><div><b>' + safeText(form.formType) + '</b><small>' + safeText(form.referenceNo) + '</small><span class="pill st-' + safeText(status) + '">' + safeText(statusText) + '</span></div><div class="row-actions">' + pdf + edit + archive + '<button class="row-btn neutral" type="button" data-app-docs="' + safeText(form.applicationId) + '">' + formText("Dokumen","Documents") + '</button></div></div>';
+      }).join("");
+      return '<article class="app-row pack-dashboard-row"><div class="app-row-head"><b class="app-ref">PI + PL + GPA</b><span class="app-type">APPLICATION PACK</span><span class="pill st-' + safeText(pack.status || "open") + '">' + formText("Pakej", "Pack") + '</span></div><div class="app-row-meta"><small class="app-email">' + safeText(pack.customerEmail || formText("Tiada e-mel pelanggan","No customer email")) + '</small><small class="app-date">' + safeText(new Date(pack.createdAt).toLocaleDateString(currentLanguage === "en" ? "en-MY" : "ms-MY")) + '</small></div><div class="pack-dashboard-forms">' + forms + '</div></article>';
+    }).join("");
+    host.innerHTML = packMarkup + rows.map((row) => {
       const status = String(row.status || "draft");
       const statusLabels = {
         draft: formText("Draf", "Draft"), submitted: formText("Dihantar", "Submitted"),
@@ -482,6 +514,9 @@
     const result = await response.json().catch(() => ({}));
     if (!response.ok || result.ok !== true) {
       const messages = {
+        PACK_LINK_INVALID_OR_EXPIRED: currentLanguage === "en" ? "This application pack link is invalid or expired." : "Pautan pakej permohonan tidak sah atau telah tamat tempoh.",
+        APPLICATION_PACK_UNAVAILABLE: currentLanguage === "en" ? "This application pack is no longer available." : "Pakej permohonan ini tidak lagi tersedia.",
+        LINK_SUBMISSION_LIMIT_REACHED: currentLanguage === "en" ? "This link has reached its submission limit. Contact your agent for a new correction link." : "Pautan ini telah mencapai had penghantaran. Hubungi ejen untuk pautan pembetulan baharu.",
         LINK_INVALID_OR_EXPIRED: "Pautan pelanggan tidak sah atau telah tamat tempoh.",
         LINK_ALREADY_USED: "Pautan ini telah digunakan. Hubungi ejen jika perlu pembetulan.",
         APPLICATION_LOCKED: "Permohonan ini telah dihantar dan tidak boleh diubah.",
@@ -498,7 +533,10 @@
         PDF_GENERATION_FAILED: currentLanguage === "en" ? "The completed PDF could not be generated. Please try again or contact your agent." : "PDF lengkap belum berjaya dijana. Sila cuba lagi atau hubungi ejen anda.",
         PDF_LINK_FAILED: currentLanguage === "en" ? "The secure PDF link could not be created. Please try again." : "Pautan PDF selamat tidak dapat dibuat. Sila cuba lagi.",
       };
-      throw new Error(messages[result.code] || result.message || result.code || formText("Permintaan pelanggan gagal.", "Customer request failed."));
+      const error = new Error(messages[result.code] || result.message || result.code || formText("Permintaan pelanggan gagal.", "Customer request failed."));
+      error.code = result.code || null;
+      error.status = response.status;
+      throw error;
     }
     return result;
   };
@@ -510,11 +548,12 @@
     try {
       const idempotencyKey = pendingCreateKey || (pendingCreateKey = crypto.randomUUID());
       const result = await customerPortalRequest({
-        action: "create",
+        action: $("linkForm")?.value === "PACK" ? "create_pack" : "create",
         idempotencyKey,
-        formType: $("linkForm")?.value || "PI",
+        formType: $("linkForm")?.value || "FGI",
         customerEmail: $("customerEmail")?.value.trim() || null,
       }, session.access_token);
+      const displayRef = $("linkForm")?.value === "PACK" ? "PI + PL + GPA" : result.referenceNo;
       if (!/^[A-Za-z0-9_-]{16}$/.test(String(result.shortCode || ""))) {
         throw new Error(formText("Pautan pendek Generali OneForm tidak dapat dijana. Sila cuba semula; pautan token panjang tidak akan digunakan.", "Generali OneForm short link could not be generated. Please retry; a long token URL will not be used."));
       }
@@ -523,7 +562,7 @@
       const brandedCustomerUrl = url.toString();
       $("guestUrl").value = brandedCustomerUrl;
       $("linkResult").classList.remove("hidden");
-      $("linkLabel").textContent = formText("Pautan selamat untuk rujukan ", "Secure link for reference ") + result.referenceNo + formText(" (sah sehingga ", " (valid until ") + new Date(result.expiresAt).toLocaleString(currentLanguage === "en" ? "en-MY" : "ms-MY") + ")";
+      $("linkLabel").textContent = formText("Pautan selamat untuk rujukan ", "Secure link for reference ") + displayRef + formText(" (sah sehingga ", " (valid until ") + new Date(result.expiresAt).toLocaleString(currentLanguage === "en" ? "en-MY" : "ms-MY") + ")";
       let share = $("shareWhatsapp");
       if (!share) {
         share = document.createElement("a");
@@ -534,7 +573,7 @@
         share.textContent = formText("Kongsi WhatsApp", "Share on WhatsApp");
         $("linkResult").appendChild(share);
       }
-      share.href = "https://wa.me/?text=" + encodeURIComponent("Sila lengkapkan borang Generali OneForm " + result.referenceNo + ": " + brandedCustomerUrl);
+      share.href = "https://wa.me/?text=" + encodeURIComponent("Sila lengkapkan permohonan Generali OneForm " + displayRef + ": " + brandedCustomerUrl);
       await loadApplications();
       pendingCreateKey = null;
       notify(formText("Pautan pelanggan berjaya dicipta.", "Customer link created successfully."));
@@ -552,9 +591,85 @@
     return hash.get("customer") || "";
   };
 
-  const startCustomerPortal = async (token) => {
-    customerState = { token, formType: null, formData: {}, customerEmail: "" };
+  const renderPackHome = () => {
+    if (!activeCustomerPack) return;
+    customerState = null;
+    showOnly("custHomeView");
+    $("custTitle").textContent = formText("Permohonan Insurans Generali", "Generali Insurance Applications");
+    $("custRef")?.parentElement?.classList.add("hidden");
+    $("custValidDate")?.parentElement?.classList.add("hidden");
+    $("custContinue")?.classList.add("hidden");
+    const host = $("packCards");
+    if (!host) return;
+    host.classList.remove("hidden");
+    host.replaceChildren();
+
+    const statusLabel = (form) => {
+      const submitted = ["submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received", "closed"].includes(form.status);
+      if (form.status === "archived") return formText("Diarkibkan", "Archived");
+      if (form.status === "needs_correction") return formText("Pembetulan diperlukan", "Correction required");
+      if (submitted) return formText("Telah dihantar", "Submitted");
+      if (form.progressCount > 0) return formText("Dalam proses", "In progress");
+      return formText("Belum mula", "Not started");
+    };
+
+    activeCustomerPack.forms.forEach((form, index) => {
+      const card = document.createElement("article");
+      card.className = "pack-form-card";
+      const heading = document.createElement("div");
+      heading.className = "pack-form-heading";
+      const title = document.createElement("h3");
+      title.textContent = formTitleLabel(form.formType, schemas[form.formType]?.title || form.formType);
+      const status = document.createElement("span");
+      status.className = "pack-status";
+      status.textContent = statusLabel(form);
+      heading.append(title, status);
+      const reference = document.createElement("p");
+      reference.className = "pack-reference";
+      reference.textContent = formText("No. rujukan: ", "Reference: ") + form.referenceNo;
+      const progress = document.createElement("small");
+      progress.className = "pack-progress";
+      progress.textContent = formText("Maklumat diisi: ", "Fields entered: ") + String(form.progressCount || 0);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "primary pack-open";
+      button.disabled = !form.token;
+      const isSubmitted = ["submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received", "closed"].includes(form.status);
+      button.textContent = form.token
+        ? (isSubmitted ? formText("Edit / Lihat borang", "Edit / View form") : form.progressCount > 0 ? formText("Teruskan borang", "Continue form") : formText("Mula borang", "Start form"))
+        : formText("Pautan tidak tersedia", "Link unavailable");
+      button.addEventListener("click", () => {
+        if (form.token) void startCustomerPortal(form.token, activeCustomerPack);
+      });
+      card.append(heading, reference, progress, button);
+      host.appendChild(card);
+    });
+  };
+
+  const startCustomerPortal = async (token, packContext = null) => {
+    if (!packContext) {
+      try {
+        const pack = await customerPortalRequest({ action: "load_pack", token });
+        activeCustomerPack = { token, ...pack };
+        renderPackHome();
+        return;
+      } catch (error) {
+        if (!["PACK_LINK_INVALID_OR_EXPIRED", "INVALID_PACK_TOKEN"].includes(error.code)) {
+          showOnly("authView");
+          authMessage(error.message, true);
+          return;
+        }
+        activeCustomerPack = null;
+      }
+    } else {
+      activeCustomerPack = packContext;
+    }
+    customerState = { token, formType: null, formData: {}, customerEmail: "", packContext };
     document.body.dataset.mode = "app";
+    $("packCards")?.classList.add("hidden");
+    $("custRef")?.parentElement?.classList.remove("hidden");
+    $("custValidDate")?.parentElement?.classList.remove("hidden");
+    $("custContinue")?.classList.remove("hidden");
     showOnly("custHomeView");
     $("custTitle").textContent = formText("Memuatkan borang pelanggan…", "Loading customer form…");
     try {
@@ -1241,7 +1356,9 @@
     if (!customerState?.staffEdit) return;
     await saveCustomer();
     const result = await customerPortalRequest({ action: "create_correction_link", applicationId: customerState.applicationId }, session.access_token);
-    const url = location.origin + location.pathname + "#customer=" + result.token;
+    const url = result.shortCode
+      ? location.origin + location.pathname + "?l=" + encodeURIComponent(result.shortCode)
+      : location.origin + location.pathname + "#customer=" + result.token;
     const message = formText("Sila semak maklumat borang Generali OneForm ", "Please review your Generali OneForm application ") + result.referenceNo + formText(". Lengkapkan tandatangan dan cop syarikat di pautan ini: ", ". Please add the applicant signature and company stamp using this secure link: ") + url;
     try { await navigator.clipboard.writeText(url); } catch (_) {}
     const email = customerState.customerEmail.trim();
@@ -1416,6 +1533,8 @@
       customerState = null;
       showOnly("dashView");
       try { await loadApplications(); } catch (error) { notify(error.message); }
+    } else if (customerState?.packContext?.token) {
+      await startCustomerPortal(customerState.packContext.token);
     } else showOnly("custHomeView");
   });
   $("saveAndSendCustomer")?.addEventListener("click", async () => {
@@ -1433,6 +1552,7 @@
   $("downloadPdfDone")?.addEventListener("click", downloadCustomerPdf);
   $("downloadPdfReview")?.addEventListener("click", () => notify(formText("PDF akhir dijana selepas permohonan dihantar.", "The final PDF is generated after the application is submitted.")));
   $("doneHome")?.addEventListener("click", () => {
+    if (activeCustomerPack?.token) { void startCustomerPortal(activeCustomerPack.token); return; }
     history.replaceState(null, "", location.pathname + location.search);
     customerState = null;
     showOnly("authView");
