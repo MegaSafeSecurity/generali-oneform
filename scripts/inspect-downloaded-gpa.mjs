@@ -1,3 +1,0 @@
-import fs from 'node:fs'; import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
-const f='C:/Users/User/Downloads/completed_form_GO-1567A5AE54-render23-495f9f07-c5db-4b88-abbb-95b9bcbfbbc7.pdf'; const data=new Uint8Array(fs.readFileSync(f)); const doc=await pdfjsLib.getDocument({data}).promise; console.log('SIZE',data.length,'PAGES',doc.numPages);
-for(const n of [3,4]){const page=await doc.getPage(n);const tc=await page.getTextContent();console.log('PAGE',n,'SIZE',page.view.join(','));for(const it of tc.items){if(it.str?.trim()){const [a,b,c,d,x,y]=it.transform; if(y>350&&y<570) console.log(JSON.stringify({x:+x.toFixed(1),y:+y.toFixed(1),w:+it.width.toFixed(1),t:it.str}));}}}
