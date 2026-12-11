@@ -12,3 +12,7 @@ supabase/.env.gmail
 .env.local
 scripts/setup-gmail-oauth.mjs
 supabase/.temp/
+
+# Browser automation output
+playwright-report/
+test-results/
