@@ -574,11 +574,18 @@ const overlayOriginalForm = (
       drawField(p2,data,"fgiQ5",55,300,445,8,2);
       drawField(p2,data,"fgiQ6",55,250,445,8,2);
       drawField(p2,data,"fgiQ7",55,190,445,8,2);
-      markYesNo(p2,data,"fgiQ1",518,552,402.34);\n      markYesNo(p2,data,"fgiQ2",518,552,383.48);\n      markYesNo(p2,data,"fgiQ3",518,552,331.87);\n      markYesNo(p2,data,"fgiQ4",518,552,279.57);\n      markYesNo(p2,data,"fgiQ5",518,552,226.70);\n      markYesNo(p2,data,"fgiQ6",518,552,157.88);\n      markYesNo(p2,data,"fgiQ7",518,552,105.40);
+      markYesNo(p2,data,"fgiQ1",518,552,402.34);
+      markYesNo(p2,data,"fgiQ2",518,552,383.48);
+      markYesNo(p2,data,"fgiQ3",518,552,331.87);
+      markYesNo(p2,data,"fgiQ4",518,552,279.57);
     }
     if (p3) {
       drawField(p3,data,"fgiQ8Details",55,775,445,8,2);
-      markYesNo(p3,data,"fgiQ8",518,552,790.37);\n      markYesNo(p3,data,"fgiQ9a",518,552,724.74);\n      markYesNo(p3,data,"fgiQ9b",518,552,711.23);\n      markYesNo(p3,data,"fgiQ9c",518,552,697.73);\n      markYesNo(p3,data,"fgiQ9d",518,552,684.22);
+      markYesNo(p3,data,"fgiQ8",518,552,790.37);
+      markYesNo(p3,data,"fgiQ9a",518,552,724.74);
+      markYesNo(p3,data,"fgiQ9b",518,552,711.23);
+      markYesNo(p3,data,"fgiQ9c",518,552,697.73);
+      markYesNo(p3,data,"fgiQ9d",518,552,684.22);
       drawField(p3,data,"fgiQ9Details",55,670,445,8,3);
       markCheckbox(p3,data,"fgiDeclarationAccepted",31,300);
       markCheckbox(p3,data,"fgiMarketingConsent",31,285);
