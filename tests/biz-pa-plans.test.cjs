@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 global.window = {};
 const bizPa = require("../biz-pa-plans.js");
+const appSource = require("fs").readFileSync(require("path").join(__dirname, "..", "app.js"), "utf8");
 assert.equal(bizPa.plans.length, 7);
 assert.equal(bizPa.rates.personalAccident.class12[6], 439);
 assert.equal(bizPa.rates.personalAccident.class3[5], null);
@@ -18,7 +19,11 @@ result = bizPa.estimate({ plan: 6, class12Count: 4, class3Count: 1, weekly: fals
 assert.equal(result.ok, false);
 result = bizPa.estimate({ plan: 7, class12Count: 4, class3Count: 0, weekly: false, cashless: false });
 assert.equal(result.ok, false);
-console.log("PASS: Biz PA Plans 1–7, class restrictions, weekly/cashless options, 8% tax, RM10 stamp duty and minimum 5 members.");
+assert(appSource.includes('key === "occupationClass"') && appSource.includes('Select occupation class'));
+assert(appSource.includes('control.readOnly = true') && appSource.includes('person.additionalBenefits = benefits.join'));
+assert(appSource.includes('person.premium = (paRate + addRate + (result.cashless ? 10 : 0)).toFixed(2)'));
+assert(appSource.includes('customerState.bizPaRecalculate = update'));
+console.log("PASS: Biz PA Plans 1–7, dropdown occupation class, auto Plan/Benefits/member premium, weekly/cashless options, tax and minimum 5 members.");
 result = bizPa.estimate({ plan: 1, class12Count: 205, class3Count: 0, weekly: false, cashless: true });
 assert.equal(result.ok, true);
 assert.equal(result.cashlessFee, 2000);

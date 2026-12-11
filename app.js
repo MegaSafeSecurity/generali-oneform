@@ -633,6 +633,10 @@
           ? saved.split(/\\r?\\n/).filter((row) => row.trim()).map((row) =>
               Object.fromEntries(keys.map((key, index) => [key, normalizeLegacy(row.split("|").map((cell) => cell.trim()))[index]])))
           : [];
+      people.forEach((person) => {
+        if (/^CLASS [12]$/i.test(String(person.occupationClass || "").trim())) person.occupationClass = "CLASS 1 & 2";
+        if (/^CLASS 3$/i.test(String(person.occupationClass || "").trim())) person.occupationClass = "CLASS 3";
+      });
       if (!people.length) people = [Object.fromEntries(keys.map((key) => [key, ""]))];
       customerState.formData[field.id] = people;
       const list = document.createElement("div");
@@ -641,6 +645,7 @@
       add.type = "button";
       add.className = "secondary insured-person-add";
       add.textContent = formText("+ Tambah orang diinsuranskan", "+ Add insured person");
+      customerState.bizPaPersonControls = customerState.bizPaPersonControls || new WeakMap();
       const renderPeople = () => {
         list.replaceChildren();
         people.forEach((person, index) => {
@@ -660,26 +665,40 @@
             people.splice(index, 1);
             customerState.formData[field.id] = people;
             renderPeople();
+            customerState.bizPaRecalculate?.();
           });
           heading.append(title, remove);
           const grid = document.createElement("div");
           grid.className = "insured-person-grid";
+          const personControls = {};
+          customerState.bizPaPersonControls.set(person, personControls);
           keys.forEach((key, fieldIndex) => {
             const fieldWrap = document.createElement("label");
             fieldWrap.className = "insured-person-cell";
             fieldWrap.textContent = labels[fieldIndex] + ((key === "name" || key === "nricPassport") ? " *" : "");
-            const control = key === "gender" ? document.createElement("select") : document.createElement("input");
+            const autoKeys = ["plan","additionalBenefits","premium"];
+            const control = (key === "gender" || key === "occupationClass") ? document.createElement("select") : document.createElement("input");
             if (key === "gender") {
               [["",""],["M",formText("Lelaki","Male")],["F",formText("Perempuan","Female")],["Other",formText("Lain-lain","Other")]].forEach(([value,text]) => {
                 const option = document.createElement("option"); option.value = value; option.textContent = text || formText("Pilih","Select"); control.appendChild(option);
               });
+            } else if (key === "occupationClass") {
+              [["",formText("Pilih kelas pekerjaan","Select occupation class")],["CLASS 1 & 2",formText("Kelas 1 & 2 — Bukan Manual","Class 1 & 2 — Non-Manual")],["CLASS 3",formText("Kelas 3 — Manual","Class 3 — Manual")]].forEach(([value,text]) => {
+                const option = document.createElement("option"); option.value = value; option.textContent = text; control.appendChild(option);
+              });
             } else control.type = key === "dateOfBirth" ? "date" : "text";
             control.value = key === "dateOfBirth" ? (person[key] || "") : uppercaseEntry(person[key] || "");
             if (key === "nricPassport") control.inputMode = "numeric";
-            control.required = key === "name" || key === "nricPassport";
+            control.required = key === "name" || key === "nricPassport" || key === "occupationClass";
             control.maxLength = 180;
-            control.addEventListener("input", () => { if (key !== "dateOfBirth" && key !== "gender") control.value = uppercaseEntry(control.value); person[key] = control.value; });
-            control.addEventListener("change", () => { person[key] = control.value; });
+            personControls[key] = control;
+            if (autoKeys.includes(key)) {
+              control.readOnly = true;
+              control.classList.add("auto-filled-field");
+              control.placeholder = formText("Diisi automatik daripada pilihan Biz PA","Auto-filled from Biz PA selections");
+            }
+            control.addEventListener("input", () => { if (key !== "dateOfBirth" && key !== "gender" && key !== "occupationClass") control.value = uppercaseEntry(control.value); person[key] = control.value; customerState.bizPaRecalculate?.(); });
+            control.addEventListener("change", () => { person[key] = control.value; customerState.bizPaRecalculate?.(); });
             fieldWrap.appendChild(control);
             grid.appendChild(fieldWrap);
           });
@@ -691,6 +710,7 @@
         people.push(Object.fromEntries(keys.map((key) => [key, ""])));
         customerState.formData[field.id] = people;
         renderPeople();
+        customerState.bizPaRecalculate?.();
       });
       renderPeople();
       wrap.append(list, add);
@@ -753,20 +773,10 @@
     const intro = document.createElement("p"); intro.className = "bizpa-intro";
     intro.textContent = formText("Pilih satu pelan untuk semua ahli yang disenaraikan. Premium dikira mengikut kelas pekerjaan dan bilangan ahli. Minimum 5 pekerja bagi satu polisi.", "Choose one plan for all listed members. Premium is calculated by occupation class and number of members. Minimum 5 employees per policy.");
     section.appendChild(intro);
-    const countGrid = document.createElement("div"); countGrid.className = "bizpa-count-grid";
-    const makeCount = (key, label) => {
-      const wrap = document.createElement("label"); wrap.className = "bizpa-count";
-      const caption = document.createElement("span"); caption.textContent = label;
-      const input = document.createElement("input");
-      input.type = "number"; input.min = "0"; input.step = "1"; input.required = true;
-      input.inputMode = "numeric"; input.placeholder = "0";
-      input.value = data[key] === undefined ? "0" : String(data[key]);
-      input.addEventListener("input", () => { data[key] = input.value; update(); });
-      wrap.append(caption, input); return wrap;
-    };
-    countGrid.append(makeCount("bizPaClass12Count", formText("Bilangan Class 1 & 2 (Non-Manual)", "Number of Class 1 & 2 (Non-Manual) members")),
-      makeCount("bizPaClass3Count", formText("Bilangan Class 3 (Manual)", "Number of Class 3 (Manual) members")));
-    section.appendChild(countGrid);
+    const classSummary = document.createElement("p");
+    classSummary.className = "bizpa-class-summary";
+    classSummary.setAttribute("aria-live", "polite");
+    section.appendChild(classSummary);
     const planGrid = document.createElement("div"); planGrid.className = "bizpa-plan-grid";
     const selected = String(data.bizPaPlan || "");
     calculator.plans.forEach((plan) => {
@@ -816,12 +826,17 @@
     estimateBox.append(estimateTitle, estimateMessage, estimateTotal); section.appendChild(estimateBox);
     host.appendChild(section);
     const update = () => {
+      const people = Array.isArray(data.insuredPersons) ? data.insuredPersons : [];
+      const class12Count = people.filter((person) => /^(CLASS 1(?:\s*&\s*2)?|CLASS 2|CLASS 1 AND 2|1\s*&\s*2)$/i.test(String(person?.occupationClass || "").trim())).length;
+      const class3Count = people.filter((person) => /^CLASS 3$/i.test(String(person?.occupationClass || "").trim())).length;
+      data.bizPaClass12Count = String(class12Count);
+      data.bizPaClass3Count = String(class3Count);
+      classSummary.textContent = formText("Kelas pekerjaan dikira daripada pilihan setiap orang diinsuranskan: ", "Occupation classes are counted from each insured person's selection: ") +
+        "Class 1 & 2: " + class12Count + " · Class 3: " + class3Count;
       const result = calculator.estimate({
-        plan: data.bizPaPlan, class12Count: Number(data.bizPaClass12Count || 0),
-        class3Count: Number(data.bizPaClass3Count || 0), weekly: data.bizPaWeeklyComp === "Yes",
+        plan: data.bizPaPlan, class12Count, class3Count, weekly: data.bizPaWeeklyComp === "Yes",
         cashless: data.bizPaCashless === "Yes",
       });
-      const class3Count = Number(data.bizPaClass3Count || 0);
       planGrid.querySelectorAll(".bizpa-plan-card").forEach((card, index) => {
         const unavailable = class3Count > 0 && index >= 5;
         const radio = card.querySelector("input"); radio.disabled = unavailable;
@@ -830,11 +845,41 @@
       });
       if (!result.ok) {
         estimateMessage.textContent = bizPaReason(result.reason);
-        estimateTotal.textContent = formText("Lengkapkan pilihan untuk melihat anggaran.", "Complete the selections to view the estimate.");
+        estimateTotal.textContent = formText("Lengkapkan pilihan pelan dan kelas pekerjaan untuk melihat anggaran.", "Complete the plan and occupation-class selections to view the estimate.");
         estimateBox.dataset.valid = "false";
         ["bizPaPremiumBeforeTax","bizPaServiceTax","bizPaStampDuty","bizPaEstimatedTotal"].forEach((key) => delete data[key]);
+        people.forEach((person) => {
+          person.plan = ""; person.additionalBenefits = ""; person.premium = "";
+          const controls = customerState.bizPaPersonControls?.get(person);
+          if (controls) ["plan","additionalBenefits","premium"].forEach((key) => { if (controls[key]) controls[key].value = ""; });
+        });
         return;
       }
+      const planDetails = calculator.plans.find((plan) => plan.id === result.plan);
+      const additionalRates = result.weekly ? calculator.rates.additionalWithWeekly : calculator.rates.additionalWithoutWeekly;
+      people.forEach((person) => {
+        const isClass3 = /^CLASS 3$/i.test(String(person?.occupationClass || "").trim());
+        const index = result.plan - 1;
+        const paRate = isClass3 ? calculator.rates.personalAccident.class3[index] : calculator.rates.personalAccident.class12[index];
+        const addRate = isClass3 ? additionalRates.class3[index] : additionalRates.class12[index];
+        if (paRate === null || addRate === null || paRate === undefined || addRate === undefined) {
+          person.plan = ""; person.additionalBenefits = ""; person.premium = "";
+          return;
+        }
+        person.plan = "PLAN " + result.plan;
+        const benefits = [
+          "ACCIDENTAL DEATH " + calculator.money(planDetails.death),
+          "MEDICAL " + calculator.money(planDetails.medical),
+          "HOSPITAL " + calculator.money(planDetails.hospital) + "/DAY",
+          "DENGUE DEATH " + calculator.money(planDetails.dengueDeath),
+        ];
+        if (result.weekly) benefits.push("WEEKLY TTD " + calculator.money(planDetails.weeklyTTD) + " / TPD " + calculator.money(planDetails.weeklyTPD));
+        if (result.cashless) benefits.push("CASHLESS HOSPITAL FACILITY");
+        person.additionalBenefits = benefits.join("; ");
+        person.premium = (paRate + addRate + (result.cashless ? 10 : 0)).toFixed(2);
+        const controls = customerState.bizPaPersonControls?.get(person);
+        if (controls) ["plan","additionalBenefits","premium"].forEach((key) => { if (controls[key]) controls[key].value = person[key]; });
+      });
       data.bizPaPremiumBeforeTax = result.subtotal.toFixed(2);
       data.bizPaServiceTax = result.serviceTax.toFixed(2);
       data.bizPaStampDuty = result.stampDuty.toFixed(2);
@@ -847,15 +892,22 @@
         calculator.money(result.serviceTax) + ", Stamp Duty " + calculator.money(result.stampDuty) + ".";
       estimateTotal.textContent = calculator.money(result.total); estimateBox.dataset.valid = "true";
     };
+    customerState.bizPaRecalculate = update;
     update();
   };
 
   const validateBizPaPlan = () => {
     if (customerState?.formType !== "GPA") return true;
     const data = customerState.formData;
+    const people = Array.isArray(data.insuredPersons) ? data.insuredPersons : [];
+    if (people.some((person) => !person.occupationClass)) {
+      notify(formText("Pilih Kelas Pekerjaan bagi setiap orang diinsuranskan.", "Select an Occupation Class for every insured person."));
+      return false;
+    }
+    const class12Count = people.filter((person) => /^(CLASS 1(?:\s*&\s*2)?|CLASS 2|CLASS 1 AND 2|1\s*&\s*2)$/i.test(String(person?.occupationClass || "").trim())).length;
+    const class3Count = people.filter((person) => /^CLASS 3$/i.test(String(person?.occupationClass || "").trim())).length;
     const result = window.GENERALI_BIZ_PA.estimate({
-      plan: data.bizPaPlan, class12Count: Number(data.bizPaClass12Count || 0),
-      class3Count: Number(data.bizPaClass3Count || 0), weekly: data.bizPaWeeklyComp === "Yes",
+      plan: data.bizPaPlan, class12Count, class3Count, weekly: data.bizPaWeeklyComp === "Yes",
       cashless: data.bizPaCashless === "Yes",
     });
     if (!result.ok) { notify(bizPaReason(result.reason)); return false; }

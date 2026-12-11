@@ -17,7 +17,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "28";
+const PDF_RENDER_VERSION = "29";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -557,15 +557,15 @@ const overlayOriginalForm = (
       drawField(p1,data,"fgiIdentityNo",150,486,390,9,1);
       drawField(p1,data,"fgiPostalAddress",150,468,390,9,3);
       drawField(p1,data,"fgiBusiness",150,355,390,9,1);
-      drawField(p1,data,"fgiTelephone",150,350,180,9,1);
-      drawField(p1,data,"fgiInsuranceFrom",150,285,140,9,1);
-      drawField(p1,data,"fgiInsuranceTo",330,285,140,9,1);
-      drawField(p1,data,"fgiPropertyLocation",32,238,520,9,4);
+      drawField(p1,data,"fgiTelephone",150,305,180,9,1);
+      drawField(p1,data,"fgiInsuranceFrom",150,275,140,9,1);
+      drawField(p1,data,"fgiInsuranceTo",330,275,140,9,1);
+      drawField(p1,data,"fgiPropertyLocation",32,238,410,9,3);
       drawField(p1,data,"fgiPostcode",460,378,85,9,1);
       drawField(p1,data,"fgiPropertyPostcode",460,200,85,9,1);
     }
     if (p2) {
-      const employeeRows = String(data.fgiEmployees || "").split(/\r?\n/).map((row) => row.trim()).filter(Boolean).slice(0, 22);
+      const employeeRows = String(data.fgiEmployees || "").split(/\r?\n/).map((row) => row.trim()).filter(Boolean).slice(0, 14);
       employeeRows.forEach((row, index) => {
         const cells = row.split("|").map((cell) => cell.trim());
         const y = 748 - index * 26;
@@ -575,7 +575,11 @@ const overlayOriginalForm = (
         drawTableCell(p2,"fgiEmployees",cells[2] || "",382,y,96);
         drawTableCell(p2,"fgiEmployees",cells[3] || "",482,y,96);
       });
-      drawField(p2,data,"fgiQ2Details",55,370,445,8,2);
+      const extraEmployeeRows = String(data.fgiEmployees || "").split(/\\r?\\n/).map((row) => row.trim()).filter(Boolean).slice(14);
+       if (extraEmployeeRows.length && Array.isArray((p2 as any).__overflow)) {
+         (p2 as any).__overflow.push({ key: "fgiEmployees", label: labels.fgiEmployees, text: extraEmployeeRows.join("\\n") });
+       }
+       drawField(p2,data,"fgiQ2Details",55,370,445,8,2);
       drawField(p2,data,"fgiQ3Details",55,345,445,8,2);
       drawField(p2,data,"fgiQ4Details",55,320,445,8,2);
       drawField(p2,data,"fgiQ5",55,300,445,8,2);

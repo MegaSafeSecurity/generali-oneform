@@ -14,6 +14,11 @@ for (const [type, schema] of Object.entries(schemas)) {
   assert.ok(fields.some((field) => field.id === "declarationAccepted" && field.required), type + " declaration must be required");
   assert.ok(fs.existsSync(path.join(__dirname, "..", "templates", schema.template)), type + " PDF template missing");
 }
+const fgiFields = schemas.FGI.sections.flatMap((section) => section.fields);
+for (const id of ["fgiThirdPartySignature","fgiThirdPartyName","fgiThirdPartyNric","fgiThirdPartyDate"]) {
+  assert.ok(fgiFields.some((field) => field.id === id && field.required === false && /Optional/.test(field.label)), id + " must be optional and labelled");
+}
+assert.ok(schemas.FGI.sections.some((section) => /Third Party Verification Optional/.test(section.title)), "FGI third-party verification group must be marked optional");
 const finalizer = fs.readFileSync(path.join(__dirname, "..", "supabase", "functions", "application-finalize", "index.ts"), "utf8");
 assert.ok(!/const coverPages = await drawSummaryPages/.test(finalizer), "completed PDF must not prepend summary pages");
 assert.ok(finalizer.includes("overlayOriginalForm(pdf, formType, formData, 0, signatureImage, stampImage)"), "customer data must be overlaid directly onto original Generali PDF pages");

@@ -125,3 +125,10 @@ The short URL is a bearer credential: share it privately with its intended custo
 - Customer fields cover proposer/date, identity, postal/business/contact details, insurance period, property location/postcodes, employee rows, risk questions, third-party verification and declaration.
 - Employee table input is one employee per line: Name / Designation | Years of Service | Limit per Employee | Aggregate Limit. The PDF renderer places each value into its own original table column.
 - A 5-page test PDF was rendered from the original template and visually checked on pages 1–3; privacy notice pages 4–5 remain untouched. Answers render uppercase in Helvetica 9pt.
+
+## FGI layout and Biz PA automatic fields — 2026-12-11
+- FGI original template remains unchanged. Proposer Business, Telephone and insurance-period baselines are separated; property-location writing is constrained to three lines and leaves room for the postcode.
+- FGI employee table accepts up to 14 rows on its original page; additional rows flow to the existing continuation area rather than overlapping the question section.
+- Third-party verification signature, name, NRIC and date are explicitly Optional and are not required for submission. Core proposer/insurance details and declaration remain as defined by the original application workflow.
+- Biz PA insured-person Occupation Class is a dropdown (Class 1 & 2 / Class 3). Plan, Additional Benefits and per-member premium are generated from the selected overall plan, class and optional benefit toggles; customers cannot type over these calculated values.
+- Occupation Class must be selected according to the insurer's occupation classification. The project does not contain an authoritative occupation-to-class mapping, so the app does not guess a class from a job title.

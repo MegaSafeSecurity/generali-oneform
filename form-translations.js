@@ -102,9 +102,9 @@
     fgiQ9a:"Has any insurer declined to insure you?", fgiQ9b:"Has any insurer required special terms?",
     fgiQ9c:"Has any insurer cancelled or refused renewal?", fgiQ9d:"Other insurer action / restrictions?", fgiQ9Details:"Full particulars for question 9",
     fgiMarketingConsent:"Optional marketing consent", fgiProposerSignatureName:"Proposer signature name",
-    fgiDeclarationDate:"Declaration date", fgiThirdPartySignature:"Third party verification signature",
-    fgiThirdPartyName:"Third party verification name", fgiThirdPartyNric:"Third party verification NRIC number",
-    fgiThirdPartyDate:"Third party verification date",
+    fgiDeclarationDate:"Declaration date", fgiThirdPartySignature:"Third party verification signature (Optional)",
+    fgiThirdPartyName:"Third party verification name (Optional)", fgiThirdPartyNric:"Third party verification NRIC number (Optional)",
+    fgiThirdPartyDate:"Third party verification date (Optional)",
     insuredPersons:"List of insured persons"
   };
   const sections = {
@@ -122,7 +122,7 @@
     "Proposer and insurance details":"Proposer and insurance details",
     "Particulars of employees to be insured":"Particulars of employees to be insured",
     "Risk and control questions":"Risk and control questions",
-    "Declaration and verification":"Declaration and verification"
+    "Declaration and verification — Third Party Verification Optional":"Declaration and verification — Third Party Verification (Optional)"
   };
   const titles = {
     PI:"Professional Indemnity — Security Guards Proposal Form",

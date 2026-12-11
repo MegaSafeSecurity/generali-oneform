@@ -144,7 +144,7 @@
     },
     FGI: {
       title: "Fidelity Guarantee Insurance",
-      version: "FIDELITY-GUARANTEE-INSURANCE-v2",
+      version: "FIDELITY-GUARANTEE-INSURANCE-v3",
       template: "Fidelity Guarantee Insurance.pdf",
       sections: [
         group("Proposer and insurance details", [
@@ -182,15 +182,15 @@
           field("fgiQ9d", "9(d). Other insurer action / restrictions?", "select", false, { options: yesNo }),
           field("fgiQ9Details", "Full particulars for Question 9", "textarea")
         ]),
-        group("Declaration and verification", [
+        group("Declaration and verification — Third Party Verification Optional", [
           field("declarationAccepted", "I/We confirm the answers are true and agree to the declaration in the original form", "checkbox", true),
           field("fgiMarketingConsent", "Optional marketing consent", "checkbox"),
           field("fgiProposerSignatureName", "Signature of Proposer — Name", "text"),
           field("fgiDeclarationDate", "Date", "date"),
-          field("fgiThirdPartySignature", "Third Party verification — Signature", "text"),
-          field("fgiThirdPartyName", "Third Party verification — Name", "text"),
-          field("fgiThirdPartyNric", "Third Party verification — NRIC No.", "text"),
-          field("fgiThirdPartyDate", "Third Party verification — Date", "date")
+          field("fgiThirdPartySignature", "Third Party verification — Signature (Optional)", "text", false),
+          field("fgiThirdPartyName", "Third Party verification — Name (Optional)", "text", false),
+          field("fgiThirdPartyNric", "Third Party verification — NRIC No. (Optional)", "text", false),
+          field("fgiThirdPartyDate", "Third Party verification — Date (Optional)", "date", false)
         ])
       ]
     },
