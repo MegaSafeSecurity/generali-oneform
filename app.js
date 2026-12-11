@@ -705,6 +705,24 @@
   const isTextEntryField = (type) => ["text","textarea","tel"].includes(type);
   const isNumericEntryField = (fieldId, type) => type === "tel" || /(^|_)(phone|telephone|mobile|postcode|postalcode|nric|ic|identitynumber|registrationnumber)$/i.test(fieldId) || /^(contactPerson[12]Phone|agentVerificationNric|nricPassport|postcode|fgiPostcode|fgiPropertyPostcode)$/i.test(fieldId);
   const uppercaseEntry = (value) => typeof value === "string" ? value.toLocaleUpperCase("en-MY") : value;
+  const birthDateFromMalaysianIc = (value) => {
+    const digits = String(value || "").replace(/[^0-9]/g, "");
+    if (!/^\d{12}$/.test(digits)) return "";
+    const yearPart = Number(digits.slice(0, 2));
+    const month = Number(digits.slice(2, 4));
+    const day = Number(digits.slice(4, 6));
+    const now = new Date();
+    const year = yearPart > now.getFullYear() % 100 ? 1900 + yearPart : 2000 + yearPart;
+    const date = new Date(Date.UTC(year, month - 1, day));
+    const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day || date > today) return "";
+    return [String(day).padStart(2, "0"), String(month).padStart(2, "0"), String(year)].join("/");
+  };
+  const displayBirthDate = (value) => {
+    const raw = String(value || "").trim();
+    const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return match ? [match[3], match[2], match[1]].join("/") : raw;
+  };
   const normalizeFormDataForSchema = (formType, data) => {
     const schema = schemas[formType];
     if (!schema || !data || typeof data !== "object") return data;
@@ -801,8 +819,9 @@
               [["",formText("Pilih kelas pekerjaan","Select occupation class")],["CLASS 1 & 2",formText("Kelas 1 & 2 — Bukan Manual","Class 1 & 2 — Non-Manual")],["CLASS 3",formText("Kelas 3 — Manual","Class 3 — Manual")]].forEach(([value,text]) => {
                 const option = document.createElement("option"); option.value = value; option.textContent = text; control.appendChild(option);
               });
-            } else control.type = key === "dateOfBirth" ? "date" : "text";
-            control.value = key === "dateOfBirth" ? (person[key] || "") : uppercaseEntry(person[key] || "");
+            } else control.type = "text";
+            if (key === "dateOfBirth") control.placeholder = "DD/MM/YYYY";
+            control.value = key === "dateOfBirth" ? displayBirthDate(person[key]) : uppercaseEntry(person[key] || "");
             if (key === "nricPassport") control.inputMode = "numeric";
             control.required = key === "name" || key === "nricPassport" || key === "occupationClass";
             control.maxLength = 180;
@@ -812,7 +831,18 @@
               control.classList.add("auto-filled-field");
               control.placeholder = formText("Diisi automatik daripada pilihan Biz PA","Auto-filled from Biz PA selections");
             }
-            control.addEventListener("input", () => { if (key !== "dateOfBirth" && key !== "gender" && key !== "occupationClass") control.value = uppercaseEntry(control.value); person[key] = control.value; customerState.bizPaRecalculate?.(); });
+            control.addEventListener("input", () => {
+              if (key !== "dateOfBirth" && key !== "gender" && key !== "occupationClass") control.value = uppercaseEntry(control.value);
+              person[key] = control.value;
+              if (key === "nricPassport") {
+                const inferredBirthDate = birthDateFromMalaysianIc(control.value);
+                if (inferredBirthDate) {
+                  person.dateOfBirth = inferredBirthDate;
+                  personControls.dateOfBirth.value = inferredBirthDate;
+                }
+              }
+              customerState.bizPaRecalculate?.();
+            });
             control.addEventListener("change", () => { person[key] = control.value; customerState.bizPaRecalculate?.(); });
             fieldWrap.appendChild(control);
             grid.appendChild(fieldWrap);
