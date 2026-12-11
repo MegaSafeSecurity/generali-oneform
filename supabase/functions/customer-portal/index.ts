@@ -371,6 +371,11 @@ Deno.serve(async (req: Request) => {
     const rawToken = hex(new Uint8Array(await crypto.subtle.sign(
       "HMAC", hmacKey, new TextEncoder().encode(idempotencyKey).buffer as ArrayBuffer,
     )));
+    const shortDigest = new Uint8Array(await crypto.subtle.sign(
+      "HMAC", hmacKey, new TextEncoder().encode("short-link:" + idempotencyKey).buffer as ArrayBuffer,
+    ));
+    const shortCode = btoa(String.fromCharCode(...shortDigest.slice(0, 12))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+    const shortCodeHash = await sha256(shortCode);
     const tokenHash = await sha256(rawToken);
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -390,7 +395,7 @@ Deno.serve(async (req: Request) => {
         return json(409, { ok: false, code: "IDEMPOTENCY_KEY_ALREADY_USED" });
       }
       const { data: existingLink, error: existingLinkError } = await admin.from("guest_links")
-        .select("expires_at,revoked_at,use_count,max_uses")
+        .select("expires_at,revoked_at,use_count,max_uses,short_code_hash")
         .eq("application_id", application.id).eq("token_hash", tokenHash).maybeSingle();
       if (existingLinkError) return json(500, { ok: false, code: "LINK_LOOKUP_FAILED" });
       if (existingLink && (existingLink.revoked_at || existingLink.use_count >= existingLink.max_uses
@@ -399,9 +404,14 @@ Deno.serve(async (req: Request) => {
       }
       if (existingLink) {
         responseExpiresAt = existingLink.expires_at;
+        if (!existingLink.short_code_hash) {
+          const { error: shortCodeUpdateError } = await admin.from("guest_links").update({ short_code_hash: shortCodeHash })
+            .eq("application_id", application.id).eq("token_hash", tokenHash);
+          if (shortCodeUpdateError) return json(500, { ok: false, code: "SHORT_LINK_CREATE_FAILED" });
+        }
       } else {
         const { error: retryLinkError } = await admin.from("guest_links").insert({
-          application_id: application.id, token_hash: tokenHash, expires_at: expiresAt, max_uses: 1, use_count: 0,
+          application_id: application.id, token_hash: tokenHash, short_code_hash: shortCodeHash, expires_at: expiresAt, max_uses: 1, use_count: 0,
         });
         if (retryLinkError) return json(500, { ok: false, code: "LINK_CREATE_FAILED" });
       }
@@ -424,7 +434,7 @@ Deno.serve(async (req: Request) => {
       application = createdApp;
       created = true;
       const { error: linkError } = await admin.from("guest_links").insert({
-        application_id: application.id, token_hash: tokenHash, expires_at: expiresAt, max_uses: 1, use_count: 0,
+        application_id: application.id, token_hash: tokenHash, short_code_hash: shortCodeHash, expires_at: expiresAt, max_uses: 1, use_count: 0,
       });
       if (linkError) {
         // Keep the draft and idempotency key. A retry can safely finish link creation.
@@ -444,6 +454,7 @@ Deno.serve(async (req: Request) => {
       referenceNo: application.reference_no,
       formType: application.insurance_type,
       token: rawToken,
+      shortCode,
       expiresAt: responseExpiresAt,
       reused: !created,
     });
@@ -453,12 +464,12 @@ Deno.serve(async (req: Request) => {
     return json(400, { ok: false, code: "INVALID_ACTION" });
   }
   const token = typeof body.token === "string" ? body.token : "";
-  if (!/^[a-f0-9]{64}$/.test(token)) return json(401, { ok: false, code: "INVALID_TOKEN" });
-
+  const isShortCode = /^[A-Za-z0-9_-]{16}$/.test(token);
+  if (!isShortCode && !/^[a-f0-9]{64}$/.test(token)) return json(401, { ok: false, code: "INVALID_TOKEN" });
   const tokenHash = await sha256(token);
-  const { data: link, error: linkError } = await admin.from("guest_links")
-    .select("id,application_id,expires_at,max_uses,use_count,revoked_at")
-    .eq("token_hash", tokenHash).maybeSingle();
+  let linkQuery = admin.from("guest_links").select("id,application_id,expires_at,max_uses,use_count,revoked_at");
+  linkQuery = isShortCode ? linkQuery.eq("short_code_hash", tokenHash) : linkQuery.eq("token_hash", tokenHash);
+  const { data: link, error: linkError } = await linkQuery.maybeSingle();
   if (linkError || !link || new Date(link.expires_at).getTime() <= Date.now()) {
     return json(404, { ok: false, code: "LINK_INVALID_OR_EXPIRED" });
   }

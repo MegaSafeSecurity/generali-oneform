@@ -1,0 +1,12 @@
+const fs = require("node:fs");
+const app = fs.readFileSync("app.js", "utf8");
+const edge = fs.readFileSync("supabase/functions/customer-portal/index.ts", "utf8");
+const migration = fs.readFileSync("supabase/migrations/20261211011923_branded_short_customer_links.sql", "utf8");
+if (!app.includes('"?l=" + encodeURIComponent(result.shortCode || result.token)')) throw new Error("Dashboard does not create branded short URL");
+if (!app.includes('if (query.get("l")) return query.get("l")')) throw new Error("Customer portal does not read short URL");
+if (!edge.includes('const shortCode = btoa(String.fromCharCode(...shortDigest.slice(0, 12)))')) throw new Error("Short code is not generated from 96-bit HMAC output");
+if (!edge.includes('short_code_hash: shortCodeHash')) throw new Error("Short code hash is not stored");
+if (!edge.includes('linkQuery.eq("short_code_hash", tokenHash)')) throw new Error("Short code is not resolved securely");
+if (!edge.includes('linkQuery.eq("token_hash", tokenHash)')) throw new Error("Legacy token compatibility was removed");
+if (!migration.includes("short_code_hash text") || !migration.includes("unique index")) throw new Error("Database migration is incomplete");
+console.log("PASS: branded 16-character short customer URLs, hashed storage, token compatibility and URL resolution.");

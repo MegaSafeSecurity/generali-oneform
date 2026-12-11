@@ -515,7 +515,7 @@
         formType: $("linkForm")?.value || "PI",
         customerEmail: $("customerEmail")?.value.trim() || null,
       }, session.access_token);
-      const url = location.origin + location.pathname + "#customer=" + result.token;
+      const url = location.origin + location.pathname + "?l=" + encodeURIComponent(result.shortCode || result.token);
       $("guestUrl").value = url;
       $("linkResult").classList.remove("hidden");
       $("linkLabel").textContent = formText("Pautan selamat untuk rujukan ", "Secure link for reference ") + result.referenceNo + formText(" (sah sehingga ", " (valid until ") + new Date(result.expiresAt).toLocaleString(currentLanguage === "en" ? "en-MY" : "ms-MY") + ")";
@@ -541,9 +541,12 @@
   };
 
   const customerTokenFromUrl = () => {
+    const query = new URLSearchParams(location.search);
+    if (query.get("l")) return query.get("l");
     const hash = new URLSearchParams(location.hash.replace(/^#/, ""));
     return hash.get("customer") || "";
   };
+
   const startCustomerPortal = async (token) => {
     customerState = { token, formType: null, formData: {}, customerEmail: "" };
     document.body.dataset.mode = "app";
