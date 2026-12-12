@@ -301,6 +301,10 @@ test('keeps the background-removal model and WASM out of the initial page load',
 
 
 test('uses the lossless WebP brand logo while retaining the PNG fallback', async ({ page }) => {
+  const fallbackRequests = [];
+  page.on('request', (request) => {
+    if (/generali-logo(?:@2x)?\\.png(?:\\?|$)/.test(request.url())) fallbackRequests.push(request.url());
+  });
   await page.goto('/');
   const logo = page.locator('.brand-logo');
   await expect(logo).toBeVisible();
@@ -312,4 +316,5 @@ test('uses the lossless WebP brand logo while retaining the PNG fallback', async
   expect(image.currentSrc).toMatch(/generali-logo(?:@2x)?\.webp$/);
   expect(image.complete).toBe(true);
   expect(image.naturalWidth).toBeGreaterThan(0);
+  expect(fallbackRequests).toEqual([]);
 });
