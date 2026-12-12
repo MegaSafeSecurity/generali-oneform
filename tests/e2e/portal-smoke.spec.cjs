@@ -194,13 +194,13 @@ test('customer refresh keeps staff login hidden while the customer pack reloads'
     });
   });
 
-  await page.goto('/?l=abcdefghijklmnop');
+  await page.goto('/?l=abcdefghijklmnop', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#bootView')).toBeVisible();
   await expect(page.locator('#authView')).toBeHidden();
   await expect(page.locator('#packCards')).toBeVisible();
   await expect(page.locator('.pack-form-card')).toHaveCount(3);
 
-  await page.reload();
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#bootView')).toBeVisible();
   await expect(page.locator('#authView')).toBeHidden();
   await expect(page.locator('#packCards')).toBeVisible();
@@ -216,7 +216,7 @@ test('loads the pinned Supabase client from the same origin', async ({ page }) =
     }
   });
 
-  await page.goto('/');
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#authView')).toBeVisible();
   await expect.poll(() => page.evaluate(() => typeof window.supabase?.createClient)).toBe('function');
   expect(externalSdkRequests).toEqual([]);
@@ -297,4 +297,24 @@ test('keeps the background-removal model and WASM out of the initial page load',
   await page.goto('/');
   await expect(page.locator('#authView')).toBeVisible();
   expect(heavyAssets).toEqual([]);
+});
+
+
+test('uses the lossless WebP brand logo while retaining the PNG fallback', async ({ page }) => {
+  const fallbackRequests = [];
+  page.on('request', (request) => {
+    if (/generali-logo(?:@2x)?\.png(?:\?|$)/.test(request.url())) fallbackRequests.push(request.url());
+  });
+  await page.goto('/');
+  const logo = page.locator('.brand-logo');
+  await expect(logo).toBeVisible();
+  const image = await logo.evaluate((element) => ({
+    currentSrc: element.currentSrc,
+    naturalWidth: element.naturalWidth,
+    complete: element.complete
+  }));
+  expect(image.currentSrc).toMatch(/generali-logo(?:@2x)?\.webp$/);
+  expect(image.complete).toBe(true);
+  expect(image.naturalWidth).toBeGreaterThan(0);
+  expect(fallbackRequests).toEqual([]);
 });
