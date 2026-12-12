@@ -345,12 +345,14 @@ test('uses the CSS-only liquid navigation fallback on low-power devices', async 
     nav.setActive(1);
     return {
       gl: nav.el.dataset.gl,
+      refract: nav.el.dataset.refract,
       current: nav.current,
       fallbackDisplay: getComputedStyle(nav.el.querySelector('.nimbus-drop')).display,
       buttonCount: nav.el.querySelectorAll('button').length
     };
   });
   expect(result.gl).toBe('off');
+  expect(result.refract).toBe('off');
   expect(result.current).toBe(1);
   expect(result.fallbackDisplay).toBe('block');
   expect(result.buttonCount).toBe(2);
