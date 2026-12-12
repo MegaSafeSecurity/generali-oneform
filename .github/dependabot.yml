@@ -1,0 +1,25 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "02:00"
+      timezone: "Asia/Kuala_Lumpur"
+    open-pull-requests-limit: 5
+    groups:
+      browser-test-tooling:
+        patterns:
+          - "@playwright/test"
+          - "playwright"
+          - "playwright-core"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "02:15"
+      timezone: "Asia/Kuala_Lumpur"
+    open-pull-requests-limit: 5
