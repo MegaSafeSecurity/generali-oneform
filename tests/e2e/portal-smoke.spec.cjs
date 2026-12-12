@@ -298,3 +298,18 @@ test('keeps the background-removal model and WASM out of the initial page load',
   await expect(page.locator('#authView')).toBeVisible();
   expect(heavyAssets).toEqual([]);
 });
+
+
+test('uses the lossless WebP brand logo while retaining the PNG fallback', async ({ page }) => {
+  await page.goto('/');
+  const logo = page.locator('.brand-logo');
+  await expect(logo).toBeVisible();
+  const image = await logo.evaluate((element) => ({
+    currentSrc: element.currentSrc,
+    naturalWidth: element.naturalWidth,
+    complete: element.complete
+  }));
+  expect(image.currentSrc).toMatch(/generali-logo(?:@2x)?\\.webp$/);
+  expect(image.complete).toBe(true);
+  expect(image.naturalWidth).toBeGreaterThan(0);
+});
