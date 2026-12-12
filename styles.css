@@ -358,3 +358,10 @@ body[data-mode="app"] #tabArchived{min-height:42px;margin-top:10px}
   body[data-mode="app"] .app-row .row-actions{display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));width:100%;justify-content:stretch;gap:8px}
   body[data-mode="app"] .app-row .row-actions>*{width:100%;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
 }
+
+
+/* Keep the login form out of view until the startup route is resolved. */
+.boot-card { text-align: center; }
+.boot-indicator { display: inline-block; width: 26px; height: 26px; margin-top: 18px; border: 3px solid rgba(164, 48, 39, .18); border-top-color: #a43027; border-radius: 50%; animation: oneform-spin .8s linear infinite; }
+@keyframes oneform-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .boot-indicator { animation: none; } }
