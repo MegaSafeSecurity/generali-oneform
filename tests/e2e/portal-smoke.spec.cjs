@@ -1,26 +1,27 @@
 const { test, expect } = require('@playwright/test');
 
-test.describe('Generali OneForm public portal', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
-      let sdk;
-      Object.defineProperty(window, 'supabase', {
-        configurable: true,
-        get: () => sdk,
-        set: (value) => {
-          sdk = value;
-          if (typeof value?.createClient !== 'function' || value.__testAuthStubbed) return;
-          const createClient = value.createClient.bind(value);
-          value.createClient = (...args) => {
-            const client = createClient(...args);
-            client.auth.getSession = async () => ({ data: { session: null }, error: null });
-            return client;
-          };
-          Object.defineProperty(value, '__testAuthStubbed', { value: true });
-        }
-      });
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    let sdk;
+    Object.defineProperty(window, 'supabase', {
+      configurable: true,
+      get: () => sdk,
+      set: (value) => {
+        sdk = value;
+        if (typeof value?.createClient !== 'function' || value.__testAuthStubbed) return;
+        const createClient = value.createClient.bind(value);
+        value.createClient = (...args) => {
+          const client = createClient(...args);
+          client.auth.getSession = async () => ({ data: { session: null }, error: null });
+          return client;
+        };
+        Object.defineProperty(value, '__testAuthStubbed', { value: true });
+      }
     });
   });
+});
+
+test.describe('Generali OneForm public portal', () => {
   test('renders branded sign-in and accessible controls', async ({ page }) => {
     await page.goto('/');
     await expect(page).toHaveTitle(/Generali OneForm/i);
