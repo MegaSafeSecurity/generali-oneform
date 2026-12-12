@@ -95,7 +95,7 @@
       if (value !== undefined) element.setAttribute("aria-label", value);
     });
     const button = $("langBtn");
-    if (button) { button.textContent = currentLanguage === "ms" ? "EN" : "BM"; button.setAttribute("aria-label", currentLanguage === "ms" ? "Switch to English" : "Tukar ke Bahasa Melayu"); }
+    if (button) { button.textContent = currentLanguage === "ms" ? "EN" : "BM"; button.setAttribute("aria-label", currentLanguage === "ms" ? "EN — Switch to English" : "BM — Tukar ke Bahasa Melayu"); }
     try { localStorage.setItem("generali_oneform_language", currentLanguage); } catch (_) {}
     if (customerState?.formType) {
       if ($("formView") && !$("formView").classList.contains("hidden")) renderCustomerForm();
