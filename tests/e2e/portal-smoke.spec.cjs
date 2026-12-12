@@ -194,13 +194,13 @@ test('customer refresh keeps staff login hidden while the customer pack reloads'
     });
   });
 
-  await page.goto('/?l=abcdefghijklmnop');
+  await page.goto('/?l=abcdefghijklmnop', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#bootView')).toBeVisible();
   await expect(page.locator('#authView')).toBeHidden();
   await expect(page.locator('#packCards')).toBeVisible();
   await expect(page.locator('.pack-form-card')).toHaveCount(3);
 
-  await page.reload();
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#bootView')).toBeVisible();
   await expect(page.locator('#authView')).toBeHidden();
   await expect(page.locator('#packCards')).toBeVisible();
@@ -216,7 +216,7 @@ test('loads the pinned Supabase client from the same origin', async ({ page }) =
     }
   });
 
-  await page.goto('/');
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#authView')).toBeVisible();
   await expect.poll(() => page.evaluate(() => typeof window.supabase?.createClient)).toBe('function');
   expect(externalSdkRequests).toEqual([]);
