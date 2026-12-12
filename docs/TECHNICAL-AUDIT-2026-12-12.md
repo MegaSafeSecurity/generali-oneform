@@ -83,3 +83,13 @@ The UI UX Pro Max design system remains the primary design guide. 21st.dev and F
 - Supabase advisor recheck: no active performance warnings; 15 unused-index notices remain informational. They were not dropped automatically because the database workload is still developing. All 13 public tables retain RLS, and the customer documents bucket remains private.
 - The Supabase Auth leaked-password-protection warning remains a known plan-level limitation; no auth setting was changed.
 
+
+
+## Customer-link retry hardening — 12 December 2026
+
+- Confirmed `guest_links.token_hash` has a unique index. The repair, correction-link and restore paths derive deterministic child tokens from the pack/application/link version.
+- Found that a failed rotation can leave the deterministic token row revoked while the version is rolled back. A later retry previously attempted a plain insert and could hit the unique `token_hash` constraint.
+- Changed all three paths to upsert by `token_hash`, reactivating the same row with the current parent expiry and resetting its bounded use counter. Existing rollback/revocation behavior remains in place.
+- Added a regression check covering repair, correction and restore paths. The test failed against the previous implementation and passes with the fix.
+- `application_events.event_type` is plain text, so the `customer_link_repaired` audit event does not depend on an enum migration.
+
