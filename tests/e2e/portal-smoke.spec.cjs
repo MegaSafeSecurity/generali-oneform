@@ -221,3 +221,66 @@ test('loads the pinned Supabase client from the same origin', async ({ page }) =
   await expect.poll(() => page.evaluate(() => typeof window.supabase?.createClient)).toBe('function');
   expect(externalSdkRequests).toEqual([]);
 });
+
+
+test('Biz PA insured person editor preserves rows when adding and removing people', async ({ page }) => {
+  await page.route('**/functions/v1/customer-portal', async (route) => {
+    const payload = route.request().postDataJSON();
+    if (payload.action === 'load_pack') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true, packId: '00000000-0000-4000-8000-000000000001',
+          customerEmail: 'customer@example.test', status: 'open',
+          expiresAt: '2026-12-18T00:00:00.000Z',
+          forms: [
+            { applicationId: '00000000-0000-4000-8000-000000000011', referenceNo: 'GO-PI00000001', formType: 'PI', status: 'draft', progressCount: 0, token: 'a'.repeat(64), editable: true },
+            { applicationId: '00000000-0000-4000-8000-000000000012', referenceNo: 'GO-PL00000001', formType: 'PL', status: 'draft', progressCount: 0, token: 'b'.repeat(64), editable: true },
+            { applicationId: '00000000-0000-4000-8000-000000000013', referenceNo: 'GO-GPA000001', formType: 'GPA', status: 'draft', progressCount: 0, token: 'c'.repeat(64), editable: true }
+          ]
+        })
+      });
+      return;
+    }
+    if (payload.action === 'load') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true, formType: 'GPA',
+          formData: {
+            insuredPersons: [
+              { name: 'ALI BIN ABU', nricPassport: '800101-12-1234', occupationClass: 'CLASS 1 & 2' },
+              { name: 'SITI BINTI ALI', nricPassport: '850505-12-5678', occupationClass: 'CLASS 3' }
+            ]
+          },
+          sharedProfile: {}, customerEmail: 'customer@example.test',
+          referenceNo: 'GO-GPA000001', status: 'draft', editable: true,
+          expiresAt: '2026-12-18T00:00:00.000Z', updatedAt: '2026-12-11T00:00:00.000Z', documents: []
+        })
+      });
+      return;
+    }
+    await route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'UNEXPECTED_TEST_ACTION' }) });
+  });
+
+  await page.goto('/?l=abcdefghijklmnop');
+  await expect(page.locator('#packCards')).toBeVisible();
+  await page.getByRole('button', { name: /Mula borang|Start form/ }).nth(2).click();
+  await expect(page.locator('#custContinue')).toBeVisible();
+  await page.locator('#custContinue').click();
+
+  const people = page.locator('.insured-person-card');
+  await expect(people).toHaveCount(2);
+  await expect(people.nth(0)).toContainText('ALI BIN ABU');
+  await expect(people.nth(1)).toContainText('SITI BINTI ALI');
+
+  await page.locator('.insured-person-add').click();
+  await expect(people).toHaveCount(3);
+  await page.locator('.insured-person-remove').last().click();
+  await expect(people).toHaveCount(2);
+  await page.locator('.insured-person-remove').first().click();
+  await expect(people).toHaveCount(1);
+  await expect(page.locator('.insured-person-remove')).toBeDisabled();
+});
