@@ -701,9 +701,32 @@
         : formText("Muat turun PDF akhir", "Download final PDF");
       if (!result.editable) notify(formText("Permohonan telah dihantar. Anda boleh memuat turun PDF akhir jika sudah tersedia.", "This application has been submitted. You can download the final PDF if it is ready."));
     } catch (error) {
-      showOnly("authView");
-      authMessage(error.message, true);
+      showCustomerAccessError(error);
     }
+  };
+
+  const showCustomerAccessError = (error) => {
+    activeCustomerPack = null;
+    customerState = null;
+    showOnly("custHomeView");
+    $("custTitle").textContent = formText("Pautan pelanggan tidak dapat dibuka", "Customer link could not be opened");
+    $("custRef")?.parentElement?.classList.add("hidden");
+    $("custValidDate")?.parentElement?.classList.add("hidden");
+    $("custContinue")?.classList.add("hidden");
+    const cards = $("packCards");
+    if (cards) { cards.classList.add("hidden"); cards.replaceChildren(); }
+    let message = $("customerAccessError");
+    if (!message) {
+      message = document.createElement("p");
+      message.id = "customerAccessError";
+      message.className = "auth-msg";
+      message.setAttribute("role", "alert");
+      $("custHomeView")?.querySelector(".selection-card")?.appendChild(message);
+    }
+    const code = String(error?.code || "");
+    message.textContent = ["LINK_INVALID_OR_EXPIRED", "LINK_ALREADY_USED", "PACK_LINK_INVALID_OR_EXPIRED", "INVALID_PACK_TOKEN", "APPLICATION_PACK_UNAVAILABLE"].includes(code)
+      ? formText("Pautan ini telah tamat tempoh atau tidak lagi aktif. Sila hubungi ejen untuk mendapatkan pautan baharu.", "This link has expired or is no longer active. Please contact your agent for a new link.")
+      : formText("Borang pelanggan tidak dapat dimuatkan buat sementara waktu. Sila cuba lagi atau hubungi ejen.", "The customer form could not be loaded right now. Please try again or contact your agent.");
   };
 
   const isTextEntryField = (type) => ["text","textarea","tel"].includes(type);
