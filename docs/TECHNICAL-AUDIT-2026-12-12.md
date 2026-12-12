@@ -70,7 +70,7 @@
 
 ## Design implementation decision
 
-The UI UX Pro Max design system remains the primary design guide. 21st.dev and ForgeUI are primarily React/Tailwind/shadcn component sources, while this portal is intentionally Vanilla JS/CSS. Their layout and interaction patterns may inform future design work, but importing a React/Tailwind stack solely to use those components would add runtime/build complexity. CSS/HTML-only ideas from Uiverse can be adapted where they improve the current brand system without increasing dependencies.
+The UI UX Pro Max design system remains the primary design guide. 21st.dev, ForgeUI and UILora are used as component/layout references, but their framework-oriented components are not direct drop-ins for this Vanilla JS/CSS portal. Their useful layout and interaction patterns are adapted without adding a React/Tailwind runtime or build pipeline. CSS/HTML-only ideas from Uiverse can be adapted where they improve the current brand system without increasing dependencies. Mobbin was not purchased or added.
 
 
 ## Follow-up review — 12 December 2026
