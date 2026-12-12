@@ -25,6 +25,12 @@ assert.ok(app.includes("PDF_METADATA_FAILED"));
 assert.ok(app.includes("STAFF_EDIT_NOT_ALLOWED"));
 assert.ok(portal.includes('event_type: "application_archived"'));
 assert.ok(portal.includes('event_type: "application_restored"'));
+assert.ok(portal.includes('select("pack_id,link_version").eq("application_id", application.id)'), "restore must detect pack membership");
+assert.ok(portal.includes('"pack-child:" + packItem.pack_id + ":" + application.id + ":" + nextLinkVersion'), "restore must derive the next pack child token");
+assert.ok(portal.includes('event_type: "application_restored"'), "restore event must be audited");
+assert.ok(portal.includes('customer_link_reissued: true'), "restored pack members must report a reissued customer link");
+assert.ok(portal.includes('code: "PACK_LINK_UNAVAILABLE"'), "restore must fail safely when parent pack link is unavailable");
+
 assert.ok(portal.includes('if (application.archived_at) return json(410'), "archived links must be blocked");
 assert.ok(portal.includes('.eq("agent_id", staff.id)'), "agent access must be limited to owned applications");
 assert.ok(portal.includes('staff.role !== "admin"'), "HQ and agent authorization must be role checked");
