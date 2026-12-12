@@ -20,3 +20,10 @@ The background-removal model and runtime are self-hosted in this repository. No 
 - License: MIT License.
 
 The model and runtime are served by this website from the same origin. Model bytes are SHA-256 verified and cached in the user's browser. Customer images are processed locally on the device and are not sent to an AI provider.
+
+## Supabase JavaScript client
+- Project: https://github.com/supabase/supabase-js
+- Version: 2.120.0 (UMD browser bundle)
+- Local file: assets/vendor/supabase-2.120.0.min.js
+- License: MIT (see assets/vendor/SUPABASE-LICENSE.txt).
+- The browser bundle is self-hosted to remove the runtime CDN dependency and is loaded with defer to avoid parser-blocking scripts.
