@@ -105,3 +105,12 @@ The UI UX Pro Max design system remains the primary design guide. 21st.dev, Forg
 - No new runtime dependency was added; the image conversion CLI was used only as a temporary development tool.
 - GitHub Actions completed successfully: application/regression tests, all 42 desktop/mobile Playwright checks, Deno Edge Function type-checks, npm dependency audit and CodeQL. GitHub Pages build and deployment also completed successfully.
 
+
+
+## HQ/Agent application-list simplification — 12 December 2026
+
+- Centralized the localized application status labels so PI/PL/GPA pack rows and standalone application rows use the same Malay/English mapping.
+- Moved PDF-ready, editable, repair-blocked and email-retry statuses into shared `Set` constants instead of rebuilding arrays for each rendered row.
+- Added a regression assertion to keep the shared rules from drifting between the pack and standalone views.
+- No status transitions, permissions or available actions were changed.
+
