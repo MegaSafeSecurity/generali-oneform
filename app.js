@@ -772,14 +772,7 @@
     return data;
   };
 
-  const makeField = (field) => {
-    const wrap = document.createElement("div");
-    wrap.className = "field";
-    const label = document.createElement("label");
-    label.htmlFor = "customer_" + field.id;
-    label.textContent = fieldLabel(field.id, field.label) + (field.required ? " *" : "");
-    wrap.appendChild(label);
-    if (field.type === "insuredPersons") {
+  const makeInsuredPersonsField = (field, wrap) => {
       wrap.className = "field insured-person-field";
       const keys = ["name", "nricPassport", "dateOfBirth", "gender", "plan", "occupation", "occupationClass", "nationality", "additionalBenefits", "premium"];
       const labels = [
@@ -898,7 +891,16 @@
       renderPeople();
       wrap.append(list, add);
       return wrap;
-    }
+  };
+
+  const makeField = (field) => {
+    const wrap = document.createElement("div");
+    wrap.className = "field";
+    const label = document.createElement("label");
+    label.htmlFor = "customer_" + field.id;
+    label.textContent = fieldLabel(field.id, field.label) + (field.required ? " *" : "");
+    wrap.appendChild(label);
+    if (field.type === "insuredPersons") return makeInsuredPersonsField(field, wrap);
     let input;
     if (field.type === "textarea") {
       input = document.createElement("textarea");
