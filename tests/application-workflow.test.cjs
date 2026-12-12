@@ -101,3 +101,11 @@ assert.ok(packMigration.includes("from public, anon, authenticated"));
 assert.ok(packMigration.includes("grant execute") && packMigration.includes("to service_role"));
 assert.ok(packMigration.includes("'FGI'"));
 console.log("PASS: atomic PI/PL/GPA pack creation, customer pack access, pack-aware correction links and FGI standalone compatibility.");
+
+
+assert.ok(app.includes("const APPLICATION_STATUS_LABELS = {"), "application status labels must have one shared definition");
+assert.ok(app.includes("const PDF_READY_STATUSES = new Set(["), "PDF status rules must be shared");
+assert.ok(app.includes("const EDITABLE_STATUSES = new Set(["), "editable status rules must be shared");
+assert.ok(app.includes("const REPAIR_LINK_BLOCKED_STATUSES = new Set(["), "customer-link repair status rules must be shared");
+assert.ok(app.includes("const RETRYABLE_STATUSES = new Set(["), "retryable email status rules must be shared");
+assert.equal((app.match(/applicationStatusText\(status\)/g) || []).length, 2, "pack and standalone rows must use the same localized status label helper");
