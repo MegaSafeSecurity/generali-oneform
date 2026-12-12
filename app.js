@@ -772,6 +772,127 @@
     return data;
   };
 
+  const makeInsuredPersonsField = (field, wrap) => {
+    wrap.className = "field insured-person-field";
+    const keys = ["name", "nricPassport", "dateOfBirth", "gender", "plan", "occupation", "occupationClass", "nationality", "additionalBenefits", "premium"];
+    const labels = [
+      formText("Nama", "Name"), formText("No. KP / Pasport", "NRIC / Passport"),
+      formText("Tarikh lahir", "Date of birth"), formText("Jantina", "Gender"),
+      formText("Pelan", "Plan"), formText("Pekerjaan", "Occupation"),
+      formText("Kelas", "Class"), formText("Warganegara", "Nationality"),
+      formText("Faedah tambahan", "Additional benefits"), formText("Premium (RM)", "Premium (RM)")
+    ];
+    const isGender = (value) => /^(m|f|l|p|male|female)$/i.test(String(value || "").trim());
+    const normalizeLegacy = (cells) => {
+      if (cells.length === 4 && isGender(cells[1])) return [cells[0], "", "", cells[1], "", cells[2], "", cells[3], "", ""];
+      if (cells.length === 5 && isGender(cells[2])) return [cells[0], cells[1], "", cells[2], "", cells[3], "", cells[4], "", ""];
+      if (cells.length === 6 && isGender(cells[3])) return [cells[0], cells[1], cells[2], cells[3], "", cells[4], "", cells[5], "", ""];
+      if (cells.length === 7 && isGender(cells[3])) return [cells[0], cells[1], cells[2], cells[3], cells[4], cells[5], "", cells[6], "", ""];
+      return [...cells.slice(0, 10), ...Array(Math.max(0, 10 - cells.length)).fill("")];
+    };
+    const saved = customerState.formData[field.id];
+    let people = Array.isArray(saved)
+      ? saved.map((person) => Object.fromEntries(keys.map((key) => [key, String(person?.[key] ?? "")])))
+      : typeof saved === "string"
+        ? saved.split(/\\r?\\n/).filter((row) => row.trim()).map((row) =>
+            Object.fromEntries(keys.map((key, index) => [key, normalizeLegacy(row.split("|").map((cell) => cell.trim()))[index]])))
+        : [];
+    people.forEach((person) => {
+      if (/^CLASS [12]$/i.test(String(person.occupationClass || "").trim())) person.occupationClass = "CLASS 1 & 2";
+      if (/^CLASS 3$/i.test(String(person.occupationClass || "").trim())) person.occupationClass = "CLASS 3";
+    });
+    if (!people.length) people = [Object.fromEntries(keys.map((key) => [key, ""]))];
+    customerState.formData[field.id] = people;
+    const list = document.createElement("div");
+    list.className = "insured-person-list";
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "secondary insured-person-add";
+    add.textContent = formText("+ Tambah orang diinsuranskan", "+ Add insured person");
+    customerState.bizPaPersonControls = customerState.bizPaPersonControls || new WeakMap();
+    const renderPeople = () => {
+      list.replaceChildren();
+      people.forEach((person, index) => {
+        const card = document.createElement("fieldset");
+        card.className = "insured-person-card";
+        const heading = document.createElement("div");
+        heading.className = "insured-person-heading";
+        const title = document.createElement("strong");
+        title.textContent = formText("Orang diinsuranskan ", "Insured person ") + (index + 1);
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "linkish insured-person-remove";
+        remove.textContent = formText("Buang", "Remove");
+        remove.disabled = people.length === 1;
+        remove.addEventListener("click", () => {
+          if (people.length === 1) return;
+          people.splice(index, 1);
+          customerState.formData[field.id] = people;
+          renderPeople();
+          customerState.bizPaRecalculate?.();
+        });
+        heading.append(title, remove);
+        const grid = document.createElement("div");
+        grid.className = "insured-person-grid";
+        const personControls = {};
+        customerState.bizPaPersonControls.set(person, personControls);
+        keys.forEach((key, fieldIndex) => {
+          const fieldWrap = document.createElement("label");
+          fieldWrap.className = "insured-person-cell";
+          fieldWrap.textContent = labels[fieldIndex] + ((key === "name" || key === "nricPassport") ? " *" : "");
+          const autoKeys = ["plan","additionalBenefits","premium"];
+          const control = (key === "gender" || key === "occupationClass") ? document.createElement("select") : document.createElement("input");
+          if (key === "gender") {
+            [["",""],["M",formText("Lelaki","Male")],["F",formText("Perempuan","Female")],["Other",formText("Lain-lain","Other")]].forEach(([value,text]) => {
+              const option = document.createElement("option"); option.value = value; option.textContent = text || formText("Pilih","Select"); control.appendChild(option);
+            });
+          } else if (key === "occupationClass") {
+            [["",formText("Pilih kelas pekerjaan","Select occupation class")],["CLASS 1 & 2",formText("Kelas 1 & 2 — Bukan Manual","Class 1 & 2 — Non-Manual")],["CLASS 3",formText("Kelas 3 — Manual","Class 3 — Manual")]].forEach(([value,text]) => {
+              const option = document.createElement("option"); option.value = value; option.textContent = text; control.appendChild(option);
+            });
+          } else control.type = "text";
+          if (key === "dateOfBirth") control.placeholder = "DD/MM/YYYY";
+          control.value = key === "dateOfBirth" ? displayBirthDate(person[key]) : uppercaseEntry(person[key] || "");
+          if (key === "nricPassport") control.inputMode = "numeric";
+          control.required = key === "name" || key === "nricPassport" || key === "occupationClass";
+          control.maxLength = 180;
+          personControls[key] = control;
+          if (autoKeys.includes(key)) {
+            control.readOnly = true;
+            control.classList.add("auto-filled-field");
+            control.placeholder = formText("Diisi automatik daripada pilihan Biz PA","Auto-filled from Biz PA selections");
+          }
+          control.addEventListener("input", () => {
+            if (key !== "dateOfBirth" && key !== "gender" && key !== "occupationClass") control.value = uppercaseEntry(control.value);
+            person[key] = control.value;
+            if (key === "nricPassport") {
+              const inferredBirthDate = birthDateFromMalaysianIc(control.value);
+              if (inferredBirthDate) {
+                person.dateOfBirth = inferredBirthDate;
+                personControls.dateOfBirth.value = inferredBirthDate;
+              }
+            }
+            customerState.bizPaRecalculate?.();
+          });
+          control.addEventListener("change", () => { person[key] = control.value; customerState.bizPaRecalculate?.(); });
+          fieldWrap.appendChild(control);
+          grid.appendChild(fieldWrap);
+        });
+        card.append(heading, grid);
+        list.appendChild(card);
+      });
+    };
+    add.addEventListener("click", () => {
+      people.push(Object.fromEntries(keys.map((key) => [key, ""])));
+      customerState.formData[field.id] = people;
+      renderPeople();
+      customerState.bizPaRecalculate?.();
+    });
+    renderPeople();
+    wrap.append(list, add);
+    return wrap;
+  };
+
   const makeField = (field) => {
     const wrap = document.createElement("div");
     wrap.className = "field";
@@ -779,126 +900,7 @@
     label.htmlFor = "customer_" + field.id;
     label.textContent = fieldLabel(field.id, field.label) + (field.required ? " *" : "");
     wrap.appendChild(label);
-    if (field.type === "insuredPersons") {
-      wrap.className = "field insured-person-field";
-      const keys = ["name", "nricPassport", "dateOfBirth", "gender", "plan", "occupation", "occupationClass", "nationality", "additionalBenefits", "premium"];
-      const labels = [
-        formText("Nama", "Name"), formText("No. KP / Pasport", "NRIC / Passport"),
-        formText("Tarikh lahir", "Date of birth"), formText("Jantina", "Gender"),
-        formText("Pelan", "Plan"), formText("Pekerjaan", "Occupation"),
-        formText("Kelas", "Class"), formText("Warganegara", "Nationality"),
-        formText("Faedah tambahan", "Additional benefits"), formText("Premium (RM)", "Premium (RM)")
-      ];
-      const isGender = (value) => /^(m|f|l|p|male|female)$/i.test(String(value || "").trim());
-      const normalizeLegacy = (cells) => {
-        if (cells.length === 4 && isGender(cells[1])) return [cells[0], "", "", cells[1], "", cells[2], "", cells[3], "", ""];
-        if (cells.length === 5 && isGender(cells[2])) return [cells[0], cells[1], "", cells[2], "", cells[3], "", cells[4], "", ""];
-        if (cells.length === 6 && isGender(cells[3])) return [cells[0], cells[1], cells[2], cells[3], "", cells[4], "", cells[5], "", ""];
-        if (cells.length === 7 && isGender(cells[3])) return [cells[0], cells[1], cells[2], cells[3], cells[4], cells[5], "", cells[6], "", ""];
-        return [...cells.slice(0, 10), ...Array(Math.max(0, 10 - cells.length)).fill("")];
-      };
-      const saved = customerState.formData[field.id];
-      let people = Array.isArray(saved)
-        ? saved.map((person) => Object.fromEntries(keys.map((key) => [key, String(person?.[key] ?? "")])))
-        : typeof saved === "string"
-          ? saved.split(/\\r?\\n/).filter((row) => row.trim()).map((row) =>
-              Object.fromEntries(keys.map((key, index) => [key, normalizeLegacy(row.split("|").map((cell) => cell.trim()))[index]])))
-          : [];
-      people.forEach((person) => {
-        if (/^CLASS [12]$/i.test(String(person.occupationClass || "").trim())) person.occupationClass = "CLASS 1 & 2";
-        if (/^CLASS 3$/i.test(String(person.occupationClass || "").trim())) person.occupationClass = "CLASS 3";
-      });
-      if (!people.length) people = [Object.fromEntries(keys.map((key) => [key, ""]))];
-      customerState.formData[field.id] = people;
-      const list = document.createElement("div");
-      list.className = "insured-person-list";
-      const add = document.createElement("button");
-      add.type = "button";
-      add.className = "secondary insured-person-add";
-      add.textContent = formText("+ Tambah orang diinsuranskan", "+ Add insured person");
-      customerState.bizPaPersonControls = customerState.bizPaPersonControls || new WeakMap();
-      const renderPeople = () => {
-        list.replaceChildren();
-        people.forEach((person, index) => {
-          const card = document.createElement("fieldset");
-          card.className = "insured-person-card";
-          const heading = document.createElement("div");
-          heading.className = "insured-person-heading";
-          const title = document.createElement("strong");
-          title.textContent = formText("Orang diinsuranskan ", "Insured person ") + (index + 1);
-          const remove = document.createElement("button");
-          remove.type = "button";
-          remove.className = "linkish insured-person-remove";
-          remove.textContent = formText("Buang", "Remove");
-          remove.disabled = people.length === 1;
-          remove.addEventListener("click", () => {
-            if (people.length === 1) return;
-            people.splice(index, 1);
-            customerState.formData[field.id] = people;
-            renderPeople();
-            customerState.bizPaRecalculate?.();
-          });
-          heading.append(title, remove);
-          const grid = document.createElement("div");
-          grid.className = "insured-person-grid";
-          const personControls = {};
-          customerState.bizPaPersonControls.set(person, personControls);
-          keys.forEach((key, fieldIndex) => {
-            const fieldWrap = document.createElement("label");
-            fieldWrap.className = "insured-person-cell";
-            fieldWrap.textContent = labels[fieldIndex] + ((key === "name" || key === "nricPassport") ? " *" : "");
-            const autoKeys = ["plan","additionalBenefits","premium"];
-            const control = (key === "gender" || key === "occupationClass") ? document.createElement("select") : document.createElement("input");
-            if (key === "gender") {
-              [["",""],["M",formText("Lelaki","Male")],["F",formText("Perempuan","Female")],["Other",formText("Lain-lain","Other")]].forEach(([value,text]) => {
-                const option = document.createElement("option"); option.value = value; option.textContent = text || formText("Pilih","Select"); control.appendChild(option);
-              });
-            } else if (key === "occupationClass") {
-              [["",formText("Pilih kelas pekerjaan","Select occupation class")],["CLASS 1 & 2",formText("Kelas 1 & 2 — Bukan Manual","Class 1 & 2 — Non-Manual")],["CLASS 3",formText("Kelas 3 — Manual","Class 3 — Manual")]].forEach(([value,text]) => {
-                const option = document.createElement("option"); option.value = value; option.textContent = text; control.appendChild(option);
-              });
-            } else control.type = "text";
-            if (key === "dateOfBirth") control.placeholder = "DD/MM/YYYY";
-            control.value = key === "dateOfBirth" ? displayBirthDate(person[key]) : uppercaseEntry(person[key] || "");
-            if (key === "nricPassport") control.inputMode = "numeric";
-            control.required = key === "name" || key === "nricPassport" || key === "occupationClass";
-            control.maxLength = 180;
-            personControls[key] = control;
-            if (autoKeys.includes(key)) {
-              control.readOnly = true;
-              control.classList.add("auto-filled-field");
-              control.placeholder = formText("Diisi automatik daripada pilihan Biz PA","Auto-filled from Biz PA selections");
-            }
-            control.addEventListener("input", () => {
-              if (key !== "dateOfBirth" && key !== "gender" && key !== "occupationClass") control.value = uppercaseEntry(control.value);
-              person[key] = control.value;
-              if (key === "nricPassport") {
-                const inferredBirthDate = birthDateFromMalaysianIc(control.value);
-                if (inferredBirthDate) {
-                  person.dateOfBirth = inferredBirthDate;
-                  personControls.dateOfBirth.value = inferredBirthDate;
-                }
-              }
-              customerState.bizPaRecalculate?.();
-            });
-            control.addEventListener("change", () => { person[key] = control.value; customerState.bizPaRecalculate?.(); });
-            fieldWrap.appendChild(control);
-            grid.appendChild(fieldWrap);
-          });
-          card.append(heading, grid);
-          list.appendChild(card);
-        });
-      };
-      add.addEventListener("click", () => {
-        people.push(Object.fromEntries(keys.map((key) => [key, ""])));
-        customerState.formData[field.id] = people;
-        renderPeople();
-        customerState.bizPaRecalculate?.();
-      });
-      renderPeople();
-      wrap.append(list, add);
-      return wrap;
-    }
+    if (field.type === "insuredPersons") return makeInsuredPersonsField(field, wrap);
     let input;
     if (field.type === "textarea") {
       input = document.createElement("textarea");
