@@ -146,3 +146,20 @@ test('customer submission has persistent feedback and a live success target', as
   await expect(page.locator('#doneText')).toHaveAttribute('role', 'status');
   await expect(page.locator('#doneText')).toHaveAttribute('aria-live', 'polite');
 });
+
+test('guest-link failures stay on the customer screen and never show staff login', async ({ page }) => {
+  await page.route('**/functions/v1/customer-portal', async (route) => {
+    const payload = route.request().postDataJSON();
+    const code = payload.action === 'load_pack' ? 'PACK_LINK_INVALID_OR_EXPIRED' : 'LINK_INVALID_OR_EXPIRED';
+    await route.fulfill({
+      status: 404,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: false, code })
+    });
+  });
+  await page.goto('/?l=abcdefghijklmnop');
+  await expect(page.locator('#custHomeView')).toBeVisible();
+  await expect(page.locator('#authView')).toBeHidden();
+  await expect(page.locator('#customerAccessError')).toBeVisible();
+  await expect(page.locator('#authEmail')).toBeHidden();
+});
