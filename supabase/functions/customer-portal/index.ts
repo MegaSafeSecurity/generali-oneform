@@ -459,9 +459,11 @@ Deno.serve(async (req: Request) => {
       const { error: revokeError } = await admin.from("guest_links")
         .update({ revoked_at: now }).eq("application_id", application.id).is("revoked_at", null);
       if (revokeError) return json(500, { ok: false, code: "OLD_LINK_REVOCATION_FAILED" });
-      const { error: linkError } = await admin.from("guest_links").insert({
-        application_id: application.id, token_hash: tokenHash, expires_at: expiresAt, max_uses: 5, use_count: 0,
-      });
+      // Reuse the deterministic child token row when a previous correction attempt rolled back.
+      const { error: linkError } = await admin.from("guest_links").upsert({
+        application_id: application.id, token_hash: tokenHash, expires_at: expiresAt,
+        max_uses: 5, use_count: 0, revoked_at: null,
+      }, { onConflict: "token_hash" });
       if (linkError) {
         if (previousLinkIds.length) await admin.from("guest_links").update({ revoked_at: null }).in("id", previousLinkIds);
         return json(500, { ok: false, code: "CORRECTION_LINK_CREATE_FAILED" });
@@ -537,10 +539,11 @@ Deno.serve(async (req: Request) => {
       const nextVersion = currentVersion + 1;
       const childToken = await hmacHex(service, "pack-child:" + packItem.pack_id + ":" + application.id + ":" + nextVersion);
       const tokenHash = await sha256(childToken);
-      const { error: insertError } = await admin.from("guest_links").insert({
+      // Reuse the deterministic child token row when a previous repair attempt rolled back.
+      const { error: insertError } = await admin.from("guest_links").upsert({
         application_id: application.id, token_hash: tokenHash,
-        expires_at: parentLink.expires_at, max_uses: 5, use_count: 0,
-      });
+        expires_at: parentLink.expires_at, max_uses: 5, use_count: 0, revoked_at: null,
+      }, { onConflict: "token_hash" });
       if (insertError) {
         console.error("customer link repair insert failed", insertError.code);
         return json(500, { ok: false, code: "CUSTOMER_LINK_REPAIR_FAILED" });
@@ -622,10 +625,11 @@ Deno.serve(async (req: Request) => {
         .eq("token_hash", newChildTokenHash).maybeSingle();
       if (existingChildLinkError) return json(500, { ok: false, code: "RESTORE_LINK_LOOKUP_FAILED" });
       if (!existingChildLink || existingChildLink.revoked_at || new Date(existingChildLink.expires_at).getTime() <= Date.now()) {
-        const { error: childLinkError } = await admin.from("guest_links").insert({
+        // A failed restore may leave this deterministic token hash revoked; reactivate it safely.
+        const { error: childLinkError } = await admin.from("guest_links").upsert({
           application_id: application.id, token_hash: newChildTokenHash,
-          expires_at: parentExpiresAt, max_uses: 5, use_count: 0,
-        });
+          expires_at: parentExpiresAt, max_uses: 5, use_count: 0, revoked_at: null,
+        }, { onConflict: "token_hash" });
         if (childLinkError) return json(500, { ok: false, code: "RESTORE_LINK_CREATE_FAILED" });
       }
       const { error: versionError } = await admin.from("application_pack_items")
