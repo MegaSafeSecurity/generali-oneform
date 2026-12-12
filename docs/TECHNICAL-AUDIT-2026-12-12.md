@@ -93,5 +93,5 @@ The UI UX Pro Max design system remains the primary design guide. 21st.dev and F
 - Updated the header and in-app logo placements to prefer WebP. Non-visible form/review/completion logos are lazy-loaded.
 - Added a Playwright check that WebP-capable browsers use the WebP asset and do not download the PNG fallback.
 - No new runtime dependency was added; the image conversion CLI was used only as a temporary development tool.
-- Full local test run for this change: 42 Playwright checks across desktop Chromium and mobile Chromium, plus the application test suite and npm audit.
+- Local verification began; 27 of 42 Playwright checks were observed passing before the paired computer went offline. Full verification is pending GitHub Actions.
 
