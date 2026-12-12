@@ -659,8 +659,7 @@
         return;
       } catch (error) {
         if (!["PACK_LINK_INVALID_OR_EXPIRED", "INVALID_PACK_TOKEN"].includes(error.code)) {
-          showOnly("authView");
-          authMessage(error.message, true);
+          showCustomerAccessError(error);
           return;
         }
         activeCustomerPack = null;
