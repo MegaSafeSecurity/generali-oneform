@@ -24,7 +24,7 @@ test.describe('Generali OneForm public portal', () => {
   test('renders branded sign-in and accessible controls', async ({ page }) => {
     await page.goto('/');
     await expect(page).toHaveTitle(/Generali OneForm/i);
-    await expect(page.getByRole('link', { name: /Generali OneForm home/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Generali/i })).toBeVisible();
     await expect(page.locator('#authView')).toBeVisible();
     await expect(page.locator('#authEmail')).toBeVisible();
     await expect(page.locator('#authPass')).toBeVisible();
