@@ -1,0 +1,73 @@
+# Generali OneForm — Technical Audit Record
+
+**Audit date:** 12 December 2026  
+**Repository:** `MegaSafeSecurity/generali-oneform`  
+**Runtime:** Static HTML/CSS/Vanilla JS + Supabase Edge Functions  
+**Deployment:** GitHub Pages
+
+## Completed in this audit cycle
+
+### Customer routing and reliability
+- Added a boot/loading view so customer capability links are resolved before the staff login view is shown.
+- Updated the app asset cache key so browsers do not retain the previous customer-routing JavaScript.
+- Added a Playwright regression for customer link refresh and the no-staff-login-flash behavior.
+- Added the staff-only `repair_customer_link` action in the earlier customer-link repair release. It requires an active parent pack link and an eligible, non-archived application.
+
+### Runtime loading
+- Replaced the unpinned jsDelivr Supabase SDK URL with the official Supabase JS UMD bundle pinned to v2.120.0 and self-hosted under `assets/vendor/`.
+- Added the corresponding MIT license notice.
+- Added `defer` to ordered scripts; script order is preserved.
+- Removed the SDK CDN origin from `script-src` in the Content Security Policy.
+
+### Accessibility and UI quality
+- Increased muted text contrast to `#626e7e`.
+- Corrected accessible naming for the Generali brand link and EN/BM language control.
+- Added axe-core WCAG 2.2 A/AA checks for login, customer pack overview, PI, PL and GPA/Biz PA forms.
+- Existing brand styling and original form structure were retained; no React runtime or Tailwind build pipeline was added.
+
+### Supabase database and security
+- Added indexes for eight foreign-key columns flagged by the Supabase Performance Advisor.
+- Rechecked the Performance Advisor: no remaining performance warnings.
+- Confirmed RLS is enabled on all public tables.
+- Confirmed the customer document bucket is private.
+- No login, Google Authentication, Device Session, PDF field mapping, or official PDF template logic was changed.
+
+### Public repository hygiene
+- Removed the customer-specific FALCON Services Borneo PL reference PDF from the current public branch and Pages output.
+- Removed temporary root-level PDF inspection scripts and a local PI audit helper.
+- Added ignore rules for the removed reference document and private-reference folder.
+- **Historical Git note:** earlier commits still contain the removed PDF and diagnostic paths. A full purge requires a coordinated history rewrite/force-push; that destructive operation was not performed in this audit cycle.
+
+### Automated monitoring
+- Existing GitHub Actions checks run application tests, Playwright, Deno type-checking, npm audit and CodeQL.
+- Added weekly Dependabot updates for npm and GitHub Actions. Updates arrive as pull requests and are not auto-merged.
+
+## Verification recorded
+
+- `npm test`: passed.
+- Playwright browser suite: 36 tests passed across desktop Chromium and mobile Chromium in the audited branch.
+- axe-core: zero WCAG 2.2 A/AA violations on the audited login, pack and PI/PL/GPA form views.
+- Deno Edge Function type-check: passed in GitHub Actions.
+- npm audit: zero reported vulnerabilities.
+- CodeQL: passed in GitHub Actions.
+- GitHub Pages deployment for the audited UI release: success.
+- Live Pages check: new asset version and same-origin Supabase SDK were served; the removed customer reference PDF returned HTTP 404.
+- Supabase Edge Functions remained ACTIVE: `customer-portal` v50, `application-finalize` v42, `email-notify` v4.
+
+## Intentional duplication retained
+
+- `.agents/skills/ui-ux-pro-max` and `.claude/skills/ui-ux-pro-max` are mirrored skill installations for different coding agents, not duplicated application runtime code.
+- `scripts/_renderer-test.ts` intentionally mirrors PDF renderer helpers so the Node PDF layout test can compare renderer functions against the Edge Function source and detect drift. Refactoring this safely requires a shared renderer module and PDF-output regression checks.
+- Small CORS/JSON response helpers are repeated across isolated Edge Functions. They remain self-contained rather than adding a shared abstraction for a small amount of code.
+
+## Remaining known limitations
+
+1. Supabase Security Advisor still reports `auth_leaked_password_protection` disabled. The setting was not changed because it depends on the Auth feature availability for the current Supabase plan.
+2. The customer reference PDF is removed from current Pages output, but remains in historical Git commits until history is rewritten.
+3. The real customer capability URL was not replayed by automated browser tests; synthetic test links were used to avoid exposing a live customer capability token in test logs.
+4. No Lighthouse before/after score is claimed. The changes remove an external SDK CDN dependency and defer scripts, but numerical performance benchmarking remains a separate task.
+5. Authenticated HQ/Agent journeys still require end-to-end verification with a permitted staff session; auth and device-session code was deliberately left unchanged.
+
+## Design implementation decision
+
+The UI UX Pro Max design system remains the primary design guide. 21st.dev and ForgeUI are primarily React/Tailwind/shadcn component sources, while this portal is intentionally Vanilla JS/CSS. Their layout and interaction patterns may inform future design work, but importing a React/Tailwind stack solely to use those components would add runtime/build complexity. CSS/HTML-only ideas from Uiverse can be adapted where they improve the current brand system without increasing dependencies.
