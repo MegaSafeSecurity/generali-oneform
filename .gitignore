@@ -23,3 +23,6 @@ test-results/
 FALCON_SERVICES_BORNEO_PL_REFERENCE.pdf
 private-reference/
 *.customer-reference.pdf
+
+# Local agent/codebase memory cache; never publish personal working context
+.codebase-memory/
