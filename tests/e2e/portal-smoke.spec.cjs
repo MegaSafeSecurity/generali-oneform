@@ -14,6 +14,7 @@ test.describe('Generali OneForm public portal', () => {
 
   test('switches between login and signup tabs', async ({ page }) => {
     await page.goto('/');
+    await expect(page.locator('#authView')).toBeVisible();
     const login = page.getByRole('tab', { name: 'Log masuk' });
     const signup = page.getByRole('tab', { name: 'Daftar' });
     await expect(login).toHaveAttribute('aria-selected', 'true');
@@ -214,6 +215,7 @@ test('loads the pinned Supabase client from the same origin', async ({ page }) =
   });
 
   await page.goto('/');
+  await expect(page.locator('#authView')).toBeVisible();
   await expect.poll(() => page.evaluate(() => typeof window.supabase?.createClient)).toBe('function');
   expect(externalSdkRequests).toEqual([]);
 });
