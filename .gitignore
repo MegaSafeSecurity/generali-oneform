@@ -18,3 +18,8 @@ supabase/.temp/
 # Browser automation output
 playwright-report/
 test-results/
+
+# Customer-specific reference documents must never be published from this public repository
+FALCON_SERVICES_BORNEO_PL_REFERENCE.pdf
+private-reference/
+*.customer-reference.pdf
