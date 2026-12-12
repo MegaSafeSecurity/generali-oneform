@@ -309,7 +309,7 @@ test('uses the lossless WebP brand logo while retaining the PNG fallback', async
     naturalWidth: element.naturalWidth,
     complete: element.complete
   }));
-  expect(image.currentSrc).toMatch(/generali-logo(?:@2x)?\\.webp$/);
+  expect(image.currentSrc).toMatch(/generali-logo(?:@2x)?\.webp$/);
   expect(image.complete).toBe(true);
   expect(image.naturalWidth).toBeGreaterThan(0);
 });
