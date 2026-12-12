@@ -284,3 +284,17 @@ test('Biz PA insured person editor preserves rows when adding and removing peopl
   await expect(people).toHaveCount(1);
   await expect(page.locator('.insured-person-remove')).toBeDisabled();
 });
+
+
+test('keeps the background-removal model and WASM out of the initial page load', async ({ page }) => {
+  const heavyAssets = [];
+  page.on('request', (request) => {
+    if (/\.onnx(?:\?|$)|ort-wasm[^/]*\.wasm(?:\?|$)/i.test(request.url())) {
+      heavyAssets.push(request.url());
+    }
+  });
+
+  await page.goto('/');
+  await expect(page.locator('#authView')).toBeVisible();
+  expect(heavyAssets).toEqual([]);
+});
