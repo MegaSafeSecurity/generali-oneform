@@ -15,7 +15,7 @@
       pendingTitle: "Akaun menunggu kelulusan", refresh: "Semak semula", logout: "Log keluar",
       createTitle: "Cipta pautan pelanggan", createBtn: "Cipta pautan", custEmail: "Emel pelanggan (pilihan)",
       linkLabel: "Pautan selamat (sah 7 hari)", copy: "Salin", linkNote: "Kongsi pautan ini dengan pelanggan untuk melengkapkan borang.",
-      tabApps: "Permohonan", tabAgents: "Ejen", tabArchived: "Arkib", recent: "Permohonan", custWelcome: "Selamat datang",
+      tabApps: "Permohonan", tabAgents: "Ejen", tabArchived: "Dipadam", recent: "Permohonan", custWelcome: "Selamat datang",
       refLabel: "NOMBOR RUJUKAN", custValid: "Pautan sah sehingga", custContinue: "Teruskan borang",
       back: "Kembali", sourcePdf: "Borang asal Generali", downloadBlank: "Muat turun template kosong",
       previous: "Sebelumnya", nextBtn: "Seterusnya", backEdit: "Kembali ke borang",
@@ -274,7 +274,7 @@
     }
     if (!rows.length && !packs.length) {
       host.textContent = archived
-        ? formText("Tiada permohonan dalam arkib.", "No archived applications.")
+        ? formText("Tiada rekod dipadam.", "No deleted records.")
         : formText("Belum ada permohonan. Cipta pautan pelanggan untuk memulakan permohonan baharu.", "No applications yet. Create a customer link to start a new application.");
       return;
     }
@@ -294,10 +294,12 @@
           ? '<button class="row-pdf" type="button" data-app-pdf="' + safeText(form.applicationId) + '">PDF</button>' : "";
         const edit = !archived && ["draft","needs_correction","submitted","under_review","approved_by_agent","email_queued","email_sent","delivery_failed","hq_acknowledged","hq_reference_received"].includes(status)
           ? '<button class="row-btn neutral" type="button" data-app-edit="' + safeText(form.applicationId) + '" data-app-status="' + safeText(status) + '">' + formText("Edit / Pembetulan","Edit / Correction") + '</button>' : "";
+        const repairLink = !archived && status !== "archived" && !form.customerLinkAvailable && !["submitted","under_review","approved_by_agent","email_queued","email_sent","delivery_failed","hq_acknowledged","hq_reference_received","closed"].includes(status)
+          ? '<button class="row-btn neutral" type="button" data-app-repair-link="' + safeText(form.applicationId) + '">' + formText("Baiki Pautan Customer","Repair Customer Link") + '</button>' : "";
         const archive = status !== "archived"
-          ? '<button class="row-btn neutral" type="button" data-app-archive="' + safeText(form.applicationId) + '">' + formText("Arkib","Archive") + '</button>'
+          ? '<button class="row-btn neutral" type="button" data-app-archive="' + safeText(form.applicationId) + '">' + formText("Padam","Delete") + '</button>'
           : '<button class="row-btn neutral" type="button" data-app-restore="' + safeText(form.applicationId) + '">' + formText("Pulihkan","Restore") + '</button>';
-        return '<div class="pack-dashboard-form"><div><b>' + safeText(form.formType) + '</b><small>' + safeText(form.referenceNo) + '</small><span class="pill st-' + safeText(status) + '">' + safeText(statusText) + '</span></div><div class="row-actions">' + pdf + edit + archive + '<button class="row-btn neutral" type="button" data-app-docs="' + safeText(form.applicationId) + '">' + formText("Dokumen","Documents") + '</button></div></div>';
+        return '<div class="pack-dashboard-form"><div><b>' + safeText(form.formType) + '</b><small>' + safeText(form.referenceNo) + '</small><span class="pill st-' + safeText(status) + '">' + safeText(statusText) + '</span></div><div class="row-actions">' + pdf + edit + repairLink + archive + '<button class="row-btn neutral" type="button" data-app-docs="' + safeText(form.applicationId) + '">' + formText("Dokumen","Documents") + '</button></div></div>';
       }).join("");
       return '<article class="app-row pack-dashboard-row"><div class="app-row-head"><b class="app-ref">PI + PL + GPA</b><span class="app-type">APPLICATION PACK</span><span class="pill st-' + safeText(pack.status || "open") + '">' + formText("Pakej", "Pack") + '</span></div><div class="app-row-meta"><small class="app-email">' + safeText(pack.customerEmail || formText("Tiada e-mel pelanggan","No customer email")) + '</small><small class="app-date">' + safeText(new Date(pack.createdAt).toLocaleDateString(currentLanguage === "en" ? "en-MY" : "ms-MY")) + '</small></div><div class="pack-dashboard-forms">' + forms + '</div></article>';
     }).join("");
@@ -320,7 +322,7 @@
       const edit = !archived && ["draft","needs_correction","submitted","under_review","approved_by_agent","email_queued","email_sent","delivery_failed","hq_acknowledged","hq_reference_received"].includes(status)
         ? '<button class="row-btn neutral" type="button" data-app-edit="' + safeText(row.id) + '" data-app-status="' + safeText(status) + '">' + formText("Edit / Pembetulan","Edit / Correction") + '</button>' : "";
       const archive = !archived
-        ? '<button class="row-btn neutral" type="button" data-app-archive="' + safeText(row.id) + '">' + formText("Padam (Arkib)","Delete (Archive)") + '</button>'
+        ? '<button class="row-btn neutral" type="button" data-app-archive="' + safeText(row.id) + '">' + formText("Padam","Delete") + '</button>'
         : '<button class="row-btn neutral" type="button" data-app-restore="' + safeText(row.id) + '">' + formText("Pulihkan","Restore") + '</button>';
       return '<article class="app-row">' +
         '<div class="app-row-head">' +
@@ -343,6 +345,7 @@
       const editButton = event.target.closest("[data-app-edit]");
       const archiveButton = event.target.closest("[data-app-archive]");
       const restoreButton = event.target.closest("[data-app-restore]");
+      const repairLinkButton = event.target.closest("[data-app-repair-link]");
       if (docsButton) {
         const row = docsButton.closest(".app-row");
         let panel = row.querySelector(".staff-documents");
@@ -385,14 +388,23 @@
         } catch (error) { notify(error.message); }
         finally { editButton.disabled = false; }
       } else if (archiveButton) {
-        if (!window.confirm(formText("Arkibkan permohonan ini? Rekod dan PDF akan disimpan dan boleh dipulihkan; data tidak dipadam kekal.", "Archive this application? Its records and PDFs will be retained and can be restored; no data will be permanently deleted."))) return;
+        if (!window.confirm(formText("Padam rekod permohonan ini? Rekod dan PDF akan disimpan dan boleh dipulihkan; data tidak dipadam kekal.", "Delete this application from the active list? Its records and PDFs will be retained and can be restored; no data will be permanently deleted."))) return;
         archiveButton.disabled = true;
         try {
           await customerPortalRequest({ action: "archive_application", applicationId: archiveButton.dataset.appArchive, reason: "Archived from staff portal" }, session.access_token);
-          notify(formText("Permohonan dipindahkan ke arkib. Rekod asal dikekalkan.", "Application archived. Original records are retained."));
+          notify(formText("Permohonan dipadam daripada senarai aktif. Rekod asal dikekalkan.", "Application moved out of the active list. Original records are retained."));
           await loadApplications(archived);
         } catch (error) { notify(error.message); }
         finally { archiveButton.disabled = false; }
+      } else if (repairLinkButton) {
+        if (!window.confirm(formText("Jana pautan Customer baharu? Pautan lama kekal tidak sah dan rekod tidak akan diubah.", "Generate a new customer link? The old link stays invalid and the application record will not be changed."))) return;
+        repairLinkButton.disabled = true;
+        try {
+          await customerPortalRequest({ action: "repair_customer_link", applicationId: repairLinkButton.dataset.appRepairLink }, session.access_token);
+          notify(formText("Pautan Customer baharu berjaya dijana. Pakej pelanggan telah dikemas kini.", "A new customer link was generated successfully. The customer pack has been updated."));
+          await loadApplications(archived);
+        } catch (error) { notify(error.message); }
+        finally { repairLinkButton.disabled = false; }
       } else if (restoreButton) {
         restoreButton.disabled = true;
         try {
