@@ -14,6 +14,7 @@ test.describe('Generali OneForm public portal', () => {
 
   test('switches between login and signup tabs', async ({ page }) => {
     await page.goto('/');
+    await expect(page.locator('#authView')).toBeVisible();
     const login = page.getByRole('tab', { name: 'Log masuk' });
     const signup = page.getByRole('tab', { name: 'Daftar' });
     await expect(login).toHaveAttribute('aria-selected', 'true');
@@ -203,4 +204,18 @@ test('customer refresh keeps staff login hidden while the customer pack reloads'
   await expect(page.locator('#packCards')).toBeVisible();
   await expect(page.locator('.pack-form-card')).toHaveCount(3);
   expect(requests).toBe(2);
+});
+
+test('loads the pinned Supabase client from the same origin', async ({ page }) => {
+  const externalSdkRequests = [];
+  page.on('request', (request) => {
+    if (request.url().includes('cdn.jsdelivr.net/npm/@supabase/supabase-js')) {
+      externalSdkRequests.push(request.url());
+    }
+  });
+
+  await page.goto('/');
+  await expect(page.locator('#authView')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => typeof window.supabase?.createClient)).toBe('function');
+  expect(externalSdkRequests).toEqual([]);
 });
