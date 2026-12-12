@@ -114,12 +114,16 @@ void main(){
     let current = opts.defaultActive || 0;
     const s = makeState();
     const reduceQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-    s.reduce = !!(reduceQuery && reduceQuery.matches);
+    const compactViewport = window.matchMedia ? window.matchMedia('(max-width: 900px)').matches : window.innerWidth <= 900;
+    const coreCount = Number(navigator.hardwareConcurrency || 0);
+    const deviceMemory = Number(navigator.deviceMemory || 0);
+    const lowPowerDevice = compactViewport || (coreCount > 0 && coreCount <= 4) || (deviceMemory > 0 && deviceMemory <= 4);
+    s.reduce = !!(reduceQuery && reduceQuery.matches) || lowPowerDevice;
 
     const nav = document.createElement('nav');
     nav.className = 'nimbus-nav';
     nav.dataset.tone = tone; nav.dataset.gl = 'on';
-    nav.dataset.refract = supportsRefraction() ? 'on' : 'off';
+    nav.dataset.refract = !s.reduce && supportsRefraction() ? 'on' : 'off';
     nav.setAttribute('aria-label', opts.ariaLabel || 'Main');
     nav.innerHTML =
       '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="nimbus-refract" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">' +
@@ -336,7 +340,7 @@ void main(){
     nav.addEventListener('pointerdown', (e) => { const p = local(e.clientX, e.clientY); ripple(p.x, p.y, 0.8); });
 
     /* ---- lifecycle ---- */
-    s.glc = initGL(canvas);
+    s.glc = s.reduce ? null : initGL(canvas);
     if (!s.glc) nav.dataset.gl = 'off';
     const onLost = (e) => { e.preventDefault(); s.glc = null; nav.dataset.gl = 'off'; };
     canvas.addEventListener('webglcontextlost', onLost);
@@ -344,7 +348,7 @@ void main(){
     if (io) io.observe(nav);
     const onVis = () => { s.visible = document.visibilityState === 'visible'; if (s.visible) loop(); };
     document.addEventListener('visibilitychange', onVis);
-    const onMotion = (e) => { s.reduce = e.matches; loop(); };
+    const onMotion = (e) => { s.reduce = e.matches || lowPowerDevice; loop(); };
     if (reduceQuery && reduceQuery.addEventListener) reduceQuery.addEventListener('change', onMotion);
     let lastW = -1;
     const ro = new ResizeObserver(() => { if (nav.offsetWidth !== lastW) { lastW = nav.offsetWidth; s.ready = false; measure(); } });

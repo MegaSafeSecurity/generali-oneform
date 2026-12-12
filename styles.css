@@ -369,3 +369,8 @@ body[data-mode="app"] #tabArchived{min-height:42px;margin-top:10px}
 
 /* Let responsive picture wrappers preserve the original logo layout. */
 .logo-picture{display:contents}
+
+
+/* Low-power devices use a static glass surface and CSS-only active pill. */
+.nimbus-nav[data-gl="off"] .nimbus-glass{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(255,255,255,.84)}
+.nimbus-nav[data-tone="dark"][data-gl="off"] .nimbus-glass{background:rgba(10,18,40,.88)}

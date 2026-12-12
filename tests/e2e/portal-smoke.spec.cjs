@@ -318,3 +318,43 @@ test('uses the lossless WebP brand logo while retaining the PNG fallback', async
   expect(image.naturalWidth).toBeGreaterThan(0);
   expect(fallbackRequests).toEqual([]);
 });
+
+
+test('uses the CSS-only liquid navigation fallback on low-power devices', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'hardwareConcurrency', { configurable: true, get: () => 2 });
+    Object.defineProperty(navigator, 'deviceMemory', { configurable: true, get: () => 2 });
+    window.__webglRequested = false;
+    const originalGetContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      if (type === 'webgl' || type === 'webgl2') window.__webglRequested = true;
+      return originalGetContext.apply(this, [type, ...args]);
+    };
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const result = await page.evaluate(() => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const nav = window.LiquidNav.mount(host, {
+      items: [
+        { label: 'Home', icon: window.LiquidNav.ICONS.home },
+        { label: 'Forms', icon: window.LiquidNav.ICONS.plane }
+      ]
+    });
+    nav.setActive(1);
+    return {
+      gl: nav.el.dataset.gl,
+      refract: nav.el.dataset.refract,
+      current: nav.current,
+      fallbackDisplay: getComputedStyle(nav.el.querySelector('.nimbus-drop')).display,
+      buttonCount: nav.el.querySelectorAll('button').length
+    };
+  });
+  expect(result.gl).toBe('off');
+  expect(result.refract).toBe('off');
+  expect(result.current).toBe(1);
+  expect(result.fallbackDisplay).toBe('block');
+  expect(result.buttonCount).toBe(2);
+  expect(await page.evaluate(() => window.__webglRequested)).toBe(false);
+});
