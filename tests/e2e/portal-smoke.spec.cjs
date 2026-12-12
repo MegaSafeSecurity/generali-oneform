@@ -163,3 +163,44 @@ test('guest-link failures stay on the customer screen and never show staff login
   await expect(page.locator('#customerAccessError')).toBeVisible();
   await expect(page.locator('#authEmail')).toBeHidden();
 });
+
+
+test('customer refresh keeps staff login hidden while the customer pack reloads', async ({ page }) => {
+  let requests = 0;
+  await page.route('**/functions/v1/customer-portal', async (route) => {
+    const payload = route.request().postDataJSON();
+    if (payload.action !== 'load_pack') {
+      await route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'UNEXPECTED_TEST_ACTION' }) });
+      return;
+    }
+    requests += 1;
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ok: true, packId: '00000000-0000-4000-8000-000000000001',
+        customerEmail: 'customer@example.test', status: 'open',
+        expiresAt: '2026-12-18T00:00:00.000Z',
+        forms: [
+          { applicationId: '00000000-0000-4000-8000-000000000011', referenceNo: 'GO-PI00000001', formType: 'PI', status: 'draft', progressCount: 0, token: 'a'.repeat(64), editable: true },
+          { applicationId: '00000000-0000-4000-8000-000000000012', referenceNo: 'GO-PL00000001', formType: 'PL', status: 'draft', progressCount: 0, token: 'b'.repeat(64), editable: true },
+          { applicationId: '00000000-0000-4000-8000-000000000013', referenceNo: 'GO-GPA000001', formType: 'GPA', status: 'draft', progressCount: 0, token: 'c'.repeat(64), editable: true }
+        ]
+      })
+    });
+  });
+
+  await page.goto('/?l=abcdefghijklmnop');
+  await expect(page.locator('#bootView')).toBeVisible();
+  await expect(page.locator('#authView')).toBeHidden();
+  await expect(page.locator('#packCards')).toBeVisible();
+  await expect(page.locator('.pack-form-card')).toHaveCount(3);
+
+  await page.reload();
+  await expect(page.locator('#bootView')).toBeVisible();
+  await expect(page.locator('#authView')).toBeHidden();
+  await expect(page.locator('#packCards')).toBeVisible();
+  await expect(page.locator('.pack-form-card')).toHaveCount(3);
+  expect(requests).toBe(2);
+});
