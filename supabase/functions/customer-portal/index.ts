@@ -526,15 +526,70 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!application.archived_at) return json(409, { ok: false, code: "APPLICATION_NOT_ARCHIVED" });
+
+    // Restoring a pack member must also issue a fresh child capability.
+    // Archiving intentionally revokes the old link; never silently reactivate it.
+    const { data: packItem, error: packItemError } = await admin.from("application_pack_items")
+      .select("pack_id,link_version").eq("application_id", application.id).maybeSingle();
+    if (packItemError) return json(500, { ok: false, code: "APPLICATION_PACK_MEMBERSHIP_FAILED" });
+
+    let nextLinkVersion: number | null = null;
+    let newChildTokenHash: string | null = null;
+    let parentExpiresAt: string | null = null;
+    if (packItem) {
+      const { data: parentLink, error: parentLinkError } = await admin.from("guest_pack_links")
+        .select("expires_at").eq("pack_id", packItem.pack_id).is("revoked_at", null)
+        .gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false })
+        .limit(1).maybeSingle();
+      if (parentLinkError) return json(500, { ok: false, code: "PACK_LINK_LOOKUP_FAILED" });
+      if (!parentLink) return json(409, { ok: false, code: "PACK_LINK_UNAVAILABLE" });
+
+      nextLinkVersion = Number(packItem.link_version || 1) + 1;
+      parentExpiresAt = parentLink.expires_at;
+      const childToken = await hmacHex(
+        service, "pack-child:" + packItem.pack_id + ":" + application.id + ":" + nextLinkVersion,
+      );
+      newChildTokenHash = await sha256(childToken);
+
+      const { data: existingChildLink, error: existingChildLinkError } = await admin.from("guest_links")
+        .select("id,revoked_at,expires_at").eq("application_id", application.id)
+        .eq("token_hash", newChildTokenHash).maybeSingle();
+      if (existingChildLinkError) return json(500, { ok: false, code: "RESTORE_LINK_LOOKUP_FAILED" });
+      if (!existingChildLink || existingChildLink.revoked_at || new Date(existingChildLink.expires_at).getTime() <= Date.now()) {
+        const { error: childLinkError } = await admin.from("guest_links").insert({
+          application_id: application.id, token_hash: newChildTokenHash,
+          expires_at: parentExpiresAt, max_uses: 5, use_count: 0,
+        });
+        if (childLinkError) return json(500, { ok: false, code: "RESTORE_LINK_CREATE_FAILED" });
+      }
+      const { error: versionError } = await admin.from("application_pack_items")
+        .update({ link_version: nextLinkVersion }).eq("application_id", application.id)
+        .eq("link_version", Number(packItem.link_version || 1));
+      if (versionError) {
+        await admin.from("guest_links").update({ revoked_at: new Date().toISOString() })
+          .eq("application_id", application.id).eq("token_hash", newChildTokenHash);
+        return json(409, { ok: false, code: "APPLICATION_PACK_LINK_ROTATION_FAILED" });
+      }
+    }
+
     const { error: restoreError } = await admin.from("applications").update({
       archived_at: null, archived_by: null, archive_reason: null, updated_at: new Date().toISOString(),
-    }).eq("id", application.id);
-    if (restoreError) return json(500, { ok: false, code: "APPLICATION_RESTORE_FAILED" });
+    }).eq("id", application.id).not("archived_at", "is", null);
+    if (restoreError) {
+      if (packItem && nextLinkVersion !== null && newChildTokenHash) {
+        await admin.from("application_pack_items").update({ link_version: nextLinkVersion - 1 })
+          .eq("application_id", application.id).eq("link_version", nextLinkVersion);
+        await admin.from("guest_links").update({ revoked_at: new Date().toISOString() })
+          .eq("application_id", application.id).eq("token_hash", newChildTokenHash);
+      }
+      return json(500, { ok: false, code: "APPLICATION_RESTORE_FAILED" });
+    }
     await admin.from("application_events").insert({
       application_id: application.id, actor_id: staff.id, actor_type: staff.role,
-      event_type: "application_restored", metadata: {},
+      event_type: "application_restored",
+      metadata: packItem ? { customer_link_reissued: true, link_version: nextLinkVersion } : {},
     });
-    return json(200, { ok: true, archived: false });
+    return json(200, { ok: true, archived: false, customerLinkReissued: Boolean(packItem) });
   }
 
   // Create PI + PL + GPA together; the database RPC commits all six related records atomically.
