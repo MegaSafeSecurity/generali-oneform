@@ -83,3 +83,15 @@ The UI UX Pro Max design system remains the primary design guide. 21st.dev and F
 - Supabase advisor recheck: no active performance warnings; 15 unused-index notices remain informational. They were not dropped automatically because the database workload is still developing. All 13 public tables retain RLS, and the customer documents bucket remains private.
 - The Supabase Auth leaked-password-protection warning remains a known plan-level limitation; no auth setting was changed.
 
+
+
+## Frontend asset optimization — 12 December 2026
+
+- Converted both official Generali logo PNG variants to lossless WebP; original PNGs remain as compatibility fallbacks.
+- 1x logo: 100 KB → 53 KB (about 47% smaller).
+- 2x retina logo: 658 KB → 394 KB (about 40% smaller).
+- Updated the header and in-app logo placements to prefer WebP. Non-visible form/review/completion logos are lazy-loaded.
+- Added a Playwright check that WebP-capable browsers use the WebP asset and do not download the PNG fallback.
+- No new runtime dependency was added; the image conversion CLI was used only as a temporary development tool.
+- Full local test run for this change: 42 Playwright checks across desktop Chromium and mobile Chromium, plus the application test suite and npm audit.
+
