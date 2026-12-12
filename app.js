@@ -260,6 +260,38 @@
     } finally { if (button) button.disabled = false; }
   };
 
+  const APPLICATION_STATUS_LABELS = {
+    draft: ["Draf", "Draft"],
+    submitted: ["Dihantar", "Submitted"],
+    under_review: ["Dalam semakan", "Under review"],
+    needs_correction: ["Pembetulan diperlukan", "Correction required"],
+    approved_by_agent: ["Diluluskan ejen", "Agent approved"],
+    email_queued: ["E-mel dalam giliran", "Email queued"],
+    email_sent: ["E-mel dihantar", "Email sent"],
+    delivery_failed: ["Penghantaran gagal", "Delivery failed"],
+    hq_acknowledged: ["Diterima HQ", "Acknowledged by HQ"],
+    hq_reference_received: ["Rujukan HQ diterima", "HQ reference received"],
+    closed: ["Ditutup", "Closed"],
+    archived: ["Dipadam", "Deleted"],
+  };
+  const applicationStatusText = (status) => {
+    const labels = APPLICATION_STATUS_LABELS[status];
+    return labels ? formText(labels[0], labels[1]) : status.replaceAll("_", " ");
+  };
+  const PDF_READY_STATUSES = new Set([
+    "submitted", "under_review", "needs_correction", "approved_by_agent", "email_queued",
+    "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received", "closed",
+  ]);
+  const EDITABLE_STATUSES = new Set([
+    "draft", "needs_correction", "submitted", "under_review", "approved_by_agent", "email_queued",
+    "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received",
+  ]);
+  const REPAIR_LINK_BLOCKED_STATUSES = new Set([
+    "submitted", "under_review", "approved_by_agent", "email_queued", "email_sent",
+    "delivery_failed", "hq_acknowledged", "hq_reference_received", "closed",
+  ]);
+  const RETRYABLE_STATUSES = new Set(["delivery_failed", "email_queued"]);
+
   const loadApplications = async (archived = false) => {
     const archiveFilter = archived ? "not.is.null" : "is.null";
     let rows = await api("/rest/v1/applications?select=id,reference_no,insurance_type,status,customer_email,created_at,archived_at&archived_at=" + archiveFilter + "&order=created_at.desc&limit=100");
@@ -281,20 +313,12 @@
     const packMarkup = packs.map((pack) => {
       const forms = (pack.forms || []).map((form) => {
         const status = String(form.status || "draft");
-        const statusLabels = {
-          draft: formText("Draf", "Draft"), submitted: formText("Dihantar", "Submitted"),
-          under_review: formText("Dalam semakan", "Under review"), needs_correction: formText("Pembetulan diperlukan", "Correction required"),
-          approved_by_agent: formText("Diluluskan ejen", "Agent approved"), email_queued: formText("E-mel dalam giliran", "Email queued"),
-          email_sent: formText("E-mel dihantar", "Email sent"), delivery_failed: formText("Penghantaran gagal", "Delivery failed"),
-          hq_acknowledged: formText("Diterima HQ", "Acknowledged by HQ"), hq_reference_received: formText("Rujukan HQ diterima", "HQ reference received"),
-          closed: formText("Ditutup", "Closed"), archived: formText("Dipadam", "Deleted"),
-        };
-        const statusText = statusLabels[status] || status.replaceAll("_", " ");
-        const pdf = !archived && ["submitted","under_review","needs_correction","approved_by_agent","email_queued","email_sent","delivery_failed","hq_acknowledged","hq_reference_received","closed"].includes(status)
+        const statusText = applicationStatusText(status);
+        const pdf = !archived && PDF_READY_STATUSES.has(status)
           ? '<button class="row-pdf" type="button" data-app-pdf="' + safeText(form.applicationId) + '">PDF</button>' : "";
-        const edit = !archived && ["draft","needs_correction","submitted","under_review","approved_by_agent","email_queued","email_sent","delivery_failed","hq_acknowledged","hq_reference_received"].includes(status)
+        const edit = !archived && EDITABLE_STATUSES.has(status)
           ? '<button class="row-btn neutral" type="button" data-app-edit="' + safeText(form.applicationId) + '" data-app-status="' + safeText(status) + '">' + formText("Edit / Pembetulan","Edit / Correction") + '</button>' : "";
-        const repairLink = !archived && status !== "archived" && !form.customerLinkAvailable && !["submitted","under_review","approved_by_agent","email_queued","email_sent","delivery_failed","hq_acknowledged","hq_reference_received","closed"].includes(status)
+        const repairLink = !archived && status !== "archived" && !form.customerLinkAvailable && !REPAIR_LINK_BLOCKED_STATUSES.has(status)
           ? '<button class="row-btn neutral" type="button" data-app-repair-link="' + safeText(form.applicationId) + '">' + formText("Baiki Pautan Customer","Repair Customer Link") + '</button>' : "";
         const archive = status !== "archived"
           ? '<button class="row-btn neutral" type="button" data-app-archive="' + safeText(form.applicationId) + '">' + formText("Padam","Delete") + '</button>'
@@ -305,17 +329,9 @@
     }).join("");
     host.innerHTML = packMarkup + rows.map((row) => {
       const status = String(row.status || "draft");
-      const statusLabels = {
-        draft: formText("Draf", "Draft"), submitted: formText("Dihantar", "Submitted"),
-        under_review: formText("Dalam semakan", "Under review"), needs_correction: formText("Pembetulan diperlukan", "Correction required"),
-        approved_by_agent: formText("Diluluskan ejen", "Agent approved"), email_queued: formText("E-mel dalam giliran", "Email queued"),
-        email_sent: formText("E-mel dihantar", "Email sent"), delivery_failed: formText("Penghantaran gagal", "Delivery failed"),
-        hq_acknowledged: formText("Diterima HQ", "Acknowledged by HQ"), hq_reference_received: formText("Rujukan HQ diterima", "HQ reference received"),
-        closed: formText("Ditutup", "Closed"),
-      };
-      const statusText = statusLabels[status] || status.replaceAll("_", " ");
+      const statusText = applicationStatusText(status);
       const ref = row.reference_no || String(row.id).slice(0,8).toUpperCase();
-      const retry = !archived && ["delivery_failed","email_queued"].includes(status)
+      const retry = !archived && RETRYABLE_STATUSES.has(status)
         ? '<button class="row-btn neutral" type="button" data-app-retry="' + safeText(row.id) + '">' + formText("Cuba e-mel","Retry email") + '</button>' : "";
       const pdf = !archived && ["submitted","under_review","needs_correction","approved_by_agent","email_queued","email_sent","delivery_failed","hq_acknowledged","hq_reference_received","closed"].includes(status)
         ? '<button class="row-pdf" type="button" data-app-pdf="' + safeText(row.id) + '">PDF</button>' : "";
