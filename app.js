@@ -287,7 +287,7 @@
           approved_by_agent: formText("Diluluskan ejen", "Agent approved"), email_queued: formText("E-mel dalam giliran", "Email queued"),
           email_sent: formText("E-mel dihantar", "Email sent"), delivery_failed: formText("Penghantaran gagal", "Delivery failed"),
           hq_acknowledged: formText("Diterima HQ", "Acknowledged by HQ"), hq_reference_received: formText("Rujukan HQ diterima", "HQ reference received"),
-          closed: formText("Ditutup", "Closed"), archived: formText("Diarkibkan", "Archived"),
+          closed: formText("Ditutup", "Closed"), archived: formText("Dipadam", "Deleted"),
         };
         const statusText = statusLabels[status] || status.replaceAll("_", " ");
         const pdf = !archived && ["submitted","under_review","needs_correction","approved_by_agent","email_queued","email_sent","delivery_failed","hq_acknowledged","hq_reference_received","closed"].includes(status)
@@ -536,9 +536,9 @@
         LINK_INVALID_OR_EXPIRED: "Pautan pelanggan tidak sah atau telah tamat tempoh.",
         LINK_ALREADY_USED: "Pautan ini telah digunakan. Hubungi ejen jika perlu pembetulan.",
         APPLICATION_LOCKED: "Permohonan ini telah dihantar dan tidak boleh diubah.",
-        APPLICATION_ARCHIVED: currentLanguage === "en" ? "This application is archived. Ask HQ or your agent to restore it." : "Permohonan ini berada dalam arkib. Hubungi HQ atau ejen untuk memulihkannya.",
+        APPLICATION_ARCHIVED: currentLanguage === "en" ? "This application was removed from the active list. Ask HQ or your agent to restore it." : "Permohonan ini telah dipadam daripada senarai aktif. Hubungi HQ atau ejen untuk memulihkannya.",
         APPLICATION_NOT_READY_FOR_CORRECTION: currentLanguage === "en" ? "This application cannot be reopened for correction while email delivery is pending or it is closed." : "Permohonan belum boleh dibuka untuk pembetulan kerana e-mel masih diproses atau permohonan telah ditutup.",
-        APPLICATION_NOT_ARCHIVED: currentLanguage === "en" ? "This application is not archived." : "Permohonan ini bukan dalam arkib.",
+        APPLICATION_NOT_ARCHIVED: currentLanguage === "en" ? "This application is not archived." : "Rekod ini bukan rekod yang dipadam.",
         STAFF_EDIT_NOT_ALLOWED: currentLanguage === "en" ? "This application cannot be edited directly in its current status. Use the customer correction link instead." : "Permohonan ini tidak boleh disunting terus dalam status semasa. Gunakan pautan pembetulan pelanggan.",
         STAFF_EDIT_SAVE_FAILED: currentLanguage === "en" ? "The changes could not be saved. Refresh and try again." : "Perubahan tidak dapat disimpan. Muat semula dan cuba lagi.",
         STAFF_EDIT_CONFLICT: currentLanguage === "en" ? "This application was changed by another user. Reload it before editing again." : "Permohonan ini telah diubah oleh pengguna lain. Muat semula sebelum menyunting semula.",
@@ -1591,7 +1591,7 @@
   });
   $("tabArchived")?.addEventListener("click", async () => {
     activeDashboardTab = "archive";
-    $("listTitle").textContent = formText("Arkib Permohonan", "Archived Applications");
+    $("listTitle").textContent = formText("Rekod Dipadam", "Deleted Records");
     try { await loadApplications(true); } catch (e) { notify(e.message); }
   });
 
