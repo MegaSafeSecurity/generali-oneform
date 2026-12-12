@@ -156,7 +156,7 @@
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
   })[c]);
   const showOnly = (id) => {
-    ["authView","pendingView","dashView","custHomeView","formView","reviewView","doneView"]
+    ["bootView","authView","pendingView","dashView","custHomeView","formView","reviewView","doneView"]
       .forEach((key) => $(key)?.classList.toggle("hidden", key !== id));
     document.body.dataset.mode = id === "authView" ? "auth" : (id === "pendingView" ? "pending" : "app");
     window.scrollTo({ top: 0, behavior: "smooth" });
