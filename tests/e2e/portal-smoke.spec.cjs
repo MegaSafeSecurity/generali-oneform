@@ -204,3 +204,16 @@ test('customer refresh keeps staff login hidden while the customer pack reloads'
   await expect(page.locator('.pack-form-card')).toHaveCount(3);
   expect(requests).toBe(2);
 });
+
+test('loads the pinned Supabase client from the same origin', async ({ page }) => {
+  const externalSdkRequests = [];
+  page.on('request', (request) => {
+    if (request.url().includes('cdn.jsdelivr.net/npm/@supabase/supabase-js')) {
+      externalSdkRequests.push(request.url());
+    }
+  });
+
+  await page.goto('/');
+  await expect.poll(() => page.evaluate(() => typeof window.supabase?.createClient)).toBe('function');
+  expect(externalSdkRequests).toEqual([]);
+});
