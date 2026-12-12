@@ -1,5 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
+// Playwright creates isolated storage for each test; do not shadow the Supabase UMD global before its script loads.
+
 test.describe('Generali OneForm public portal', () => {
   test('renders branded sign-in and accessible controls', async ({ page }) => {
     await page.goto('/');
