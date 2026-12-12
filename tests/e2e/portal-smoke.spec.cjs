@@ -273,8 +273,8 @@ test('Biz PA insured person editor preserves rows when adding and removing peopl
 
   const people = page.locator('.insured-person-card');
   await expect(people).toHaveCount(2);
-  await expect(people.nth(0)).toContainText('ALI BIN ABU');
-  await expect(people.nth(1)).toContainText('SITI BINTI ALI');
+  await expect(people.nth(0).locator('input').first()).toHaveValue('ALI BIN ABU');
+  await expect(people.nth(1).locator('input').first()).toHaveValue('SITI BINTI ALI');
 
   await page.locator('.insured-person-add').click();
   await expect(people).toHaveCount(3);
