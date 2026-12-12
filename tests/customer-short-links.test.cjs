@@ -13,3 +13,20 @@ if (!edge.includes('linkQuery.eq("short_code_hash", tokenHash)')) throw new Erro
 if (!edge.includes('linkQuery.eq("token_hash", tokenHash)')) throw new Error("Legacy token compatibility was removed");
 if (!migration.includes("short_code_hash text") || !migration.includes("unique index")) throw new Error("Database migration is incomplete");
 console.log("PASS: branded Generali OneForm URLs, short-code-only generation, fail-closed behavior, hashed storage and legacy token compatibility.");
+
+
+const repairStart = edge.indexOf('if (action === "repair_customer_link")');
+const repairEnd = edge.indexOf('if (action === "archive_application")', repairStart);
+const repairBlock = edge.slice(repairStart, repairEnd);
+const correctionStart = edge.indexOf('if (action === "create_correction_link")');
+const correctionEnd = edge.indexOf('if (action === "archive_application")', correctionStart);
+const correctionBlock = edge.slice(correctionStart, correctionEnd);
+const restoreStart = edge.indexOf('// Restoring a pack member');
+const restoreEnd = edge.indexOf('// Create PI + PL + GPA together', restoreStart);
+const restoreBlock = edge.slice(restoreStart, restoreEnd);
+for (const [name, block] of [["repair", repairBlock], ["correction", correctionBlock], ["restore", restoreBlock]]) {
+  if (!block.includes(".upsert(") || !block.includes('onConflict: "token_hash"')) {
+    throw new Error(name + " customer-link rotation does not safely reuse a previously revoked deterministic token hash");
+  }
+}
+console.log("PASS: deterministic customer-link retries reuse the unique token-hash row safely across repair, correction and restore.");
