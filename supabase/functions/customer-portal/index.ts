@@ -221,6 +221,12 @@ Deno.serve(async (req: Request) => {
         .in("id", applicationIds)
       : { data: [], error: null };
     if (applicationsError) return json(500, { ok: false, code: "APPLICATION_PACK_APPLICATIONS_FAILED" });
+    const { data: activeChildLinks, error: childLinksError } = applicationIds.length
+      ? await admin.from("guest_links").select("application_id")
+        .in("application_id", applicationIds).is("revoked_at", null).gt("expires_at", new Date().toISOString())
+      : { data: [], error: null };
+    if (childLinksError) return json(500, { ok: false, code: "APPLICATION_PACK_LINK_STATUS_FAILED" });
+    const activeChildIds = new Set((activeChildLinks || []).map((link) => link.application_id));
     const appById = new Map((applications || []).map((application) => [application.id, application]));
     const formsByPack = new Map();
     for (const item of items || []) {
@@ -234,6 +240,7 @@ Deno.serve(async (req: Request) => {
         status: application.archived_at ? "archived" : application.status,
         createdAt: application.created_at,
         updatedAt: application.updated_at,
+        customerLinkAvailable: activeChildIds.has(application.id),
       });
     }
     return json(200, {
@@ -285,7 +292,7 @@ Deno.serve(async (req: Request) => {
   }
 
   // Staff correction links and reversible application archiving.
-  if (["staff_load", "staff_save", "staff_upload", "create_correction_link", "archive_application", "restore_application"].includes(action)) {
+  if (["staff_load", "staff_save", "staff_upload", "create_correction_link", "archive_application", "restore_application", "repair_customer_link"].includes(action)) {
     const authorization = req.headers.get("Authorization") || "";
     if (!authorization.startsWith("Bearer ")) return json(401, { ok: false, code: "AUTH_REQUIRED" });
     const authClient = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -500,6 +507,65 @@ Deno.serve(async (req: Request) => {
         metadata: { expires_at: expiresAt, previous_status: application.status, email_status: emailStatus },
       });
       return json(201, { ok: true, token: rawToken, shortCode, packAware: Boolean(shortCode), referenceNo: application.reference_no, expiresAt, emailStatus });
+    }
+
+    if (action === "repair_customer_link") {
+      if (application.archived_at) return json(409, { ok: false, code: "APPLICATION_ARCHIVED" });
+      if (!["PI", "PL", "GPA"].includes(String(application.insurance_type))) return json(409, { ok: false, code: "PACK_FORM_NOT_SUPPORTED" });
+      if (["submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received", "closed"].includes(String(application.status))) {
+        return json(409, { ok: false, code: "APPLICATION_ALREADY_SUBMITTED" });
+      }
+      const { data: packItem, error: packItemError } = await admin.from("application_pack_items")
+        .select("pack_id,link_version").eq("application_id", application.id).maybeSingle();
+      if (packItemError) return json(500, { ok: false, code: "APPLICATION_PACK_MEMBERSHIP_FAILED" });
+      if (!packItem) return json(409, { ok: false, code: "APPLICATION_NOT_IN_PACK" });
+
+      const now = new Date().toISOString();
+      const { data: parentLink, error: parentLinkError } = await admin.from("guest_pack_links")
+        .select("expires_at").eq("pack_id", packItem.pack_id).is("revoked_at", null)
+        .gt("expires_at", now).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (parentLinkError) return json(500, { ok: false, code: "PACK_LINK_LOOKUP_FAILED" });
+      if (!parentLink) return json(409, { ok: false, code: "PACK_LINK_UNAVAILABLE" });
+
+      const { data: activeLink, error: activeLinkError } = await admin.from("guest_links")
+        .select("id").eq("application_id", application.id).is("revoked_at", null)
+        .gt("expires_at", now).limit(1).maybeSingle();
+      if (activeLinkError) return json(500, { ok: false, code: "CUSTOMER_LINK_LOOKUP_FAILED" });
+      if (activeLink) return json(409, { ok: false, code: "CUSTOMER_LINK_ALREADY_ACTIVE" });
+
+      const currentVersion = Number(packItem.link_version || 1);
+      const nextVersion = currentVersion + 1;
+      const childToken = await hmacHex(service, "pack-child:" + packItem.pack_id + ":" + application.id + ":" + nextVersion);
+      const tokenHash = await sha256(childToken);
+      const { error: insertError } = await admin.from("guest_links").insert({
+        application_id: application.id, token_hash: tokenHash,
+        expires_at: parentLink.expires_at, max_uses: 5, use_count: 0,
+      });
+      if (insertError) {
+        console.error("customer link repair insert failed", insertError.code);
+        return json(500, { ok: false, code: "CUSTOMER_LINK_REPAIR_FAILED" });
+      }
+      const { error: versionError } = await admin.from("application_pack_items")
+        .update({ link_version: nextVersion }).eq("application_id", application.id)
+        .eq("link_version", currentVersion);
+      if (versionError) {
+        await admin.from("guest_links").update({ revoked_at: new Date().toISOString() })
+          .eq("application_id", application.id).eq("token_hash", tokenHash);
+        return json(409, { ok: false, code: "CUSTOMER_LINK_VERSION_CONFLICT" });
+      }
+      const { error: eventError } = await admin.from("application_events").insert({
+        application_id: application.id, actor_id: staff.id, actor_type: staff.role,
+        event_type: "customer_link_repaired",
+        metadata: { link_version: nextVersion, previous_status: application.status },
+      });
+      if (eventError) {
+        await admin.from("application_pack_items").update({ link_version: currentVersion })
+          .eq("application_id", application.id).eq("link_version", nextVersion);
+        await admin.from("guest_links").update({ revoked_at: new Date().toISOString() })
+          .eq("application_id", application.id).eq("token_hash", tokenHash);
+        return json(500, { ok: false, code: "CUSTOMER_LINK_REPAIR_AUDIT_FAILED" });
+      }
+      return json(200, { ok: true, repaired: true, referenceNo: application.reference_no, expiresAt: parentLink.expires_at });
     }
 
     if (action === "archive_application") {
