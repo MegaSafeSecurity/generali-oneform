@@ -71,3 +71,15 @@
 ## Design implementation decision
 
 The UI UX Pro Max design system remains the primary design guide. 21st.dev and ForgeUI are primarily React/Tailwind/shadcn component sources, while this portal is intentionally Vanilla JS/CSS. Their layout and interaction patterns may inform future design work, but importing a React/Tailwind stack solely to use those components would add runtime/build complexity. CSS/HTML-only ideas from Uiverse can be adapted where they improve the current brand system without increasing dependencies.
+
+
+## Follow-up review — 12 December 2026
+
+- Corrected the Playwright Supabase UMD setup: tests no longer shadow the SDK's global before the pinned bundle loads. GitHub Actions checks, Deno type-check, CodeQL and dependency audit passed after merge.
+- Applied a Ponytail behavior-preserving extraction in `app.js`: the Biz PA insured-person editor now has its own `makeInsuredPersonsField` renderer, leaving `makeField` focused on the standard field path.
+- Added browser regression coverage for insured-person add/remove behavior and retained values on desktop/mobile.
+- Added a performance guard proving the 42 MB IS-Net ONNX model and 12 MB ONNX Runtime WASM are not requested during the initial login-page load. They remain on-demand for background removal.
+- Follow-up local verification: `npm test` passed; Playwright 40/40 passed across desktop Chromium and mobile Chromium; `npm audit --audit-level=high` reported zero vulnerabilities.
+- Supabase advisor recheck: no active performance warnings; 15 unused-index notices remain informational. They were not dropped automatically because the database workload is still developing. All 13 public tables retain RLS, and the customer documents bucket remains private.
+- The Supabase Auth leaked-password-protection warning remains a known plan-level limitation; no auth setting was changed.
+
