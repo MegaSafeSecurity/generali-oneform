@@ -114,3 +114,12 @@ The UI UX Pro Max design system remains the primary design guide. 21st.dev, Forg
 - Added a regression assertion to keep the shared rules from drifting between the pack and standalone views.
 - No status transitions, permissions or available actions were changed.
 
+
+
+## Low-power navigation and status-rule cleanup — 12 December 2026
+
+- The liquid navigation now detects compact viewports, low hardware-concurrency and low-memory devices. Those devices and users requesting reduced motion skip WebGL/refraction and use the CSS-only active pill.
+- The CSS fallback removes backdrop blur to reduce GPU compositing while preserving navigation controls. Capable desktop devices retain the full liquid effect.
+- HQ/Agent application-list status labels and action eligibility are centralized. Pack and standalone rows now share the same localized labels and status sets for PDF, Edit, Repair and Retry actions.
+- Final verification after these changes: 44 desktop/mobile Playwright checks, application tests, Deno type-check, npm audit and CodeQL passed. GitHub Pages deployment for the low-power navigation and WebP assets completed successfully.
+
