@@ -123,3 +123,15 @@ The UI UX Pro Max design system remains the primary design guide. 21st.dev, Forg
 - HQ/Agent application-list status labels and action eligibility are centralized. Pack and standalone rows now share the same localized labels and status sets for PDF, Edit, Repair and Retry actions.
 - Final verification after these changes: 44 desktop/mobile Playwright checks, application tests, Deno type-check, npm audit and CodeQL passed. GitHub Pages deployment for the low-power navigation and WebP assets completed successfully.
 
+
+
+## Follow-up verification — 14 December 2026
+
+- Main branch includes PDF renderer v30 (0621a97, merged from PR #72). The GPA insured-person text path now wraps long names within the existing cells; the GPA company address baseline was raised; PL declaration name/designation and month-year fields were widened. Original Generali templates remain the rendering source.
+- Production Supabase project is ACTIVE_HEALTHY. Edge Functions are ACTIVE: application-finalize v43, customer-portal v52, email-notify v4.
+- Local verification on main: npm test passed; npm run test:e2e -- --workers=1 passed 44/44 desktop/mobile Chromium checks; npm run test:smoke passed unauthenticated-access checks for customer links, HQ invitations, staff downloads, PDF finalizer and email sender; npm audit --audit-level=high reported zero vulnerabilities; git diff --check passed.
+- Current Supabase issue scan: all 13 public tables have RLS enabled; the private-application-files bucket is private and accepts PDF/PNG/JPEG uploads with a 20 MiB limit. No public table was found with RLS disabled.
+- Remaining Supabase notices: leaked-password protection is disabled (security warning); 15 indexes are marked unused (informational). No Auth setting or index was changed: Auth changes are outside this renderer task, and unused-index notices need real workload review before removal.
+- Local Deno CLI is not installed, so Edge Function type-check was not repeated locally in this pass. Do not interpret this as a failed type-check; rely on the repository CI result for that check.
+- The two customer-provided render29 PDFs were found in Downloads. The current local environment lacks a working PDF inspection/render dependency, so the new production v30 PDFs have not been visually verified against those customer-specific pages in this pass. Automated renderer/layout tests pass, but visual PDF confirmation remains an explicit release check.
+- No changes were made to Login, Google Authentication, device sessions, RLS policies, database schema, or customer records during this verification pass.
