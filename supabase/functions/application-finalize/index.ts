@@ -17,7 +17,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "30";
+const PDF_RENDER_VERSION = "31";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -487,7 +487,7 @@ const overlayOriginalForm = (
       drawField(p1,data,"occupation",45,359,510,8,1);
       drawField(p1,data,"telephone",45,319,510,8,1);
       drawField(p1,data,"insuranceFrom",128,297,100,8,1);
-      drawField(p1,data,"insuranceTo",268,297,100,8,1);
+      drawField(p1,data,"insuranceTo",208,297,55,8,1);
       drawField(p1,data,"postcode",450,396,90,8,1);
       markYesNo(p1,data,"gstRegistrant",186,221,251);
       drawField(p1,data,"gstRegistrationNo",215,222,120,7,1);
@@ -523,9 +523,9 @@ const overlayOriginalForm = (
       drawField(p2,data,"otherInsurance",275,115,270,7,2);
     }
     if (p3) {
-      drawField(p3,data,"indemnityOneAccident",250,777,260,8,1);
-      drawField(p3,data,"indemnityPolicyTerm",250,739,260,8,1);
-      drawField(p3,data,"projectTitleDetails",190,700,350,7,3);
+      drawField(p3,data,"indemnityOneAccident",45,757,500,8,1);
+      drawField(p3,data,"indemnityPolicyTerm",45,719,500,8,1);
+      drawField(p3,data,"projectTitleDetails",45,680,500,7,3);
       const declarationDate = String(data.proposalDate || "").trim();
       const isoDate = declarationDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
       const slashDate = declarationDate.match(/^(\d{1,2})[/. -](\d{1,2})[/. -](\d{4})$/);
