@@ -135,3 +135,15 @@ The UI UX Pro Max design system remains the primary design guide. 21st.dev, Forg
 - Local Deno CLI is not installed, so Edge Function type-check was not repeated locally in this pass. Do not interpret this as a failed type-check; rely on the repository CI result for that check.
 - The two customer-provided render29 PDFs were found in Downloads. The current local environment lacks a working PDF inspection/render dependency, so the new production v30 PDFs have not been visually verified against those customer-specific pages in this pass. Automated renderer/layout tests pass, but visual PDF confirmation remains an explicit release check.
 - No changes were made to Login, Google Authentication, device sessions, RLS policies, database schema, or customer records during this verification pass.
+
+
+## PL renderer v31 correction — 14 December 2026
+
+- Corrected the PL Period of Insurance end-date X position on page 1 so the date begins within the printed end-date rule instead of after it.
+- Repositioned PL page 3 answers for 10(a) “For any one accident”, 10(b) “For the above term of insurance” and 11 “Title and details of the project/contract” to the answer rules beneath each prompt.
+- Kept the official Generali PDF artwork, printed wording, boxes and lines unchanged. Only overlay coordinates and renderer version changed.
+- Bumped the renderer cache suffix to v31 in application-finalize and customer-portal, so the same existing application can regenerate current PDFs on download; customers do not need to submit a new application.
+- Generated a deterministic local PL fixture using the renderer harness and visually checked page 1 and page 3 in the browser PDF viewer. The end date now aligns with its line; all three page 3 answers sit below their prompts on the intended rules. This is a fixture check, not a claim that an individual customer submitted PDF was inspected.
+- npm test passed; npm run test:smoke passed; Playwright passed 44/44 desktop/mobile Chromium checks; git diff --check passed.
+- Supabase Edge Functions deployed and ACTIVE: application-finalize v44 and customer-portal v53. Their existing verify_jwt=false configuration was preserved; no authentication behavior was changed.
+- No Login, Google Authentication, Device Session, database schema, RLS policy, or customer record was modified.
