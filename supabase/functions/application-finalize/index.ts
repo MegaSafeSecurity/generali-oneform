@@ -532,10 +532,10 @@ const overlayOriginalForm = (
       const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
       if (isoDate) {
         drawField(p3,{proposalDate:isoDate[3]},"proposalDate",75,459.56,55,7,1);
-        drawField(p3,{proposalDate:monthNames[Number(isoDate[2])-1] + " " + isoDate[1]},"proposalDate",172,459.56,65,7,1);
+        drawField(p3,{proposalDate:monthNames[Number(isoDate[2])-1] + " " + isoDate[1]},"proposalDate",172,459.56,95,7,1);
       } else if (slashDate) {
         drawField(p3,{proposalDate:slashDate[1]},"proposalDate",75,459.56,55,7,1);
-        drawField(p3,{proposalDate:monthNames[Number(slashDate[2])-1] + " " + slashDate[3]},"proposalDate",172,459.56,65,7,1);
+        drawField(p3,{proposalDate:monthNames[Number(slashDate[2])-1] + " " + slashDate[3]},"proposalDate",172,459.56,95,7,1);
       } else if (declarationDate) {
         drawField(p3,{proposalDate:declarationDate},"proposalDate",75,459.56,150,7,1);
       }
