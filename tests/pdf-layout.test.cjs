@@ -30,13 +30,13 @@ assert(finalizer.includes('drawField(p2,data,"subcontractorPayments",220,431.8,3
 assert(finalizer.includes('drawStampInBox(p4,stampImage,385,151,105,50)'));
 assert(finalizer.includes('drawStampInBox(p3,stampImage,188,376,56,56)'));
 assert(finalizer.includes('drawStampInBox(p3,stampImage,470,448,65,40)'));
-assert(finalizer.includes('page.__font.widthOfTextAtSize(full, 9) > maxWidth'));
+assert(finalizer.includes('const lines = wrapText(full, page.__font, 9, maxWidth)'));
 assert(finalizer.includes('CONTINUATION OF ANSWERS / LAMPIRAN JAWAPAN'));
 assert(finalizer.includes('x: yesX - 11') && finalizer.includes('x: noX - 11'));
 assert(finalizer.includes('x: 510, y: yesY') && finalizer.includes('x: 510, y: noY'));
 assert(finalizer.includes('{ x: 31, w: 180 }') && finalizer.includes('{ x: 750, w: 60 }'));
 assert(finalizer.includes('x:31,y:127') && finalizer.includes('x:31,y:112') && finalizer.includes('x:98,y:210') && finalizer.includes('x:143,y:210'));
-assert(finalizer.includes('drawField(p1,data,"companyAddress",105,90,430,7,2)'));
+assert(finalizer.includes('drawField(p1,data,"companyAddress",105,98,430,7,2)'));
 assert(finalizer.includes('drawField(p1,data,"companyName",180,481,370,8,1)'));
 assert(finalizer.includes('drawField(p2,data,"backgroundCheckDetails",54,333,460,7,2)'));
 assert(finalizer.includes('drawField(p2,data,"sopReviewFrequency",54,207,400,7,1)'));
@@ -56,8 +56,8 @@ assert(finalizer.includes('drawField(p2,data,"generalQuestionDetails",32,95,510,
 assert(!finalizer.includes('page.drawRectangle({ x: x - 1, y: baseline - 2'));
 assert(!finalizer.includes('page.drawRectangle({ x: x - 1, y: y - 2'));
 assert(finalizer.includes('wrapText(text, page.__font, 9, safeWidth)'));
-assert(finalizer.includes('page.__font.widthOfTextAtSize(full, 9) > maxWidth'));
-assert(finalizer.includes('page.drawText(line, { x, y: baseline, size: 9'));
+assert(finalizer.includes('const lines = wrapText(full, page.__font, 9, maxWidth)'));
+assert(finalizer.includes('page.drawText(line, { x, y: y - index * 10, size: 9'));
 assert(!finalizer.includes('shown += "…"'));
 assert(finalizer.includes('gstRegistrationNo",215,222'));
 assert(finalizer.includes('gstTerminationDate",315,203'));
@@ -78,17 +78,22 @@ assert(finalizer.includes('drawField(p1,data,"fgiTelephone",150,305,180,9,1);'))
 assert(finalizer.includes('drawField(p1,data,"fgiInsuranceFrom",150,275,140,9,1);'));
 assert(finalizer.includes('drawField(p1,data,"fgiPropertyLocation",32,238,410,9,3);'));
 assert(finalizer.includes('.filter(Boolean).slice(0, 14);'));
-assert(finalizer.includes('const PDF_RENDER_VERSION = "29"'));
+assert(finalizer.includes('const PDF_RENDER_VERSION = "30"'));
 assert(finalizer.includes('const valueLines = wrapText(item.text, (pdf as any).__font, 9, continuationWidth)'));
 assert(finalizer.includes('cacheControl: "31536000"'));
 assert(finalizer.includes('pdf.save({ useObjectStreams: formType !== "GPA" })'));
 assert(finalizer.includes('const normalizeInsuredPersonCells = (values: string[]) => {'));
 assert(finalizer.includes('{ x: 31, w: 180 }') && finalizer.includes('{ x: 750, w: 60 }'));
 assert(finalizer.includes('const yStart = 497;'));
+assert(finalizer.includes('maxLines = 2'));
+assert(finalizer.includes('lines.length > maxLines'));
+assert(finalizer.includes('drawField(p3,data,\"proposerName\",140,439,250,8,2);'));
+assert(finalizer.includes('drawField(p3,data,\"proposerDesignation\",90,356.64,230,8,2);'));
+assert(finalizer.includes('drawField(p1,data,\"companyAddress\",105,98,430,7,2);'));
 assert(finalizer.includes('drawField(p4,data,"proposalDate",390,200.33,80,7,1);'));
 assert(!finalizer.includes('drawField(p4,data,"proposalDate",350,200.33,90,7,1);'));
-assert(finalizer.includes('page.__font.widthOfTextAtSize(full, 9) > maxWidth'));
-assert(finalizer.includes('page.drawText(full, { x, y, size: 9'));
+assert(finalizer.includes('const lines = wrapText(full, page.__font, 9, maxWidth)'));
+assert(finalizer.includes('page.drawText(line, { x, y: y - index * 10, size: 9'));
 assert(!finalizer.includes('size > 6.5'));
 assert(!finalizer.includes('const yStart = 485;'));
 assert(finalizer.includes('normalizeInsuredPersonCells(row.split("|").map((v) => v.trim()))'));
@@ -122,14 +127,14 @@ assert(finalizer.includes('action === "regenerate"') && finalizer.includes('pdf_
 assert(finalizer.includes('x-oneform-internal": service'));
 assert(finalizer.includes('completed_form_" + application.reference_no + PDF_RENDER_SUFFIX'));
 assert(!finalizer.includes('code: "PDF_NOT_FOUND"'));
-assert(rendererHarness.includes('const PDF_RENDER_VERSION = "29"'));
+assert(rendererHarness.includes('const PDF_RENDER_VERSION = "30"'));
 assert(rendererHarness.includes('wrapText(text, page.__font, 9, safeWidth)'));
 assert(!rendererHarness.includes('page.drawRectangle({ x: x - 1, y: baseline - 2'));
 
 assert(portal.includes('applicationId, action') && portal.includes('application.id, "regenerate"'));
 
 
-assert(portal.includes('const PDF_RENDER_VERSION = "29"'));
+assert(portal.includes('const PDF_RENDER_VERSION = "30"'));
 assert(portal.includes('apikey: anon') && portal.includes('x-oneform-internal": service'));
 assert(!portal.slice(portal.indexOf("const invokeFinalize"), portal.indexOf("Deno.serve")).includes('Authorization: "Bearer " + service'));
 assert(portal.includes('document.original_filename?.endsWith("-completed" + PDF_RENDER_SUFFIX + ".pdf")'));
@@ -146,7 +151,7 @@ assert(finalizer.slice(clearHelperStart,clearHelperEnd).includes('page.drawRecta
 assert(finalizer.includes('clearX: number, clearY: number'));
 assert(finalizer.includes('drawField(p2,data,"subcontractorNature",200,451,340,9,1)'));
 assert(finalizer.includes('drawField(p2,data,"subcontractorPayments",220,431.8,320,9,1)'));
-assert(finalizer.includes('const PDF_RENDER_VERSION = "29"'));
+assert(finalizer.includes('const PDF_RENDER_VERSION = "30"'));
 assert(rendererHarness.includes('drawImageInBox(p3,signatureImage,430,448,35,40)'));
 assert(rendererHarness.includes('drawStampInBox(p3,stampImage,470,448,65,40)'));
 assert(rendererHarness.includes('drawField(p3,data,"agentBrokerSignatureName",60,396,100,9,1)'));
