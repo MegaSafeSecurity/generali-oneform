@@ -10,11 +10,18 @@ const rendererBlock = (source, name) => {
   assert(start >= 0 && end > start, 'Missing renderer block: ' + name);
   return source.slice(start, end + 3);
 };
-for (const name of ['wrapText', 'formatPdfDate', 'drawField', 'drawFieldCleared', 'drawTableCell', 'markYesNo', 'markYesNoGpa', 'markCheckbox', 'drawImageInBox', 'drawStampInBox', 'overlayOriginalForm']) {
+for (const name of ['wrapText', 'formatPdfDate', 'drawField', 'drawFieldCleared', 'drawTableCell', 'drawActivityBreakdown', 'markYesNo', 'markYesNoGpa', 'markCheckbox', 'drawImageInBox', 'drawStampInBox', 'overlayOriginalForm']) {
   assert.strictEqual(rendererBlock(rendererHarness, name), rendererBlock(finalizer, name), 'Renderer harness drift: ' + name);
 }
+const activitySandbox={rgb:(...args)=>args};
+const activitySource=rendererBlock(finalizer,'drawActivityBreakdown').replace('(page: any, data: Record<string, unknown>)','(page, data)');
+vm.runInNewContext(activitySource+'\nthis.drawActivityBreakdown=drawActivityBreakdown;',activitySandbox);
+const activityDraws=[];
+activitySandbox.drawActivityBreakdown({__font:{widthOfTextAtSize:(text)=>text.length*5},drawText:(text,options)=>activityDraws.push({text,...options})},{activityBreakdown:['100%','0%'].join('\n')});
+assert.strictEqual(activityDraws.length,2);
+assert.deepStrictEqual(activityDraws.map(({text,x,y})=>({text,x,y})),[{text:'100',x:528.5,y:776.16},{text:'0',x:538.5,y:758.07}]);
 assert(finalizer.includes('for (const character of Array.from(word))'));
-assert(finalizer.includes('const lines = wrapText(text, page.__font, 9, safeWidth)'));
+assert(finalizer.includes('let lines = wrapText(text, page.__font, fontSize, safeWidth)'));
 assert(finalizer.includes('const remainingLines = lines.slice(maxLines)'));
 assert(finalizer.includes('remainingLines.join(" ")'));
 assert(!finalizer.includes('page.__overflow.push({ key, label: labels[key] || key, text });'));
@@ -39,6 +46,16 @@ assert(finalizer.includes('x:31,y:127') && finalizer.includes('x:31,y:112') && f
 assert(finalizer.includes('drawField(p1,data,"companyAddress",105,98,430,7,2)'));
 assert(finalizer.includes('drawField(p1,data,"companyName",180,481,370,8,1)'));
 assert(finalizer.includes('drawField(p2,data,"backgroundCheckDetails",54,333,460,7,2)'));
+assert(finalizer.includes('drawField(p1,data,"headOfficeAddress",150,405,400,7,2)'));
+assert(finalizer.includes('drawField(p1,data,"kdnLicenseNo",45,289,260,7,1)'));
+assert(finalizer.includes('drawField(p1,data,"kdnLicenseExpiry",320,289,200,7,1)'));
+assert(finalizer.includes('drawField(p2,data,"turnoverLastYear",486,521.78,65,7,1)'));
+assert(finalizer.includes('drawField(p2,data,"turnoverCurrentYear",486,499.89,65,7,1)'));
+assert(finalizer.includes('drawField(p2,data,"turnoverNextYear",486,479.04,65,7,1)'));
+assert(finalizer.includes('drawActivityBreakdown(p3,data)'));
+assert(finalizer.includes('if (overflowItems.length && formType !== "PI")'));
+assert(finalizer.includes('const PDF_RENDER_VERSION = "33"'));
+assert(!finalizer.includes('01260019'));
 assert(finalizer.includes('drawField(p2,data,"sopReviewFrequency",54,207,400,7,1)'));
 assert(finalizer.includes('drawField(p2,data,"codeOfEthicsDetails",54,129,460,7,1)'));
 assert(finalizer.includes('drawFieldCleared(p1,data,"proposalDate",515,739,60,510,736,58,14,1)'));
@@ -55,7 +72,7 @@ assert(finalizer.includes('drawField(p2,data,"effluent",65,301,470,7,2)'));
 assert(finalizer.includes('drawField(p2,data,"generalQuestionDetails",32,95,510,6.5,3)'));
 assert(!finalizer.includes('page.drawRectangle({ x: x - 1, y: baseline - 2'));
 assert(!finalizer.includes('page.drawRectangle({ x: x - 1, y: y - 2'));
-assert(finalizer.includes('wrapText(text, page.__font, 9, safeWidth)'));
+assert(finalizer.includes('wrapText(text, page.__font, fontSize, safeWidth)'));
 assert(finalizer.includes('const lines = wrapText(full, page.__font, 9, maxWidth)'));
 assert(finalizer.includes('page.drawText(line, { x, y: y - index * 10, size: 9'));
 assert(!finalizer.includes('shown += "…"'));
@@ -78,7 +95,7 @@ assert(finalizer.includes('drawField(p1,data,"fgiTelephone",150,305,180,9,1);'))
 assert(finalizer.includes('drawField(p1,data,"fgiInsuranceFrom",150,275,140,9,1);'));
 assert(finalizer.includes('drawField(p1,data,"fgiPropertyLocation",32,238,410,9,3);'));
 assert(finalizer.includes('.filter(Boolean).slice(0, 14);'));
-assert(finalizer.includes('const PDF_RENDER_VERSION = "32"'));
+assert(finalizer.includes('const PDF_RENDER_VERSION = "33"'));
 assert(finalizer.includes('const valueLines = wrapText(item.text, (pdf as any).__font, 9, continuationWidth)'));
 assert(finalizer.includes('cacheControl: "31536000"'));
 assert(finalizer.includes('pdf.save({ useObjectStreams: formType !== "GPA" })'));
@@ -128,14 +145,14 @@ assert(finalizer.includes('action === "regenerate"') && finalizer.includes('pdf_
 assert(finalizer.includes('x-oneform-internal": service'));
 assert(finalizer.includes('completed_form_" + application.reference_no + PDF_RENDER_SUFFIX'));
 assert(!finalizer.includes('code: "PDF_NOT_FOUND"'));
-assert(rendererHarness.includes('const PDF_RENDER_VERSION = "32"'));
-assert(rendererHarness.includes('wrapText(text, page.__font, 9, safeWidth)'));
+assert(rendererHarness.includes('const PDF_RENDER_VERSION = "33"'));
+assert(rendererHarness.includes('wrapText(text, page.__font, fontSize, safeWidth)'));
 assert(!rendererHarness.includes('page.drawRectangle({ x: x - 1, y: baseline - 2'));
 
 assert(portal.includes('applicationId, action') && portal.includes('application.id, "regenerate"'));
 
 
-assert(portal.includes('const PDF_RENDER_VERSION = "32"'));
+assert(portal.includes('const PDF_RENDER_VERSION = "33"'));
 assert(portal.includes('apikey: anon') && portal.includes('x-oneform-internal": service'));
 assert(!portal.slice(portal.indexOf("const invokeFinalize"), portal.indexOf("Deno.serve")).includes('Authorization: "Bearer " + service'));
 assert(portal.includes('document.original_filename?.endsWith("-completed" + PDF_RENDER_SUFFIX + ".pdf")'));
@@ -152,7 +169,7 @@ assert(finalizer.slice(clearHelperStart,clearHelperEnd).includes('page.drawRecta
 assert(finalizer.includes('clearX: number, clearY: number'));
 assert(finalizer.includes('drawField(p2,data,"subcontractorNature",200,451,340,9,1)'));
 assert(finalizer.includes('drawField(p2,data,"subcontractorPayments",220,431.8,320,9,1)'));
-assert(finalizer.includes('const PDF_RENDER_VERSION = "32"'));
+assert(finalizer.includes('const PDF_RENDER_VERSION = "33"'));
 assert(rendererHarness.includes('drawImageInBox(p3,signatureImage,430,448,35,40)'));
 assert(rendererHarness.includes('drawStampInBox(p3,stampImage,470,448,65,40)'));
 assert(rendererHarness.includes('drawField(p3,data,"agentBrokerSignatureName",60,396,100,9,1)'));
