@@ -147,3 +147,13 @@ The UI UX Pro Max design system remains the primary design guide. 21st.dev, Forg
 - npm test passed; npm run test:smoke passed; Playwright passed 44/44 desktop/mobile Chromium checks; git diff --check passed.
 - Supabase Edge Functions deployed and ACTIVE: application-finalize v44 and customer-portal v53. Their existing verify_jwt=false configuration was preserved; no authentication behavior was changed.
 - No Login, Google Authentication, Device Session, database schema, RLS policy, or customer record was modified.
+
+
+## PL renderer v32 correction — 14 December 2026
+
+- Rechecked the official Public-Liability-02-2025.pdf page 1 text positions with PDF.js. The printed prompt is one text run at x=44.9, y=297 with width 212 pt; “Period of Insurance: From ” occupies about 93.6 pt, so the first date previously started inside the word “From”.
+- Moved the From and To values into their respective underscore runs: From x=140, To x=204, both y=297 with 53 pt maximum width. The printed question and original rule artwork remain unchanged.
+- Bumped the renderer cache suffix to v32 in application-finalize and customer-portal so existing applications regenerate the corrected PDF when downloaded again.
+- Rendered a deterministic PL fixture and visually inspected the page 1 crop: both dates sit on their printed lines; the full question remains readable with no overlap. This verifies the test fixture, not an individual customer record.
+- npm test passed; npm run test:smoke passed; Playwright passed 44/44 desktop/mobile Chromium checks; git diff --check passed.
+- No Login, Google Authentication, Device Session, database schema, RLS policy, or customer record was modified.

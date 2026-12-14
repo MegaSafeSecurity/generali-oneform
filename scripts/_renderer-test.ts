@@ -15,7 +15,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "31";
+const PDF_RENDER_VERSION = "32";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -484,8 +484,10 @@ const overlayOriginalForm = (
       drawField(p1,data,"postalAddress",45,430,510,7,3);
       drawField(p1,data,"occupation",45,359,510,8,1);
       drawField(p1,data,"telephone",45,319,510,8,1);
-      drawField(p1,data,"insuranceFrom",128,297,100,8,1);
-      drawField(p1,data,"insuranceTo",208,297,55,8,1);
+      // The original PDF prints the complete prompt on this same line. Start each value
+      // inside its underscore run, after measuring the printed Helvetica text widths.
+      drawField(p1,data,"insuranceFrom",140,297,53,9,1);
+      drawField(p1,data,"insuranceTo",204,297,53,9,1);
       drawField(p1,data,"postcode",450,396,90,8,1);
       markYesNo(p1,data,"gstRegistrant",186,221,251);
       drawField(p1,data,"gstRegistrationNo",215,222,120,7,1);
