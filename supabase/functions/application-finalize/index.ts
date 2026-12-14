@@ -17,7 +17,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "29";
+const PDF_RENDER_VERSION = "30";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -316,16 +316,18 @@ const drawFieldCleared = (page: any, data: Record<string, unknown>, key: string,
   drawField(page, data, key, x, y, maxWidth, 9, maxLines);
 };
 
-const drawTableCell = (page: any, key: string, value: string, x: number, y: number, maxWidth: number) => {
+const drawTableCell = (page: any, key: string, value: string, x: number, y: number, maxWidth: number, maxLines = 2) => {
   const full = String(value || "").trim().toLocaleUpperCase("en-MY");
   if (!full) return;
-  // Keep the user's requested uniform 9pt type. If a value cannot fit this cell,
-  // move it to the continuation sheet instead of shrinking or crossing a border.
-  if (page.__font.widthOfTextAtSize(full, 9) > maxWidth) {
+  // Wrap long values inside the printed cell instead of moving a complete name to an appendix.
+  const lines = wrapText(full, page.__font, 9, maxWidth);
+  if (lines.length > maxLines) {
     if (Array.isArray(page.__overflow)) page.__overflow.push({ key, label: labels[key] || key, text: full });
     return;
   }
-  page.drawText(full, { x, y, size: 9, font: page.__font, color: rgb(0.05,0.08,0.12) });
+  lines.forEach((line, index) => {
+    page.drawText(line, { x, y: y - index * 10, size: 9, font: page.__font, color: rgb(0.05,0.08,0.12) });
+  });
 };
 
 const isGenderValue = (value: string) => /^(m|f|l|p|male|female)$/i.test(value.trim());
@@ -401,7 +403,7 @@ const overlayOriginalForm = (
   if (formType === "PI") {
     const p1 = page(1), p2 = page(2), p3 = page(3), p4 = page(4);
     if (p1) {
-      drawField(p1,data,"proposalDate",515,747,62,8,1);
+      drawField(p1,data,"proposalDate",515,747,72,8,1);
       drawField(p1,data,"companyName",180,481,370,8,1);
       drawField(p1,data,"establishedDate",165,423,160,8,1);
       drawField(p1,data,"businessRegistrationNo",275,447,265,8,1);
@@ -530,15 +532,15 @@ const overlayOriginalForm = (
       const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
       if (isoDate) {
         drawField(p3,{proposalDate:isoDate[3]},"proposalDate",75,459.56,55,7,1);
-        drawField(p3,{proposalDate:monthNames[Number(isoDate[2])-1] + " " + isoDate[1]},"proposalDate",172,459.56,65,7,1);
+        drawField(p3,{proposalDate:monthNames[Number(isoDate[2])-1] + " " + isoDate[1]},"proposalDate",172,459.56,95,7,1);
       } else if (slashDate) {
         drawField(p3,{proposalDate:slashDate[1]},"proposalDate",75,459.56,55,7,1);
-        drawField(p3,{proposalDate:monthNames[Number(slashDate[2])-1] + " " + slashDate[3]},"proposalDate",172,459.56,65,7,1);
+        drawField(p3,{proposalDate:monthNames[Number(slashDate[2])-1] + " " + slashDate[3]},"proposalDate",172,459.56,95,7,1);
       } else if (declarationDate) {
         drawField(p3,{proposalDate:declarationDate},"proposalDate",75,459.56,150,7,1);
       }
-      drawField(p3,data,"proposerName",140,439,140,8,1);
-      drawField(p3,data,"proposerDesignation",90,356.64,160,8,1);
+      drawField(p3,data,"proposerName",140,439,250,8,2);
+      drawField(p3,data,"proposerDesignation",90,356.64,230,8,2);
       markCheckbox(p3,data,"declarationAccepted",31,535.77);
       markCheckbox(p3,data,"marketingConsent",31,521.17);
       drawField(p3,data,"agentVerificationName",80,166.71,250,7,1);
@@ -617,7 +619,7 @@ const overlayOriginalForm = (
       // This 260pt single-line cell fits long SSM formats without continuation output.
       drawField(p1,data,"companyRegistrationNo",32,126,260,9,1);
       drawField(p1,data,"sstRegistrationNo",400,152,145,7,1);
-      drawField(p1,data,"companyAddress",105,90,430,7,2);
+      drawField(p1,data,"companyAddress",105,98,430,7,2);
       drawField(p1,data,"postcode",90,72,110,8,1);
       drawField(p1,data,"telephone",390,72,150,8,1);
       drawField(p1,data,"email",90,51,190,8,1);
