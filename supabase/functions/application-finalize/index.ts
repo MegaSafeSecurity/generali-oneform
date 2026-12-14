@@ -17,7 +17,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "32";
+const PDF_RENDER_VERSION = "33";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -288,18 +288,24 @@ const drawField = (page: any, data: Record<string, unknown>, key: string, x: num
   const text = formatPdfDate(key, data[key]).toLocaleUpperCase("en-MY");
   if (!text) return;
   const safeWidth = Math.max(12, Math.min(maxWidth, page.getWidth() - x - 8));
-  // All entered answers use a consistent 9pt Helvetica face. Never paint a
-  // white rectangle: the official Generali artwork, labels and rules must stay visible.
-  const lines = wrapText(text, page.__font, 9, safeWidth);
+  // Default to 9pt Helvetica; only long PI answers shrink when required to fit
+  // the original printed lines. Never paint over the official form artwork.
+  let fontSize = 9;
+  let lines = wrapText(text, page.__font, fontSize, safeWidth);
+  if (page.__formType === "PI") {
+    while (lines.length > maxLines && fontSize > 6.5) {
+      fontSize = Math.max(6.5, Math.round((fontSize - 0.5) * 10) / 10);
+      lines = wrapText(text, page.__font, fontSize, safeWidth);
+    }
+  }
   const visibleLines = lines.slice(0, maxLines);
   const remainingLines = lines.slice(maxLines);
-  // Only move unprinted text to continuation. The old full-value copy duplicated visible lines.
-  if (remainingLines.length && Array.isArray(page.__overflow)) {
+  if (remainingLines.length && page.__formType !== "PI" && Array.isArray(page.__overflow)) {
     page.__overflow.push({ key, label: labels[key] || key, text: remainingLines.join(" ") });
   }
   visibleLines.forEach((line, index) => {
-    const baseline = y - index * 11;
-    page.drawText(line, { x, y: baseline, size: 9, font: page.__font, color: rgb(0.05,0.08,0.12) });
+    const baseline = y - index * (fontSize + 2);
+    page.drawText(line, { x, y: baseline, size: fontSize, font: page.__font, color: rgb(0.05,0.08,0.12) });
   });
 };
 
@@ -330,6 +336,34 @@ const drawTableCell = (page: any, key: string, value: string, x: number, y: numb
   });
 };
 
+const drawActivityBreakdown = (page: any, data: Record<string, unknown>) => {
+  const raw = data.activityBreakdown;
+  if (raw === null || raw === undefined || raw === "") return;
+  const entries = Array.isArray(raw)
+    ? raw.map((value) => String(value ?? "").trim())
+    : String(raw).split(/\r?\n|;/).map((value) => value.trim()).filter(Boolean);
+  const rowY = [776.16, 758.07, 738.86, 719.65, 700.44, 681.91, 662.70, 643.49, 624.45, 605.24];
+  entries.slice(0, rowY.length).forEach((entry, index) => {
+    const match = entry.match(/(\d{1,3}(?:\.\d{1,2})?)\s*%?\s*$/);
+    if (!match) return;
+    const percentage = match[1];
+    const width = page.__font.widthOfTextAtSize(percentage, 9);
+    // The original PDF already prints the percent sign in this column.
+    page.drawText(percentage, {
+      x: 543.5 - width, y: rowY[index], size: 9, font: page.__font,
+      color: rgb(0.05, 0.08, 0.12),
+    });
+    if (index === 9) {
+      const customActivity = entry.replace(/[:|,\-]?\s*\d{1,3}(?:\.\d{1,2})?\s*%?\s*$/, "").trim();
+      if (customActivity) {
+        page.drawText(customActivity, {
+          x: 165, y: rowY[index], size: 8, font: page.__font,
+          color: rgb(0.05, 0.08, 0.12),
+        });
+      }
+    }
+  });
+};
 const isGenderValue = (value: string) => /^(m|f|l|p|male|female)$/i.test(value.trim());
 const normalizeInsuredPersonCells = (values: string[]) => {
   const cells = [...values];
@@ -396,7 +430,7 @@ const overlayOriginalForm = (
   for (const p of pages) {
     (p as any).__font = (pdf as any).__font;
     (p as any).__bold = (pdf as any).__bold;
-    (p as any).__overflow = overflowItems;
+    (p as any).__overflow = overflowItems; (p as any).__formType = formType;
   }
   const page = (n: number) => pages[coverPages + n - 1];
 
@@ -407,11 +441,11 @@ const overlayOriginalForm = (
       drawField(p1,data,"companyName",180,481,370,8,1);
       drawField(p1,data,"establishedDate",165,423,160,8,1);
       drawField(p1,data,"businessRegistrationNo",275,447,265,8,1);
-      drawField(p1,data,"headOfficeAddress",150,401,400,7,2);
+      drawField(p1,data,"headOfficeAddress",150,405,400,7,2);
       drawField(p1,data,"branchAddresses",160,353,390,7,2);
       markYesNo(p1,data,"kdnLicensed",518,552,306);
-      drawField(p1,data,"kdnLicenseNo",45,286,260,7,1);
-      drawField(p1,data,"kdnLicenseExpiry",320,286,200,7,1);
+      drawField(p1,data,"kdnLicenseNo",45,289,260,7,1);
+      drawField(p1,data,"kdnLicenseExpiry",320,289,200,7,1);
       drawField(p1,data,"coverFrom",170,264,90,8,1);
       drawField(p1,data,"coverTo",290,264,95,8,1);
       drawField(p1,data,"staffDirector",235,205,60,8,1);
@@ -438,14 +472,14 @@ const overlayOriginalForm = (
       drawField(p2,data,"sopReviewFrequency",54,207,400,7,1);
       markYesNo(p2,data,"codeOfEthics",518,552,149);
       drawField(p2,data,"codeOfEthicsDetails",54,129,460,7,1);
-      drawField(p2,data,"turnoverLastYear",280,522,175,7,1);
-      drawField(p2,data,"turnoverCurrentYear",280,500,175,7,1);
-      drawField(p2,data,"turnoverNextYear",280,479,175,7,1);
+      drawField(p2,data,"turnoverLastYear",486,521.78,65,7,1);
+      drawField(p2,data,"turnoverCurrentYear",486,499.89,65,7,1);
+      drawField(p2,data,"turnoverNextYear",486,479.04,65,7,1);
       drawField(p2,data,"financialYearFrom",230,590,95,7,1);
       drawField(p2,data,"financialYearTo",350,590,95,7,1);
     }
     if (p3) {
-      drawField(p3,data,"activityBreakdown",230,776,300,7,8);
+      drawActivityBreakdown(p3,data);
       markYesNo(p3,data,"ppkkmAgreement",518,552,571);
       drawField(p3,data,"screeningProcess",45,486,490,7,2);
       drawField(p3,data,"sopCompliance",45,437,490,7,2);
@@ -579,7 +613,7 @@ const overlayOriginalForm = (
         drawTableCell(p2,"fgiEmployees",cells[2] || "",382,y,96);
         drawTableCell(p2,"fgiEmployees",cells[3] || "",482,y,96);
       });
-      const extraEmployeeRows = String(data.fgiEmployees || "").split(/\\r?\\n/).map((row) => row.trim()).filter(Boolean).slice(14);
+      const extraEmployeeRows = String(data.fgiEmployees || "").split(/\r?\n/).map((row) => row.trim()).filter(Boolean).slice(14);
        if (extraEmployeeRows.length && Array.isArray((p2 as any).__overflow)) {
          (p2 as any).__overflow.push({ key: "fgiEmployees", label: labels.fgiEmployees, text: extraEmployeeRows.join("\\n") });
        }
@@ -708,7 +742,7 @@ const overlayOriginalForm = (
   // Keep overflow readable and consistent with the source form orientation.
   // GPA page 7 is landscape; a portrait continuation page makes the downloaded
   // document appear broken when opened or printed as one file.
-  if (overflowItems.length) {
+  if (overflowItems.length && formType !== "PI") {
     const continuationSize: [number, number] = formType === "GPA"
       ? [841.89, 595.28]
       : [595.28, 841.89];

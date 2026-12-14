@@ -157,3 +157,16 @@ The UI UX Pro Max design system remains the primary design guide. 21st.dev, Forg
 - Rendered a deterministic PL fixture and visually inspected the page 1 crop: both dates sit on their printed lines; the full question remains readable with no overlap. This verifies the test fixture, not an individual customer record.
 - npm test passed; npm run test:smoke passed; Playwright passed 44/44 desktop/mobile Chromium checks; git diff --check passed.
 - No Login, Google Authentication, Device Session, database schema, RLS policy, or customer record was modified.
+
+
+## PI renderer v33 correction — 14 December 2026
+
+- Rechecked the official PI-Security-Guards-02-2025.pdf text layer and field map. The customer-reported value 01260019 is stored in the PI kdnLicenseNo field; it is not stray template artwork, so the value is retained and aligned with the KDN licence answer area.
+- Raised the Head Office address overlay above the printed rule and adjusted the KDN licence number/expiry baselines so the answers sit clear of the printed prompt and line.
+- Moved all three Question 11 turnover amounts into the amount column immediately after the preprinted RM labels. Values no longer cover the financial-year descriptions.
+- Replaced the free-text activity overlay with a row-aware percentage mapper for the ten printed activity rows. Numeric values are right-aligned immediately before each original printed % sign; a single 100% is placed in the first percentage cell, and multiline entries map to subsequent rows.
+- PI multiline answers, including Question 12(b) background-check details, now wrap to the next existing answer line. Long PI text is fitted to the available printed lines; PI no longer creates a LAMPIRAN JAWAPAN continuation page. Other form types retain their existing continuation behavior.
+- Renderer cache suffix bumped to v33 in application-finalize and customer-portal. Existing PI applications can regenerate the corrected PDF when downloaded again; customers do not need to re-enter or resubmit their forms.
+- Deterministic PI fixture verified through PDF.js text extraction: 6 original pages retained; no appendix heading; address, licence number and expiry, all three turnover figures, two background-check answer lines, and the 100 value were extracted at the intended coordinates. The numeric 100 ends at x=543.5 while the original printed percent sign starts at x=545.5. This is a fixture/text-position check, not a claim that an individual customer PDF was visually inspected.
+- npm test passed; npm run test:smoke passed; Playwright passed 44/44 desktop/mobile Chromium checks; npm audit --audit-level=high reported zero vulnerabilities; git diff --check passed. Deno Edge Function type-check and deployment are being verified through the PR/CI release flow.
+- No Login, Google Authentication, Device Session, database schema, RLS policy, or customer record was modified.
