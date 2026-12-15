@@ -374,8 +374,7 @@
       } else if (pdfButton) {
         pdfButton.disabled = true;
         const originalLabel = pdfButton.textContent;
-        const pdfWindow = window.open("about:blank", "_blank");
-        if (pdfWindow) pdfWindow.document.title = "Generali OneForm — PDF";
+        const pdfWindow = openPdfLoadingWindow();
         pdfButton.textContent = formText("Membuka PDF…", "Opening PDF…");
         try { await applicationAction(pdfButton.dataset.appPdf, "download", pdfWindow); }
         catch (error) { if (pdfWindow && !pdfWindow.closed) pdfWindow.close(); notify(error.message); }
@@ -433,6 +432,16 @@
         finally { restoreButton.disabled = false; }
       }
     };
+  };
+
+  const PDF_LOADING_HTML = { ms: "<!doctype html><html lang=\"ms\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Menyediakan PDF — Generali OneForm</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f7f9;color:#202633;font:15px Arial,sans-serif}.card{width:min(440px,calc(100% - 32px));padding:34px 28px;border:1px solid #e5e7eb;border-radius:20px;background:#fff;text-align:center;box-shadow:0 16px 48px #18243a12}.mark{width:48px;height:48px;margin:0 auto 18px;border-radius:14px;background:#a43027;color:white;display:grid;place-items:center;font-weight:800;font-size:20px}.spin{width:34px;height:34px;margin:0 auto 18px;border:3px solid #f2deda;border-top-color:#a43027;border-radius:50%;animation:spin .8s linear infinite}.bar{height:5px;margin:20px 0 12px;overflow:hidden;border-radius:9px;background:#f1e8e6}.bar:after{content:\"\";display:block;width:38%;height:100%;background:#a43027;border-radius:9px;animation:move 1.25s ease-in-out infinite alternate}p{margin:8px 0;color:#697386;line-height:1.55;font-size:13px}small{color:#8a93a2}@keyframes spin{to{transform:rotate(360deg)}}@keyframes move{to{transform:translateX(165%)}}@media(prefers-reduced-motion:reduce){.spin,.bar:after{animation:none}}</style><main class=\"card\" role=\"status\" aria-live=\"polite\"><div class=\"mark\">G</div><div class=\"spin\" aria-hidden=\"true\"></div><h2>Menyediakan PDF anda</h2><p>Permohonan sedang diproses dengan selamat. PDF akan dibuka secara automatik sebaik sahaja sedia.</p><div class=\"bar\" aria-hidden=\"true\"></div><small>Generali OneForm · Sila tunggu sebentar</small></main></html>", en: "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Preparing PDF — Generali OneForm</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f7f9;color:#202633;font:15px Arial,sans-serif}.card{width:min(440px,calc(100% - 32px));padding:34px 28px;border:1px solid #e5e7eb;border-radius:20px;background:#fff;text-align:center;box-shadow:0 16px 48px #18243a12}.mark{width:48px;height:48px;margin:0 auto 18px;border-radius:14px;background:#a43027;color:white;display:grid;place-items:center;font-weight:800;font-size:20px}.spin{width:34px;height:34px;margin:0 auto 18px;border:3px solid #f2deda;border-top-color:#a43027;border-radius:50%;animation:spin .8s linear infinite}.bar{height:5px;margin:20px 0 12px;overflow:hidden;border-radius:9px;background:#f1e8e6}.bar:after{content:\"\";display:block;width:38%;height:100%;background:#a43027;border-radius:9px;animation:move 1.25s ease-in-out infinite alternate}p{margin:8px 0;color:#697386;line-height:1.55;font-size:13px}small{color:#8a93a2}@keyframes spin{to{transform:rotate(360deg)}}@keyframes move{to{transform:translateX(165%)}}@media(prefers-reduced-motion:reduce){.spin,.bar:after{animation:none}}</style><main class=\"card\" role=\"status\" aria-live=\"polite\"><div class=\"mark\">G</div><div class=\"spin\" aria-hidden=\"true\"></div><h2>Preparing your PDF</h2><p>Your application is being processed securely. The PDF will open automatically as soon as it is ready.</p><div class=\"bar\" aria-hidden=\"true\"></div><small>Generali OneForm · Please wait</small></main></html>" };
+  const openPdfLoadingWindow = () => {
+    const popup = window.open("about:blank", "_blank");
+    if (!popup) return null;
+    popup.document.open();
+    popup.document.write(PDF_LOADING_HTML[currentLanguage]);
+    popup.document.close();
+    return popup;
   };
 
   const applicationAction = async (applicationId, action, pdfWindow = null) => {
@@ -1670,8 +1679,7 @@
 
   const downloadCustomerPdf = async () => {
     if (!customerState?.token) return;
-    const pdfWindow = window.open("about:blank", "_blank");
-    if (pdfWindow) pdfWindow.document.title = "Generali OneForm — PDF";
+    const pdfWindow = openPdfLoadingWindow();
     const button = $("downloadPdfDone");
     const originalLabel = button?.textContent || "";
     if (button) { button.disabled = true; button.textContent = formText("Membuka PDF…", "Opening PDF…"); }
