@@ -107,7 +107,9 @@ Deno.serve(async (req: Request) => {
     const expiresAt = typeof body.expiresAt === "string" ? safeHeader(body.expiresAt) : "";
     let parsedUrl: URL;
     try { parsedUrl = new URL(customerUrl); } catch { return json(400, { ok: false, code: "INVALID_CUSTOMER_LINK" }); }
-    if (!validEmail(recipient) || !/^https:$/.test(parsedUrl.protocol) || !/^#customer=[a-f0-9]{64}$/.test(parsedUrl.hash)) {
+    const shortCode = parsedUrl.searchParams.get("l") || "";
+    const canonicalPath = parsedUrl.hostname === "megasafesecurity.github.io" && parsedUrl.pathname === "/generali-oneform/";
+    if (!validEmail(recipient) || parsedUrl.protocol !== "https:" || !canonicalPath || parsedUrl.hash || parsedUrl.searchParams.size !== 1 || !/^[A-Za-z0-9_-]{16}$/.test(shortCode)) {
       return json(400, { ok: false, code: "INVALID_CUSTOMER_LINK" });
     }
     try {

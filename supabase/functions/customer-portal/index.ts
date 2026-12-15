@@ -452,6 +452,12 @@ Deno.serve(async (req: Request) => {
           .update({ expires_at: expiresAt }).in("application_id", memberIds).is("revoked_at", null);
         if (packExpiryError || memberExpiryError) return json(500, { ok: false, code: "APPLICATION_PACK_EXPIRY_UPDATE_FAILED" });
       }
+      if (!shortCode) {
+        const shortDigest = await hmacBytes(service, "customer-short-link:" + application.agent_id + ":" + application.id + ":" + tokenHash);
+        shortCode = btoa(String.fromCharCode(...shortDigest.slice(0, 12)))
+          .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+      }
+      const shortCodeHash = packItem ? null : await sha256(shortCode);
       const { data: activeLinks, error: activeLinksError } = await admin.from("guest_links")
         .select("id").eq("application_id", application.id).is("revoked_at", null);
       if (activeLinksError) return json(500, { ok: false, code: "OLD_LINK_LOOKUP_FAILED" });
@@ -461,6 +467,7 @@ Deno.serve(async (req: Request) => {
       if (revokeError) return json(500, { ok: false, code: "OLD_LINK_REVOCATION_FAILED" });
       // Reuse the deterministic child token row when a previous correction attempt rolled back.
       const { error: linkError } = await admin.from("guest_links").upsert({
+        short_code_hash: shortCodeHash,
         application_id: application.id, token_hash: tokenHash, expires_at: expiresAt,
         max_uses: 5, use_count: 0, revoked_at: null,
       }, { onConflict: "token_hash" });
@@ -488,13 +495,14 @@ Deno.serve(async (req: Request) => {
         if (nextLinkVersion !== null) await admin.from("application_pack_items").update({ link_version: nextLinkVersion - 1 }).eq("application_id", application.id);
         return json(500, { ok: false, code: "CORRECTION_STATUS_UPDATE_FAILED" });
       }
-      const origin = req.headers.get("origin") || Deno.env.get("APP_BASE_URL") || "";
+      const configuredBase = Deno.env.get("APP_BASE_URL") || "https://megasafesecurity.github.io/generali-oneform/";
+      const appBaseUrl = new URL(configuredBase);
+      if (appBaseUrl.protocol !== "https:") return json(500, { ok: false, code: "CUSTOMER_APP_URL_INVALID" });
+      if (!appBaseUrl.pathname.endsWith("/")) appBaseUrl.pathname += "/";
       let emailStatus = "not_configured";
-      if (application.customer_email && /^https:\/\//i.test(origin)) {
+      if (application.customer_email) {
         try {
-          const customerUrl = shortCode
-            ? new URL("/", origin).toString() + "?l=" + shortCode
-            : new URL("/", origin).toString() + "#customer=" + rawToken;
+          const customerUrl = new URL("?l=" + encodeURIComponent(shortCode), appBaseUrl).toString();
           const mailResponse = await fetch(url + "/functions/v1/email-notify", {
             method: "POST", headers: { apikey: anon, "x-oneform-internal": service, "Content-Type": "application/json" },
             body: JSON.stringify({ action: "customer_link", customerEmail: application.customer_email, customerUrl, referenceNo: application.reference_no, formType: application.insurance_type, expiresAt }),
@@ -508,7 +516,7 @@ Deno.serve(async (req: Request) => {
         actor_type: staff.role, event_type: "customer_correction_link_created",
         metadata: { expires_at: expiresAt, previous_status: application.status, email_status: emailStatus },
       });
-      return json(201, { ok: true, token: rawToken, shortCode, packAware: Boolean(shortCode), referenceNo: application.reference_no, expiresAt, emailStatus });
+      return json(201, { ok: true, token: rawToken, shortCode, packAware: Boolean(packItem), referenceNo: application.reference_no, expiresAt, emailStatus });
     }
 
     if (action === "repair_customer_link") {

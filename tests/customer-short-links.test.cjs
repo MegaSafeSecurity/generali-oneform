@@ -29,4 +29,12 @@ for (const [name, block] of [["repair", repairBlock], ["correction", correctionB
     throw new Error(name + " customer-link rotation does not safely reuse a previously revoked deterministic token hash");
   }
 }
+const shortLinkCorrectionStart = edge.indexOf('if (action === "create_correction_link")');
+const shortLinkCorrectionEnd = edge.indexOf('if (action === "repair_customer_link")', shortLinkCorrectionStart);
+const shortLinkCorrectionBlock = edge.slice(shortLinkCorrectionStart, shortLinkCorrectionEnd);
+if (!shortLinkCorrectionBlock.includes("if (!shortCode)")) throw new Error("Standalone correction links must receive a short code.");
+if (!shortLinkCorrectionBlock.includes("short_code_hash: shortCodeHash")) throw new Error("Standalone correction links must store only the short-code digest.");
+if (!shortLinkCorrectionBlock.includes('new URL("?l=" + encodeURIComponent(shortCode), appBaseUrl)')) throw new Error("Correction emails must use the branded short URL base path.");
+if (shortLinkCorrectionBlock.includes("#customer=")) throw new Error("New correction links must never expose the legacy raw token URL.");
+if (!shortLinkCorrectionBlock.includes("packAware: Boolean(packItem)")) throw new Error("The correction response must distinguish standalone links from pack links.");
 console.log("PASS: deterministic customer-link retries reuse the unique token-hash row safely across repair, correction and restore.");
