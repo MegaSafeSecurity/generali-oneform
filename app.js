@@ -1617,12 +1617,14 @@
     $("referenceNo").textContent = result.referenceNo || customerState.referenceNo;
     const pdfText = result.pdfReady
       ? "Permohonan anda berjaya dihantar. PDF akhir telah dijana."
-      : "Permohonan anda berjaya dihantar. PDF akhir sedang diproses; sila hubungi ejen jika belum tersedia.";
+      : "Permohonan anda berjaya dihantar. PDF akhir sedang dijana di latar belakang. Sila buka semula pautan borang untuk memuat turun apabila siap.";
     const emailText = result.emailStatus === "sent"
       ? "E-mel telah dihantar kepada HQ."
-      : result.emailStatus === "pending_setup"
-        ? "PDF tersedia, tetapi penghantaran e-mel memerlukan konfigurasi Gmail OAuth."
-        : "Status e-mel: " + (result.emailStatus || "menunggu");
+      : result.emailStatus === "processing"
+        ? "E-mel kepada HQ akan diproses selepas PDF siap."
+        : result.emailStatus === "pending_setup"
+          ? "PDF tersedia, tetapi penghantaran e-mel memerlukan konfigurasi Gmail OAuth."
+          : "Status e-mel: " + (result.emailStatus || "menunggu");
     $("doneText").textContent = pdfText + " " + emailText + " " + formText("Borang ini telah ditutup daripada mod pengisian. Simpan nombor rujukan untuk semakan seterusnya.", "This form is now closed for editing. Keep your reference number for future follow-up.");
     $("doneHome").textContent = activeCustomerPack?.token ? formText("Kembali ke senarai borang", "Back to form list") : formText("Utama", "Home");
     $("downloadPdfDone").classList.toggle("hidden", !result.pdfReady);
