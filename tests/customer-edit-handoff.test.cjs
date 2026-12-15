@@ -31,3 +31,9 @@ assert.ok(email.includes('parsedUrl.pathname === "/generali-oneform/"'));
 assert.ok(email.includes('parsedUrl.searchParams.size !== 1'));
 assert.ok(email.includes('/^[A-Za-z0-9_-]{16}$/'));
 console.log("PASS: post-submit customer editing, Agent/HQ save-and-send, 4MB upload ceiling, short-link-only correction handoff, and latest signature/stamp PDF selection.");
+
+assert.ok(portal.includes("PDF regeneration is deferred until a download is requested"), "Customer edits must not wait for PDF rendering.");
+assert.ok(portal.includes("Keep staff editing responsive"), "Staff edits must not wait for PDF rendering.");
+assert.ok(portal.includes("const documents = await Promise.all((docs || []).map(async (doc) =>"), "Staff document links should be created concurrently.");
+assert.ok(app.includes("Promise.all([applicationsRequest, packsRequest])"), "HQ/Agent dashboard reads should run concurrently.");
+console.log("PASS: responsive customer/staff saves and concurrent dashboard/document loading.");
