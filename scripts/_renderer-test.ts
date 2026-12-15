@@ -15,7 +15,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "35";
+const PDF_RENDER_VERSION = "36";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -439,11 +439,11 @@ const overlayOriginalForm = (
       drawField(p1,data,"companyName",180,481,370,8,1);
       drawField(p1,data,"establishedDate",165,423,160,8,1);
       drawField(p1,data,"businessRegistrationNo",275,447,265,8,1);
-      drawField(p1,data,"headOfficeAddress",150,409,420,7,2);
+      drawField(p1,data,"headOfficeAddress",176,395,380,9,4);
       drawField(p1,data,"branchAddresses",160,353,390,7,2);
       markYesNo(p1,data,"kdnLicensed",518,552,306);
       const kdnLicenseLine = [displayValue(data.kdnLicenseNo), formatPdfDate("kdnLicenseExpiry", data.kdnLicenseExpiry)].filter(Boolean).join(" / ");
-      if (kdnLicenseLine) drawField(p1,{ kdnLicenseNo: kdnLicenseLine },"kdnLicenseNo",45,293,500,7,1);
+      if (kdnLicenseLine) drawField(p1,{ kdnLicenseNo: kdnLicenseLine },"kdnLicenseNo",225,297,265,9,1);
       drawField(p1,data,"coverFrom",170,264,90,8,1);
       drawField(p1,data,"coverTo",290,264,95,8,1);
       drawField(p1,data,"staffDirector",235,205,60,8,1);
