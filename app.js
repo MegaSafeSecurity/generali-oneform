@@ -1565,9 +1565,11 @@
     if (!customerState?.staffEdit) return;
     await saveCustomer();
     const result = await customerPortalRequest({ action: "create_correction_link", applicationId: customerState.applicationId }, session.access_token);
-    const url = result.shortCode
-      ? location.origin + location.pathname + "?l=" + encodeURIComponent(result.shortCode)
-      : location.origin + location.pathname + "#customer=" + result.token;
+    const shortCode = String(result.shortCode || "");
+    if (!/^[A-Za-z0-9_-]{16}$/.test(shortCode)) throw new Error(formText("Pautan pendek tidak dapat dijana. Sila cuba semula.", "A secure short link could not be created. Please try again."));
+    const customerUrl = new URL(location.pathname, location.origin);
+    customerUrl.searchParams.set("l", shortCode);
+    const url = customerUrl.toString();
     const message = formText("Sila semak maklumat borang Generali OneForm ", "Please review your Generali OneForm application ") + result.referenceNo + formText(". Lengkapkan tandatangan dan cop syarikat di pautan ini: ", ". Please add the applicant signature and company stamp using this secure link: ") + url;
     try { await navigator.clipboard.writeText(url); } catch (_) {}
     const email = customerState.customerEmail.trim();

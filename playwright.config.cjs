@@ -8,7 +8,9 @@ const staticServerCommand = process.platform === 'win32'
 
 module.exports = defineConfig({
   testDir: './tests/e2e',
-  workers: 2,
+  // The portal boot and customer-pack refresh specs share mocked network timing;
+  // a single worker avoids cross-browser CPU contention and flaky state assertions.
+  workers: 1,
   expect: { timeout: 15_000 },
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
