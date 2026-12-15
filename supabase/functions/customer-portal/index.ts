@@ -38,7 +38,7 @@ const uuidFromHmac = async (secret: string, value: string) => {
 };
 
 const validType = (value: unknown) => ["PI", "PL", "GPA", "FGI"].includes(String(value));
-const PDF_RENDER_VERSION = "36";
+const PDF_RENDER_VERSION = "37";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 const validPayload = (value: unknown) =>
   value !== null && typeof value === "object" && !Array.isArray(value)
