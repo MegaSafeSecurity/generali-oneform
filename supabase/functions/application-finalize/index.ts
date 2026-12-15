@@ -17,7 +17,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "33";
+const PDF_RENDER_VERSION = "34";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -156,6 +156,7 @@ const labels: Record<string, string> = {
   bizPaServiceTax: "Service Tax 8% (RM)",
   bizPaStampDuty: "Stamp Duty (RM)",
   bizPaEstimatedTotal: "Anggaran jumlah premium termasuk cukai dan duti (RM)",
+  bizPaTotalSumInsured: "Jumlah keseluruhan diinsuranskan (RM)",
   bank: "Bank",
   chequeNo: "No. cek",
   chequeAmount: "Jumlah cek",
@@ -707,7 +708,7 @@ const overlayOriginalForm = (
       drawImageInBox(p3,signatureImage,430,448,35,40);
     }
     const insuredRows = Array.isArray(data.insuredPersons)
-      ? data.insuredPersons.map((person: any) => [
+      ? data.insuredPersons.filter((person: any) => String(person?.name || "").trim()).map((person: any) => [
           person?.name, person?.nricPassport, person?.dateOfBirth, person?.gender, person?.plan,
           person?.occupation, person?.occupationClass, person?.nationality, person?.additionalBenefits, person?.premium,
         ].map((value) => String(value ?? "").trim()).join("|")).filter((row) => row.replace(/\|/g, "").trim())
@@ -736,6 +737,12 @@ const overlayOriginalForm = (
       if (allRows.length > 8 && Array.isArray((p7 as any).__overflow)) {
         (p7 as any).__overflow.push({ key: "insuredPersons", label: labels.insuredPersons, text: allRows.slice(8).join("\n") });
       }
+    }
+    if (p7 && Number(data.bizPaTotalSumInsured) > 0) {
+      const sumInsuredLabel = "Total Sum Insured / Jumlah Diinsuranskan: RM " +
+        Number(data.bizPaTotalSumInsured).toLocaleString("en-MY", { maximumFractionDigits: 2 });
+      // Use the unused left side of the official Total Premium row; do not cover printed labels.
+      p7.drawText(sumInsuredLabel, { x: 32, y: 151, size: 8, font: (p7 as any).__font, color: rgb(0.12,0.16,0.22) });
     }
   }
 

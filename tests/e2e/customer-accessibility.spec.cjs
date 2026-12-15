@@ -57,6 +57,18 @@ test('PI, PL and GPA customer forms meet WCAG 2.2 A/AA', async ({ page }) => {
     await page.locator('#custContinue').click();
     await expect(page.locator('#formView')).toBeVisible();
     await expect(page.locator('#custTitle')).toContainText({ PI: 'Professional Indemnity', PL: 'Public Liability Insurance', GPA: 'Biz PA Proposal Form' }[formType]);
+    if (formType === 'GPA') {
+      await expect(page.locator('.bizpa-plan-section')).toBeVisible();
+      await expect(page.locator('input[name="bizPaPlan"]:checked')).toHaveValue('1');
+      await expect(page.locator('input[name="bizPaAdditionalBenefit"]:checked')).toHaveValue('B');
+      await expect(page.locator('.bizpa-benefit-table tbody tr')).toHaveCount(18);
+      await expect(page.locator('.bizpa-benefit-details summary')).toContainText('PLAN 1');
+      await expect(page.locator('.bizpa-plan-card')).toHaveCount(3);
+      await expect(page.locator('.bizpa-plan-card').nth(1)).toContainText('RM 50,000');
+      await expect(page.locator('.bizpa-plan-card').nth(2)).toContainText('RM 100,000');
+    } else {
+      await expect(page.locator('.bizpa-plan-section')).toHaveCount(0);
+    }
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();

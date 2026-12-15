@@ -54,7 +54,7 @@ assert(finalizer.includes('drawField(p2,data,"turnoverCurrentYear",486,499.89,65
 assert(finalizer.includes('drawField(p2,data,"turnoverNextYear",486,479.04,65,7,1)'));
 assert(finalizer.includes('drawActivityBreakdown(p3,data)'));
 assert(finalizer.includes('if (overflowItems.length && formType !== "PI")'));
-assert(finalizer.includes('const PDF_RENDER_VERSION = "33"'));
+assert(finalizer.includes('const PDF_RENDER_VERSION = "34"'));
 assert(!finalizer.includes('01260019'));
 assert(finalizer.includes('drawField(p2,data,"sopReviewFrequency",54,207,400,7,1)'));
 assert(finalizer.includes('drawField(p2,data,"codeOfEthicsDetails",54,129,460,7,1)'));
@@ -95,7 +95,7 @@ assert(finalizer.includes('drawField(p1,data,"fgiTelephone",150,305,180,9,1);'))
 assert(finalizer.includes('drawField(p1,data,"fgiInsuranceFrom",150,275,140,9,1);'));
 assert(finalizer.includes('drawField(p1,data,"fgiPropertyLocation",32,238,410,9,3);'));
 assert(finalizer.includes('.filter(Boolean).slice(0, 14);'));
-assert(finalizer.includes('const PDF_RENDER_VERSION = "33"'));
+assert(finalizer.includes('const PDF_RENDER_VERSION = "34"'));
 assert(finalizer.includes('const valueLines = wrapText(item.text, (pdf as any).__font, 9, continuationWidth)'));
 assert(finalizer.includes('cacheControl: "31536000"'));
 assert(finalizer.includes('pdf.save({ useObjectStreams: formType !== "GPA" })'));
@@ -145,14 +145,14 @@ assert(finalizer.includes('action === "regenerate"') && finalizer.includes('pdf_
 assert(finalizer.includes('x-oneform-internal": service'));
 assert(finalizer.includes('completed_form_" + application.reference_no + PDF_RENDER_SUFFIX'));
 assert(!finalizer.includes('code: "PDF_NOT_FOUND"'));
-assert(rendererHarness.includes('const PDF_RENDER_VERSION = "33"'));
+assert(rendererHarness.includes('const PDF_RENDER_VERSION = "34"'));
 assert(rendererHarness.includes('wrapText(text, page.__font, fontSize, safeWidth)'));
 assert(!rendererHarness.includes('page.drawRectangle({ x: x - 1, y: baseline - 2'));
 
 assert(portal.includes('applicationId, action') && portal.includes('application.id, "regenerate"'));
 
 
-assert(portal.includes('const PDF_RENDER_VERSION = "33"'));
+assert(portal.includes('const PDF_RENDER_VERSION = "34"'));
 assert(portal.includes('apikey: anon') && portal.includes('x-oneform-internal": service'));
 assert(!portal.slice(portal.indexOf("const invokeFinalize"), portal.indexOf("Deno.serve")).includes('Authorization: "Bearer " + service'));
 assert(portal.includes('document.original_filename?.endsWith("-completed" + PDF_RENDER_SUFFIX + ".pdf")'));
@@ -169,7 +169,7 @@ assert(finalizer.slice(clearHelperStart,clearHelperEnd).includes('page.drawRecta
 assert(finalizer.includes('clearX: number, clearY: number'));
 assert(finalizer.includes('drawField(p2,data,"subcontractorNature",200,451,340,9,1)'));
 assert(finalizer.includes('drawField(p2,data,"subcontractorPayments",220,431.8,320,9,1)'));
-assert(finalizer.includes('const PDF_RENDER_VERSION = "33"'));
+assert(finalizer.includes('const PDF_RENDER_VERSION = "34"'));
 assert(rendererHarness.includes('drawImageInBox(p3,signatureImage,430,448,35,40)'));
 assert(rendererHarness.includes('drawStampInBox(p3,stampImage,470,448,65,40)'));
 assert(rendererHarness.includes('drawField(p3,data,"agentBrokerSignatureName",60,396,100,9,1)'));
@@ -201,6 +201,12 @@ assert(!finalizer.includes('drawField(p1,data,"insuranceTo",268,297,100,8,1);'))
 assert(!finalizer.includes('drawField(p3,data,"indemnityOneAccident",250,777,260,8,1);'));
 assert(!finalizer.includes('drawField(p3,data,"indemnityPolicyTerm",250,739,260,8,1);'));
 assert(!finalizer.includes('drawField(p3,data,"projectTitleDetails",190,700,350,7,3);'));
-console.log('PASS: PDF layout, box-safe text, original form checkboxes, versioned regeneration, customer recovery.');
+assert(finalizer.includes('bizPaTotalSumInsured: "Jumlah keseluruhan diinsuranskan (RM)"'));
+assert(finalizer.includes('if (p7 && Number(data.bizPaTotalSumInsured) > 0)'));
+assert(finalizer.includes('data.insuredPersons.filter((person: any) => String(person?.name || "").trim())'));
+assert(finalizer.includes('Total Sum Insured / Jumlah Diinsuranskan: RM '));
+assert(finalizer.includes('p7.drawText(sumInsuredLabel, { x: 32, y: 151, size: 8'));
+assert(rendererHarness.includes('if (p7 && Number(data.bizPaTotalSumInsured) > 0)'));
+console.log('PASS: PDF layout, box-safe text, original form checkboxes, GPA sum insured overlay, versioned regeneration, customer recovery.');
 
 assert(!finalizer.includes("JORDEN SIEW"));

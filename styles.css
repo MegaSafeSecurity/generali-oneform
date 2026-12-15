@@ -374,3 +374,22 @@ body[data-mode="app"] #tabArchived{min-height:42px;margin-top:10px}
 /* Low-power devices use a static glass surface and CSS-only active pill. */
 .nimbus-nav[data-gl="off"] .nimbus-glass{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(255,255,255,.84)}
 .nimbus-nav[data-tone="dark"][data-gl="off"] .nimbus-glass{background:rgba(10,18,40,.88)}
+
+
+/* GPA / BIZ PA plan selector and benefit schedule */
+.bizpa-benefit-choice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface,#fff)}
+.bizpa-benefit-choice legend{padding:0 6px;font-size:13px;font-weight:800;color:var(--ink)}
+.bizpa-benefit-option{display:flex;align-items:center;gap:10px;min-height:48px;padding:11px 13px;border:1px solid var(--line);border-radius:11px;background:var(--surface,#fff);font-size:12px;font-weight:700;cursor:pointer}
+.bizpa-benefit-option:has(input:checked){border-color:var(--red);background:rgba(180,35,25,.045);box-shadow:0 5px 18px rgba(180,35,25,.08)}
+.bizpa-benefit-option input{width:18px;height:18px;accent-color:var(--red);flex:0 0 auto}
+.bizpa-benefit-details{overflow:hidden;border:1px solid var(--line);border-radius:14px;background:var(--surface,#fff)}
+.bizpa-benefit-details summary{padding:14px 16px;color:var(--red);font-size:13px;font-weight:800;line-height:1.5;cursor:pointer}
+.bizpa-benefit-table-wrap{max-width:100%;overflow-x:auto;border-top:1px solid var(--line)}
+.bizpa-benefit-table{width:100%;min-width:540px;border-collapse:collapse;font-size:12px}
+.bizpa-benefit-table th,.bizpa-benefit-table td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;line-height:1.45}
+.bizpa-benefit-table th{width:34px;color:var(--muted);font-weight:700}
+.bizpa-benefit-table td:last-child{width:190px;text-align:right;font-weight:800;white-space:normal;color:var(--ink)}
+.bizpa-benefit-table tr:last-child th,.bizpa-benefit-table tr:last-child td{border-bottom:0}
+.bizpa-benefit-note{padding:12px 14px;border:1px solid var(--line);border-radius:12px;color:var(--muted);font-size:12px;line-height:1.6}
+.bizpa-suminsured{padding:14px 16px;border-radius:12px;background:#fff7f5;border:1px solid rgba(180,35,25,.2);font-size:13px;font-weight:800;color:var(--red)}
+@media(max-width:560px){.bizpa-benefit-choice{grid-template-columns:minmax(0,1fr)}.bizpa-benefit-table{min-width:500px}.bizpa-benefit-table td:last-child{width:165px}.bizpa-plan-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.bizpa-plan-card{padding:9px}.bizpa-plan-amount{font-size:11px}}
