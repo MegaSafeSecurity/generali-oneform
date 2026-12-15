@@ -278,16 +278,15 @@ Deno.serve(async (req: Request) => {
       .select("id,document_type,original_filename,mime_type,byte_size,scan_status,created_at,storage_bucket,storage_path")
       .eq("application_id", applicationId).order("created_at", { ascending: true });
     if (docsError) return json(500, { ok: false, code: "DOCUMENT_LIST_FAILED" });
-    const documents = [];
-    for (const doc of docs || []) {
+    const documents = await Promise.all((docs || []).map(async (doc) => {
       const { data: signed, error: signedError } = await admin.storage.from(doc.storage_bucket)
         .createSignedUrl(doc.storage_path, 600, { download: doc.original_filename });
-      documents.push({
+      return {
         id: doc.id, documentType: doc.document_type, fileName: doc.original_filename,
         mimeType: doc.mime_type, byteSize: doc.byte_size, scanStatus: doc.scan_status,
         createdAt: doc.created_at, url: signedError ? null : signed?.signedUrl || null,
-      });
-    }
+      };
+    }));
     return json(200, { ok: true, referenceNo: ownedApp.reference_no, documents });
   }
 
@@ -409,8 +408,8 @@ Deno.serve(async (req: Request) => {
         });
         if (eventError) return json(500, { ok: false, code: "STAFF_EDIT_AUDIT_FAILED" });
       }
-      const refreshedPdf = await invokeFinalize(url, anon, service, application.id, "regenerate");
-      return json(200, { ok: true, updatedAt: saved.updated_at, changedFields, pdfReady: refreshedPdf.ok && refreshedPdf.result?.pdfReady === true });
+      // Keep staff editing responsive. The download endpoint regenerates stale PDFs on demand.
+      return json(200, { ok: true, updatedAt: saved.updated_at, changedFields, pdfReady: null });
     }
 
     if (action === "create_correction_link") {
@@ -1154,9 +1153,9 @@ Deno.serve(async (req: Request) => {
       console.error("customer save failed", updateError?.code);
       return json(409, { ok: false, code: "CUSTOMER_EDIT_CONFLICT" });
     }
-    const isSubmitted = ["submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received"].includes(application.status);
-    const refreshedPdf = isSubmitted ? await invokeFinalize(url, anon, service, application.id, "regenerate") : null;
-    return json(200, { ok: true, updatedAt: saved.updated_at, pdfReady: refreshedPdf ? refreshedPdf.ok && refreshedPdf.result?.pdfReady === true : null });
+    // PDF regeneration is deferred until a download is requested; the download path
+    // checks the renderer suffix and refreshes stale PDFs before issuing a signed URL.
+    return json(200, { ok: true, updatedAt: saved.updated_at, pdfReady: null });
   }
 
   const expectedSubmitUpdatedAt = typeof body.expectedUpdatedAt === "string" ? body.expectedUpdatedAt : "";

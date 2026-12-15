@@ -294,13 +294,15 @@
 
   const loadApplications = async (archived = false) => {
     const archiveFilter = archived ? "not.is.null" : "is.null";
-    let rows = await api("/rest/v1/applications?select=id,reference_no,insurance_type,status,customer_email,created_at,archived_at&archived_at=" + archiveFilter + "&order=created_at.desc&limit=100");
     const host = $("appList");
     if (!host) return;
-    let packs = [];
-    if (!archived && session?.access_token) {
-      const packResult = await customerPortalRequest({ action: "staff_list_packs" }, session.access_token);
-      packs = Array.isArray(packResult.packs) ? packResult.packs : [];
+    const applicationsRequest = api("/rest/v1/applications?select=id,reference_no,insurance_type,status,customer_email,created_at,archived_at&archived_at=" + archiveFilter + "&order=created_at.desc&limit=100");
+    const packsRequest = !archived && session?.access_token
+      ? customerPortalRequest({ action: "staff_list_packs" }, session.access_token)
+      : Promise.resolve({ packs: [] });
+    let [rows, packResult] = await Promise.all([applicationsRequest, packsRequest]);
+    const packs = Array.isArray(packResult.packs) ? packResult.packs : [];
+    if (packs.length) {
       const packedIds = new Set(packs.flatMap((pack) => (pack.forms || []).map((form) => form.applicationId)));
       rows = rows.filter((row) => !packedIds.has(row.id));
     }

@@ -26,6 +26,23 @@ const templateFiles: Record<string, string> = {
   GPA: "Biz-PA-Proposal-12-2025.pdf",
   FGI: "Fidelity Guarantee Insurance.pdf",
 };
+
+// Official templates are immutable within a renderer release. Reuse bytes on warm isolates.
+const templateBytesCache = new Map<string, Promise<Uint8Array>>();
+const loadTemplateBytes = (template: string) => {
+  let cached = templateBytesCache.get(template);
+  if (!cached) {
+    cached = (async () => {
+      const templateUrl = "https://raw.githubusercontent.com/MegaSafeSecurity/generali-oneform/main/templates/" + template;
+      const response = await fetch(templateUrl);
+      if (!response.ok) throw new Error("TEMPLATE_DOWNLOAD_FAILED");
+      return new Uint8Array(await response.arrayBuffer());
+    })();
+    templateBytesCache.set(template, cached);
+    cached.catch(() => templateBytesCache.delete(template));
+  }
+  return cached.then((bytes) => new Uint8Array(bytes));
+};
 const labels: Record<string, string> = {
   companyName: "Nama syarikat",
   establishedDate: "Tarikh ditubuhkan",
@@ -878,10 +895,8 @@ Deno.serve(async (req: Request) => {
 
   let activeSubmissionId: string | null = null;
   try {
-    const templateUrl = "https://raw.githubusercontent.com/MegaSafeSecurity/generali-oneform/main/templates/" + template;
-    const templateResponse = await fetch(templateUrl);
-    if (!templateResponse.ok) throw new Error("TEMPLATE_DOWNLOAD_FAILED");
-    const pdf = await PDFDocument.load(new Uint8Array(await templateResponse.arrayBuffer()));
+    const templateBytes = await loadTemplateBytes(template);
+    const pdf = await PDFDocument.load(templateBytes);
     const font = await pdf.embedFont(StandardFonts.Helvetica);
     const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
     (pdf as any).__font = font;
@@ -899,13 +914,20 @@ Deno.serve(async (req: Request) => {
     let signatureMime: string | undefined;
     let stampBytes: Uint8Array | undefined;
     let stampMime: string | undefined;
-    for (const doc of documents || []) {
-      if (doc.scan_status !== "clean") continue;
-      const { data: blob } = await admin.storage.from(doc.storage_bucket).download(doc.storage_path);
-      if (!blob) continue;
-      const bytes = new Uint8Array(await blob.arrayBuffer());
-      if (doc.document_type === "applicant_signature") { signatureBytes = bytes; signatureMime = doc.mime_type; }
-      if (doc.document_type === "company_stamp") { stampBytes = bytes; stampMime = doc.mime_type; }
+    const imageDocuments = await Promise.all((documents || [])
+      .filter((doc: any) => doc.scan_status === "clean")
+      .map(async (doc: any) => {
+        const { data: blob } = await admin.storage.from(doc.storage_bucket).download(doc.storage_path);
+        return blob ? { documentType: doc.document_type, mimeType: doc.mime_type, bytes: new Uint8Array(await blob.arrayBuffer()) } : null;
+      }));
+    for (const imageDocument of imageDocuments) {
+      if (!imageDocument) continue;
+      if (imageDocument.documentType === "applicant_signature") {
+        signatureBytes = imageDocument.bytes; signatureMime = imageDocument.mimeType;
+      }
+      if (imageDocument.documentType === "company_stamp") {
+        stampBytes = imageDocument.bytes; stampMime = imageDocument.mimeType;
+      }
     }
 
     const coverPages = 0; // Keep the official Generali PDF pages as the complete output; no added cover/summary pages.
