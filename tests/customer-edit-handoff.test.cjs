@@ -37,3 +37,9 @@ assert.ok(portal.includes("Keep staff editing responsive"), "Staff edits must no
 assert.ok(portal.includes("const documents = await Promise.all((docs || []).map(async (doc) =>"), "Staff document links should be created concurrently.");
 assert.ok(app.includes("Promise.all([applicationsRequest, packsRequest])"), "HQ/Agent dashboard reads should run concurrently.");
 console.log("PASS: responsive customer/staff saves and concurrent dashboard/document loading.");
+
+assert.ok(portal.includes("EdgeRuntime.waitUntil("), "Customer submit must schedule PDF finalization as a background task.");
+assert.ok(portal.includes("customer PDF finalization background task failed"), "Background finalization failures must be logged for recovery.");
+assert.ok(portal.includes('pdfReady: false'), "Customer submit must return immediately with an explicit pending-PDF state.");
+assert.ok(!portal.includes("const finalize = await invokeFinalize(url, anon, service, application.id);"), "Customer submit must not wait for PDF finalization.");
+console.log("PASS: customer submit acknowledges immediately while PDF finalization runs in the Edge Function background.");
