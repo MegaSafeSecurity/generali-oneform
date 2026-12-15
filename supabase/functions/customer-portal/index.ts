@@ -362,12 +362,15 @@ Deno.serve(async (req: Request) => {
       if (!["draft", "needs_correction", "submitted", "under_review", "approved_by_agent", "email_queued", "email_sent", "delivery_failed", "hq_acknowledged", "hq_reference_received"].includes(application.status)) {
         return json(409, { ok: false, code: "STAFF_EDIT_NOT_ALLOWED" });
       }
-      const sharedProfile = await buildSharedProfile(admin, application);
-      const { data: signatureDocs, error: signatureDocsError } = await admin.from("application_documents")
-        .select("id,document_type,original_filename,mime_type,byte_size,scan_status,created_at")
-        .eq("application_id", application.id)
-        .in("document_type", ["applicant_signature", "company_stamp"])
-        .order("created_at", { ascending: true });
+      const [sharedProfile, signatureDocsResult] = await Promise.all([
+        buildSharedProfile(admin, application),
+        admin.from("application_documents")
+          .select("id,document_type,original_filename,mime_type,byte_size,scan_status,created_at")
+          .eq("application_id", application.id)
+          .in("document_type", ["applicant_signature", "company_stamp"])
+          .order("created_at", { ascending: true }),
+      ]);
+      const { data: signatureDocs, error: signatureDocsError } = signatureDocsResult;
       if (signatureDocsError) return json(500, { ok: false, code: "SIGNATURE_DOCUMENT_LOOKUP_FAILED" });
       return json(200, {
         ok: true, referenceNo: application.reference_no, formType: application.insurance_type,
@@ -956,7 +959,7 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  if (!["load", "save", "submit", "upload", "download"].includes(action)) {
+  if (!["load", "save", "submit", "upload", "download", "status"].includes(action)) {
     return json(400, { ok: false, code: "INVALID_ACTION" });
   }
   const token = typeof body.token === "string" ? body.token : "";
@@ -988,11 +991,15 @@ Deno.serve(async (req: Request) => {
     .select("pack_id").eq("application_id", application.id).maybeSingle();
   if (packMembershipError) return json(500, { ok: false, code: "APPLICATION_PACK_MEMBERSHIP_FAILED" });
   if (packMembership) {
-    const { data: parentLink, error: parentLinkError } = await admin.from("guest_pack_links")
-      .select("expires_at,revoked_at").eq("pack_id", packMembership.pack_id)
-      .order("created_at", { ascending: false }).limit(1).maybeSingle();
-    const { data: parentPack, error: parentPackError } = await admin.from("application_packs")
-      .select("status").eq("id", packMembership.pack_id).maybeSingle();
+    const [parentLinkResult, parentPackResult] = await Promise.all([
+      admin.from("guest_pack_links")
+        .select("expires_at,revoked_at").eq("pack_id", packMembership.pack_id)
+        .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      admin.from("application_packs")
+        .select("status").eq("id", packMembership.pack_id).maybeSingle(),
+    ]);
+    const { data: parentLink, error: parentLinkError } = parentLinkResult;
+    const { data: parentPack, error: parentPackError } = parentPackResult;
     if (parentLinkError || parentPackError) return json(500, { ok: false, code: "APPLICATION_PACK_PARENT_LOOKUP_FAILED" });
     if (!parentLink || parentLink.revoked_at || new Date(parentLink.expires_at).getTime() <= Date.now()
       || !parentPack || ["cancelled", "expired"].includes(parentPack.status)) {
@@ -1000,11 +1007,40 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  if (action === "status") {
+    const [pdfResult, emailResult] = await Promise.all([
+      admin.from("application_documents")
+        .select("original_filename").eq("application_id", application.id)
+        .eq("document_type", "completed_form_pdf")
+        .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      admin.from("email_submissions")
+        .select("status").eq("application_id", application.id)
+        .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    ]);
+    if (pdfResult.error || emailResult.error) return json(500, { ok: false, code: "SUBMISSION_STATUS_LOOKUP_FAILED" });
+    const pdfReady = Boolean(pdfResult.data?.original_filename?.endsWith("-completed" + PDF_RENDER_SUFFIX + ".pdf"));
+    const gmailReady = Boolean(Deno.env.get("GOOGLE_CLIENT_ID") && Deno.env.get("GOOGLE_CLIENT_SECRET") && Deno.env.get("GOOGLE_REFRESH_TOKEN"));
+    const emailStatus = emailResult.data?.status === "queued" && !gmailReady
+      ? "pending_setup"
+      : (emailResult.data?.status || (application.status === "delivery_failed" ? "delivery_failed" : "processing"));
+    return json(200, {
+      ok: true,
+      referenceNo: application.reference_no,
+      status: application.status,
+      pdfReady,
+      emailStatus,
+    });
+  }
+
   if (action === "load") {
-    const { data: docs } = await admin.from("application_documents")
-      .select("id,document_type,original_filename,mime_type,byte_size,scan_status")
-      .eq("application_id", application.id).order("created_at", { ascending: true });
-    const sharedProfile = await buildSharedProfile(admin, application);
+    const [docsResult, sharedProfile] = await Promise.all([
+      admin.from("application_documents")
+        .select("id,document_type,original_filename,mime_type,byte_size,scan_status")
+        .eq("application_id", application.id).order("created_at", { ascending: true }),
+      buildSharedProfile(admin, application),
+    ]);
+    if (docsResult.error) return json(500, { ok: false, code: "APPLICATION_DOCUMENT_LOOKUP_FAILED" });
+    const docs = docsResult.data;
     return json(200, {
       ok: true,
       referenceNo: application.reference_no,
@@ -1183,23 +1219,22 @@ Deno.serve(async (req: Request) => {
     metadata: { form_type: application.insurance_type },
   });
 
-  EdgeRuntime.waitUntil((async () => {
-    try {
-      const finalize = await invokeFinalize(url, anon, service, application.id);
-      if (!finalize.ok || finalize.result?.pdfReady !== true) {
-        console.error("customer PDF finalization background task failed", finalize.result?.code || finalize.status);
-      }
-    } catch (error) {
-      console.error("customer PDF finalization background task failed", error instanceof Error ? error.message : "UNKNOWN");
-    }
-  })());
-
-  return json(200, {
+  // Submit the customer record immediately. PDF rendering and HQ email delivery
+  // continue as a tracked Edge Function background task.
+  const finalizeTask = invokeFinalize(url, anon, service, application.id)
+    .then((finalize) => {
+      if (!finalize.ok) console.error("customer submit finalization failed", finalize.result?.code || finalize.status);
+    })
+    .catch((error) => {
+      console.error("customer submit finalization crashed", error instanceof Error ? error.message : "UNKNOWN");
+    });
+  EdgeRuntime.waitUntil(finalizeTask);
+  return json(202, {
     ok: true,
     referenceNo: application.reference_no,
     status: "submitted",
     pdfReady: false,
     emailStatus: "processing",
-    finalizeCode: null,
+    processing: true,
   });
 });

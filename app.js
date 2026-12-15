@@ -1586,6 +1586,39 @@
     customerState = null; showOnly("dashView"); await loadApplications();
   };
 
+  const pollCustomerSubmission = async (token) => {
+    const deadline = Date.now() + 30000;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      if (!customerState || customerState.token !== token || $("doneView")?.classList.contains("hidden")) return;
+      try {
+        const status = await customerPortalRequest({ action: "status", token });
+        if (status.pdfReady) {
+          const emailText = status.emailStatus === "sent"
+            ? formText("E-mel telah dihantar kepada HQ.", "The email has been sent to HQ.")
+            : status.emailStatus === "pending_setup"
+              ? formText("PDF tersedia, tetapi penghantaran e-mel memerlukan konfigurasi Gmail OAuth.", "The PDF is ready, but email delivery requires Gmail OAuth configuration.")
+              : formText("Status e-mel: " + (status.emailStatus || "menunggu"), "Email status: " + (status.emailStatus || "pending"));
+          $("doneText").textContent = formText("Permohonan berjaya dihantar. PDF akhir telah dijana.", "Your application was submitted and the final PDF is ready.") + " " + emailText + " " +
+            formText("Simpan nombor rujukan untuk semakan seterusnya.", "Keep your reference number for future follow-up.");
+          $("downloadPdfDone").classList.remove("hidden");
+          return;
+        }
+        if (status.status === "delivery_failed") {
+          $("doneText").textContent = formText("Permohonan diterima, tetapi PDF belum siap. Tekan butang muat turun untuk cuba jana semula.", "Your application was received, but the PDF is not ready. Use the download button to retry generation.");
+          $("downloadPdfDone").classList.remove("hidden");
+          return;
+        }
+      } catch (error) {
+        console.warn("[Generali OneForm] submission status:", error.message);
+      }
+    }
+    if (customerState?.token === token && !$("doneView")?.classList.contains("hidden")) {
+      $("doneText").textContent = formText("Permohonan telah diterima. PDF masih diproses; anda boleh cuba buka semula melalui butang di bawah.", "Your application was received. The PDF is still processing; you can retry using the button below.");
+      $("downloadPdfDone").classList.remove("hidden");
+    }
+  };
+
   const submitCustomer = async () => {
     if (customerState.staffEdit) {
       await saveCustomer();
@@ -1615,20 +1648,24 @@
       expectedUpdatedAt: customerState.updatedAt,
     });
     $("referenceNo").textContent = result.referenceNo || customerState.referenceNo;
-    const pdfText = result.pdfReady
-      ? "Permohonan anda berjaya dihantar. PDF akhir telah dijana."
-      : "Permohonan anda berjaya dihantar. PDF akhir sedang dijana di latar belakang. Sila buka semula pautan borang untuk memuat turun apabila siap.";
-    const emailText = result.emailStatus === "sent"
-      ? "E-mel telah dihantar kepada HQ."
-      : result.emailStatus === "processing"
-        ? "E-mel kepada HQ akan diproses selepas PDF siap."
+    customerState.status = "submitted";
+    const pdfText = result.processing
+      ? formText("Permohonan berjaya dihantar. PDF akhir sedang dijana di latar belakang.", "Your application was submitted. The final PDF is being generated in the background.")
+      : result.pdfReady
+        ? formText("Permohonan anda berjaya dihantar. PDF akhir telah dijana.", "Your application was submitted and the final PDF is ready.")
+        : formText("Permohonan anda berjaya dihantar. PDF akhir sedang diproses.", "Your application was submitted. The final PDF is processing.");
+    const emailText = result.processing
+      ? formText("Status e-mel akan dikemas kini selepas PDF siap.", "Email status will update after the PDF is ready.")
+      : result.emailStatus === "sent"
+        ? formText("E-mel telah dihantar kepada HQ.", "The email has been sent to HQ.")
         : result.emailStatus === "pending_setup"
-          ? "PDF tersedia, tetapi penghantaran e-mel memerlukan konfigurasi Gmail OAuth."
-          : "Status e-mel: " + (result.emailStatus || "menunggu");
+          ? formText("PDF tersedia, tetapi penghantaran e-mel memerlukan konfigurasi Gmail OAuth.", "The PDF is ready, but email delivery requires Gmail OAuth configuration.")
+          : formText("Status e-mel: " + (result.emailStatus || "menunggu"), "Email status: " + (result.emailStatus || "pending"));
     $("doneText").textContent = pdfText + " " + emailText + " " + formText("Borang ini telah ditutup daripada mod pengisian. Simpan nombor rujukan untuk semakan seterusnya.", "This form is now closed for editing. Keep your reference number for future follow-up.");
     $("doneHome").textContent = activeCustomerPack?.token ? formText("Kembali ke senarai borang", "Back to form list") : formText("Utama", "Home");
     $("downloadPdfDone").classList.toggle("hidden", !result.pdfReady);
     showOnly("doneView");
+    if (result.processing) void pollCustomerSubmission(customerState.token);
   };
 
   const downloadCustomerPdf = async () => {

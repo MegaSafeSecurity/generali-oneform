@@ -150,6 +150,76 @@ test('customer submission has persistent feedback and a live success target', as
   await expect(page.locator('#doneText')).toHaveAttribute('aria-live', 'polite');
 });
 
+test('customer submit returns immediately and updates when background PDF is ready', async ({ page }) => {
+  let submitCalls = 0;
+  let statusCalls = 0;
+  await page.route('**/functions/v1/customer-portal', async (route) => {
+    const payload = route.request().postDataJSON();
+    if (payload.action === 'load_pack') {
+      await route.fulfill({
+        status: 404,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: false, code: 'PACK_LINK_INVALID_OR_EXPIRED' })
+      });
+      return;
+    }
+    if (payload.action === 'load') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true, formType: 'PI', formData: {}, sharedProfile: {},
+          customerEmail: 'customer@example.test', referenceNo: 'GO-PI00000099',
+          status: 'draft', editable: true, expiresAt: '2026-12-18T00:00:00.000Z',
+          updatedAt: '2026-12-11T00:00:00.000Z',
+          documents: [{ document_type: 'applicant_signature' }, { document_type: 'company_stamp' }]
+        })
+      });
+      return;
+    }
+    if (payload.action === 'submit') {
+      submitCalls += 1;
+      await route.fulfill({
+        status: 202,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true, referenceNo: 'GO-PI00000099', status: 'submitted',
+          pdfReady: false, emailStatus: 'processing', processing: true
+        })
+      });
+      return;
+    }
+    if (payload.action === 'status') {
+      statusCalls += 1;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true, referenceNo: 'GO-PI00000099', status: 'email_queued',
+          pdfReady: true, emailStatus: 'sent'
+        })
+      });
+      return;
+    }
+    await route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'UNEXPECTED_TEST_ACTION' }) });
+  });
+
+  await page.goto('/?l=abcdefghijklmnop');
+  await expect(page.locator('#custContinue')).toBeVisible();
+  await page.locator('#custContinue').click();
+  await expect(page.locator('#formView')).toBeVisible();
+  await page.evaluate(() => {
+    const declaration = document.querySelector('#confirmAccuracy');
+    if (declaration) declaration.checked = true;
+    document.querySelector('#submitApplication')?.click();
+  });
+  await expect(page.locator('#doneView')).toBeVisible();
+  await expect(page.locator('#doneText')).toContainText('PDF akhir telah dijana');
+  await expect(page.locator('#downloadPdfDone')).toBeVisible();
+  expect(submitCalls).toBe(1);
+  expect(statusCalls).toBeGreaterThan(0);
+});
+
 test('guest-link failures stay on the customer screen and never show staff login', async ({ page }) => {
   await page.route('**/functions/v1/customer-portal', async (route) => {
     const payload = route.request().postDataJSON();

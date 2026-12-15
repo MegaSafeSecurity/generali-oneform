@@ -38,11 +38,15 @@ assert.ok(portal.includes("const documents = await Promise.all((docs || []).map(
 assert.ok(app.includes("Promise.all([applicationsRequest, packsRequest])"), "HQ/Agent dashboard reads should run concurrently.");
 console.log("PASS: responsive customer/staff saves and concurrent dashboard/document loading.");
 
-assert.ok(portal.includes("EdgeRuntime.waitUntil("), "Customer submit must schedule PDF finalization as a background task.");
-assert.ok(portal.includes("customer PDF finalization background task failed"), "Background finalization failures must be logged for recovery.");
-assert.ok(portal.includes('pdfReady: false'), "Customer submit must return immediately with an explicit pending-PDF state.");
-const backgroundFinalizeStart = portal.indexOf("EdgeRuntime.waitUntil(");
-const backgroundFinalizeEnd = portal.indexOf("  return json(200, {", backgroundFinalizeStart);
-assert.ok(backgroundFinalizeStart >= 0 && backgroundFinalizeEnd > backgroundFinalizeStart, "Customer finalization must be scheduled outside the response path.");
-assert.ok(portal.slice(backgroundFinalizeStart, backgroundFinalizeEnd).includes("await invokeFinalize(url, anon, service, application.id)"), "Background task must invoke the existing PDF finalizer.");
-console.log("PASS: customer submit acknowledges immediately while PDF finalization runs in the Edge Function background.");
+
+assert.ok(portal.includes('EdgeRuntime.waitUntil(finalizeTask)'), "Customer submit must return before PDF/email finalization completes.");
+assert.ok(portal.includes('if (action === "status")'), "Customer needs a token-protected status endpoint for background finalization.");
+assert.ok(portal.includes('pdfReady = Boolean(pdfResult.data?.original_filename?.endsWith("-completed" + PDF_RENDER_SUFFIX + ".pdf"))'));
+assert.ok(portal.includes('const [parentLinkResult, parentPackResult] = await Promise.all(['), "Guest pack parent checks should run concurrently.");
+assert.ok(portal.includes('const [docsResult, sharedProfile] = await Promise.all(['), "Customer load and shared profile reads should run concurrently.");
+assert.ok(portal.includes('const [sharedProfile, signatureDocsResult] = await Promise.all(['), "Staff load and signature-document reads should run concurrently.");
+assert.ok(app.includes("pollCustomerSubmission"), "Customer success screen should poll background PDF status.");
+assert.ok(html.includes("app.js?v=20261215-asyncsubmit1"), "The customer submit flow must bypass cached app.js assets.");
+assert.ok(app.includes('customerPortalRequest({ action: "status", token })'), "Customer status polling must use the secure portal endpoint.");
+assert.ok(app.includes("if (result.processing) void pollCustomerSubmission(customerState.token)"));
+console.log("PASS: fast customer submit response, background PDF/email finalization, status polling, and parallel customer/staff reads.");
