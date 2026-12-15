@@ -863,9 +863,11 @@
               const option = document.createElement("option"); option.value = value; option.textContent = text || formText("Pilih","Select"); control.appendChild(option);
             });
           } else if (key === "occupationClass") {
-            [["",formText("Pilih kelas pekerjaan","Select occupation class")],["CLASS 1 & 2",formText("Kelas 1 & 2 — Bukan Manual","Class 1 & 2 — Non-Manual")],["CLASS 3",formText("Kelas 3 — Manual","Class 3 — Manual")]].forEach(([value,text]) => {
+            [["",formText("Pilih kelas pekerjaan","Select occupation class")],["CLASS 1",formText("Class 1 — Staf pejabat / pentadbiran","Class 1 — Office / administrative staff")],["CLASS 2",formText("Class 2 — Penyelia lapangan / pengawal tidak bersenjata","Class 2 — Field supervisor / unarmed security guard")],["CLASS 3",formText("Class 3 — Pengawal bersenjata / tugas risiko tinggi","Class 3 — Armed guard / high-risk duties")],["CLASS 1 & 2",formText("Class 1 & 2 — Pilihan rekod lama; sila semak","Class 1 & 2 — Legacy selection; please review")]].forEach(([value,text]) => {
               const option = document.createElement("option"); option.value = value; option.textContent = text; control.appendChild(option);
             });
+            control.title = formText("Class 1: Staf pejabat / pentadbiran. Class 2: Penyelia lapangan / pengawal tidak bersenjata. Class 3: Pengawal bersenjata / tugas risiko tinggi.", "Class 1: Office / administrative staff. Class 2: Field supervisor / unarmed security guard. Class 3: Armed guard / high-risk duties.");
+            control.setAttribute("aria-label", formText("Kelas pekerjaan. Class 1: pentadbiran; Class 2: penyelia lapangan atau pengawal tidak bersenjata; Class 3: pengawal bersenjata atau tugas risiko tinggi.", "Occupation class. Class 1: administration; Class 2: field supervisor or unarmed guard; Class 3: armed guard or high-risk duties."));
           } else control.type = "text";
           if (key === "dateOfBirth") control.placeholder = "DD/MM/YYYY";
           control.value = key === "dateOfBirth" ? displayBirthDate(person[key]) : uppercaseEntry(person[key] || "");
@@ -967,119 +969,224 @@
     const calculator = window.GENERALI_BIZ_PA;
     if (!calculator) throw new Error(formText("Kalkulator Biz PA tidak dapat dimuat. Muat semula halaman.", "Biz PA calculator could not load. Refresh the page."));
     const data = customerState.formData;
+    const existingPlan = String(data.bizPaPlan || "1").replace(/^PLAN\s*/i, "");
+    data.bizPaPlan = ["1", "2", "3"].includes(existingPlan) ? existingPlan : "1";
+    data.bizPaAdditionalBenefit = data.bizPaAdditionalBenefit === "A" || data.bizPaWeeklyComp === "Yes" ? "A" : "B";
+    data.bizPaWeeklyComp = data.bizPaAdditionalBenefit === "A" ? "Yes" : "No";
+    if (!data.bizPaCashless) data.bizPaCashless = "No";
+
     const section = document.createElement("fieldset");
     section.className = "form-section bizpa-plan-section";
-    const legend = document.createElement("legend"); legend.textContent = formText("Pilihan pelan perlindungan Biz PA", "Biz PA protection plan selection");
+    const legend = document.createElement("legend");
+    legend.textContent = formText("Pilihan pelan perlindungan Biz PA", "Biz PA protection plan selection");
     section.appendChild(legend);
-    const intro = document.createElement("p"); intro.className = "bizpa-intro";
-    intro.textContent = formText("Pilih satu pelan untuk semua ahli yang disenaraikan. Premium dikira mengikut kelas pekerjaan dan bilangan ahli. Minimum 5 pekerja bagi satu polisi.", "Choose one plan for all listed members. Premium is calculated by occupation class and number of members. Minimum 5 employees per policy.");
+
+    const intro = document.createElement("p");
+    intro.className = "bizpa-intro";
+    intro.textContent = formText("Pilih satu pelan untuk semua pekerja. Plan 1 dipilih secara lalai; Plan 2 dan Plan 3 tersedia untuk pilihan seterusnya.", "Choose one plan for all employees. Plan 1 is selected by default; Plan 2 and Plan 3 are available as future options.");
     section.appendChild(intro);
+
+    const planGrid = document.createElement("div");
+    planGrid.className = "bizpa-plan-grid";
+    calculator.plans.slice(0, 3).forEach((plan) => {
+      const card = document.createElement("label");
+      card.className = "bizpa-plan-card";
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "bizPaPlan";
+      radio.value = String(plan.id);
+      radio.checked = data.bizPaPlan === String(plan.id);
+      radio.required = true;
+      const title = document.createElement("strong");
+      title.textContent = "Plan " + plan.id;
+      const insured = document.createElement("span");
+      insured.className = "bizpa-plan-amount";
+      insured.textContent = calculator.money(plan.sumInsured) + formText(" jumlah diinsuranskan / orang", " sum insured / person");
+      const detail = document.createElement("small");
+      detail.textContent = formText("Jumlah perlindungan bagi setiap pekerja", "Cover amount for each employee");
+      card.append(radio, title, insured, detail);
+      radio.addEventListener("change", () => {
+        data.bizPaPlan = radio.value;
+        update();
+      });
+      planGrid.appendChild(card);
+    });
+    section.appendChild(planGrid);
+
+    const benefitChoice = document.createElement("fieldset");
+    benefitChoice.className = "bizpa-benefit-choice";
+    const benefitLegend = document.createElement("legend");
+    benefitLegend.textContent = formText("Faedah tambahan", "Additional Benefits");
+    benefitChoice.appendChild(benefitLegend);
+    const benefitOptions = [
+      { code: "B", weekly: "No", ms: "B — Tanpa Faedah Mingguan", en: "B — Without Weekly Benefit" },
+      { code: "A", weekly: "Yes", ms: "A — Dengan Faedah Mingguan", en: "A — With Weekly Benefit" },
+    ];
+    benefitOptions.forEach((item) => {
+      const label = document.createElement("label");
+      label.className = "bizpa-benefit-option";
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "bizPaAdditionalBenefit";
+      radio.value = item.code;
+      radio.checked = data.bizPaAdditionalBenefit === item.code;
+      radio.required = true;
+      const text = document.createElement("span");
+      text.textContent = currentLanguage === "en" ? item.en : item.ms;
+      label.append(radio, text);
+      radio.addEventListener("change", () => {
+        data.bizPaAdditionalBenefit = item.code;
+        data.bizPaWeeklyComp = item.weekly;
+        update();
+      });
+      benefitChoice.appendChild(label);
+    });
+    section.appendChild(benefitChoice);
+
+    const scheduleHost = document.createElement("div");
+    scheduleHost.className = "bizpa-benefit-schedule";
+    section.appendChild(scheduleHost);
+
+    const cashless = document.createElement("label");
+    cashless.className = "bizpa-toggle";
+    const cashlessInput = document.createElement("input");
+    cashlessInput.type = "checkbox";
+    cashlessInput.checked = data.bizPaCashless === "Yes";
+    cashlessInput.addEventListener("change", () => {
+      data.bizPaCashless = cashlessInput.checked ? "Yes" : "No";
+      update();
+    });
+    const cashlessText = document.createElement("span");
+    const cashlessTitle = document.createElement("b");
+    cashlessTitle.textContent = "Cashless Hospital Facility";
+    const cashlessNote = document.createElement("small");
+    cashlessNote.textContent = formText("Pilihan tambahan berasingan daripada kod A/B pada borang.", "An optional extra separate from the A/B code printed on the form.");
+    cashlessText.append(cashlessTitle, cashlessNote);
+    cashless.append(cashlessInput, cashlessText);
+    const options = document.createElement("div");
+    options.className = "bizpa-options";
+    options.appendChild(cashless);
+    section.appendChild(options);
+
+    const sumInsuredBox = document.createElement("div");
+    sumInsuredBox.className = "bizpa-suminsured";
+    sumInsuredBox.setAttribute("aria-live", "polite");
+    section.appendChild(sumInsuredBox);
+
     const classSummary = document.createElement("p");
     classSummary.className = "bizpa-class-summary";
     classSummary.setAttribute("aria-live", "polite");
     section.appendChild(classSummary);
-    const planGrid = document.createElement("div"); planGrid.className = "bizpa-plan-grid";
-    const selected = String(data.bizPaPlan || "");
-    calculator.plans.forEach((plan) => {
-      const card = document.createElement("label"); card.className = "bizpa-plan-card";
-      const radio = document.createElement("input");
-      radio.type = "radio"; radio.name = "bizPaPlan"; radio.value = String(plan.id);
-      radio.checked = selected === String(plan.id); radio.required = true;
-      const title = document.createElement("strong"); title.textContent = "Plan " + plan.id;
-      const insured = document.createElement("span"); insured.className = "bizpa-plan-amount";
-      insured.textContent = calculator.money(plan.death) + formText(" manfaat kematian akibat kemalangan", " accidental death benefit");
-      const detail = document.createElement("small");
-      detail.textContent = calculator.money(plan.medical) + formText(" perubatan · ", " medical · ") + calculator.money(plan.hospital) + formText("/hari hospital", "/day hospital");
-      const weekly = document.createElement("small"); weekly.textContent = "Weekly TTD: " + calculator.money(plan.weeklyTTD);
-      const noWeekly12 = calculator.rates.personalAccident.class12[plan.id - 1] + calculator.rates.additionalWithoutWeekly.class12[plan.id - 1];
-      const withWeekly12 = calculator.rates.personalAccident.class12[plan.id - 1] + calculator.rates.additionalWithWeekly.class12[plan.id - 1];
-      const noWeekly3 = calculator.rates.personalAccident.class3[plan.id - 1] === null ? null : calculator.rates.personalAccident.class3[plan.id - 1] + calculator.rates.additionalWithoutWeekly.class3[plan.id - 1];
-      const withWeekly3 = calculator.rates.personalAccident.class3[plan.id - 1] === null ? null : calculator.rates.personalAccident.class3[plan.id - 1] + calculator.rates.additionalWithWeekly.class3[plan.id - 1];
-      const rateLine = document.createElement("small");
-      rateLine.textContent = formText("Premium/ahli tanpa Weekly: Class 1&2 ", "Premium/member without Weekly: Class 1&2 ") + calculator.money(noWeekly12) + " · Class 3 " + (noWeekly3 === null ? "N/A" : calculator.money(noWeekly3));
-      const weeklyRateLine = document.createElement("small");
-      weeklyRateLine.textContent = formText("Dengan Weekly: Class 1&2 ", "With Weekly: Class 1&2 ") + calculator.money(withWeekly12) + " · Class 3 " + (withWeekly3 === null ? "N/A" : calculator.money(withWeekly3));
-      card.append(radio, title, insured, detail, weekly, rateLine, weeklyRateLine);
-      radio.addEventListener("change", () => { data.bizPaPlan = radio.value; update(); });
-      planGrid.appendChild(card);
-    });
-    section.appendChild(planGrid);
-    const options = document.createElement("div"); options.className = "bizpa-options";
-    const makeToggle = (key, label, note) => {
-      const wrap = document.createElement("label"); wrap.className = "bizpa-toggle";
-      const input = document.createElement("input"); input.type = "checkbox"; input.checked = data[key] === "Yes";
-      input.addEventListener("change", () => { data[key] = input.checked ? "Yes" : "No"; update(); });
-      const copy = document.createElement("span");
-      const title = document.createElement("b"); title.textContent = label;
-      const desc = document.createElement("small"); desc.textContent = note;
-      copy.append(title, desc); wrap.append(input, copy); return wrap;
-    };
-    if (!data.bizPaWeeklyComp) data.bizPaWeeklyComp = "No";
-    if (!data.bizPaCashless) data.bizPaCashless = "No";
-    options.append(makeToggle("bizPaWeeklyComp", "Weekly Compensation", formText("Manfaat Temporary Total / Partial Disablement; kadar tambahan berbeza.", "Temporary Total / Partial Disablement benefit; additional rates apply.")),
-      makeToggle("bizPaCashless", "Cashless Hospital Facility", formText("Tambahan RM10 bagi setiap ahli; had maksimum RM2,000 seperti brosur.", "Additional RM10 per member; maximum limit RM2,000 as stated in the brochure.")));
-    section.appendChild(options);
-    const estimateBox = document.createElement("div"); estimateBox.className = "bizpa-estimate";
+
+    const estimateBox = document.createElement("div");
+    estimateBox.className = "bizpa-estimate";
     estimateBox.setAttribute("aria-live", "polite");
-    const estimateTitle = document.createElement("strong"); estimateTitle.textContent = formText("Anggaran premium", "Premium estimate");
+    const estimateTitle = document.createElement("strong");
+    estimateTitle.textContent = formText("Anggaran premium", "Premium estimate");
     const estimateMessage = document.createElement("p");
-    const estimateTotal = document.createElement("div"); estimateTotal.className = "bizpa-total";
-    estimateBox.append(estimateTitle, estimateMessage, estimateTotal); section.appendChild(estimateBox);
+    const estimateTotal = document.createElement("div");
+    estimateTotal.className = "bizpa-total";
+    estimateBox.append(estimateTitle, estimateMessage, estimateTotal);
+    section.appendChild(estimateBox);
     host.appendChild(section);
+
+    const updateSchedule = () => {
+      scheduleHost.replaceChildren();
+      if (data.bizPaPlan !== "1" || data.bizPaAdditionalBenefit !== "B") {
+        const note = document.createElement("p");
+        note.className = "bizpa-benefit-note";
+        note.textContent = formText(
+          "Jadual 18 manfaat yang dipaparkan tersedia untuk Plan 1 — B (Without Weekly Benefit) berdasarkan maklumat yang diberikan.",
+          "The 18-benefit schedule shown is for Plan 1 — B (Without Weekly Benefit), based on the supplied details."
+        );
+        scheduleHost.appendChild(note);
+        return;
+      }
+      const details = document.createElement("details");
+      details.className = "bizpa-benefit-details";
+      details.open = true;
+      const summary = document.createElement("summary");
+      summary.textContent = currentLanguage === "en" ? "Protection Benefit Schedule — PLAN 1 (Additional Benefit W/O Weekly Benefit)" : "Jadual Manfaat Perlindungan — PLAN 1 (Additional Benefit W/O Weekly Benefit)";
+      details.appendChild(summary);
+      const tableWrap = document.createElement("div");
+      tableWrap.className = "bizpa-benefit-table-wrap";
+      tableWrap.tabIndex = 0;
+      tableWrap.setAttribute("role", "region");
+      tableWrap.setAttribute("aria-label", formText("Jadual 18 manfaat perlindungan, boleh ditatal secara mendatar", "18-item protection benefit table, horizontally scrollable"));
+      const table = document.createElement("table");
+      table.className = "bizpa-benefit-table";
+      const body = document.createElement("tbody");
+      calculator.benefits.forEach((benefit, index) => {
+        const row = document.createElement("tr");
+        const number = document.createElement("th");
+        number.scope = "row";
+        number.textContent = String(index + 1);
+        const label = document.createElement("td");
+        label.textContent = benefit.label;
+        const amount = document.createElement("td");
+        amount.className = "bizpa-benefit-amount";
+        amount.textContent = benefit.amount;
+        row.append(number, label, amount);
+        body.appendChild(row);
+      });
+      table.appendChild(body);
+      tableWrap.appendChild(table);
+      details.appendChild(tableWrap);
+      scheduleHost.appendChild(details);
+    };
+
     const update = () => {
       const people = Array.isArray(data.insuredPersons) ? data.insuredPersons : [];
-      const class12Count = people.filter((person) => /^(CLASS 1(?:\s*&\s*2)?|CLASS 2|CLASS 1 AND 2|1\s*&\s*2)$/i.test(String(person?.occupationClass || "").trim())).length;
-      const class3Count = people.filter((person) => /^CLASS 3$/i.test(String(person?.occupationClass || "").trim())).length;
+      const insuredPeople = people.filter((person) => String(person?.name || "").trim());
+      const class12Count = insuredPeople.filter((person) => /^(CLASS 1(?:\s*&\s*2)?|CLASS 2|CLASS 1 AND 2|1\s*&\s*2)$/i.test(String(person?.occupationClass || "").trim())).length;
+      const class3Count = insuredPeople.filter((person) => /^CLASS 3$/i.test(String(person?.occupationClass || "").trim())).length;
+      const totalSumInsured = calculator.sumInsuredForMembers(insuredPeople.length, data.bizPaPlan);
+      data.bizPaTotalSumInsured = totalSumInsured.toFixed(2);
       data.bizPaClass12Count = String(class12Count);
       data.bizPaClass3Count = String(class3Count);
-      classSummary.textContent = formText("Kelas pekerjaan dikira daripada pilihan setiap orang diinsuranskan: ", "Occupation classes are counted from each insured person's selection: ") +
-        "Class 1 & 2: " + class12Count + " · Class 3: " + class3Count;
-      const result = calculator.estimate({
-        plan: data.bizPaPlan, class12Count, class3Count, weekly: data.bizPaWeeklyComp === "Yes",
-        cashless: data.bizPaCashless === "Yes",
+      people.forEach((person) => {
+        person.plan = String(data.bizPaPlan);
+        person.additionalBenefits = data.bizPaAdditionalBenefit;
       });
-      planGrid.querySelectorAll(".bizpa-plan-card").forEach((card, index) => {
-        const unavailable = class3Count > 0 && index >= 5;
-        const radio = card.querySelector("input"); radio.disabled = unavailable;
-        card.classList.toggle("is-unavailable", unavailable);
-        if (unavailable && radio.checked) { radio.checked = false; data.bizPaPlan = ""; }
+      sumInsuredBox.textContent = formText("Jumlah pekerja: ", "Employees: ") + insuredPeople.length +
+        " · " + formText("Jumlah Diinsuranskan: ", "Total Sum Insured: ") + calculator.money(totalSumInsured);
+      classSummary.textContent = formText("Kelas pekerjaan: ", "Occupation classes: ") +
+        "Class 1 & 2: " + class12Count + " · Class 3: " + class3Count;
+      updateSchedule();
+
+      const result = calculator.estimate({
+        plan: data.bizPaPlan, class12Count, class3Count,
+        weekly: data.bizPaAdditionalBenefit === "A",
+        cashless: data.bizPaCashless === "Yes",
       });
       if (!result.ok) {
         estimateMessage.textContent = bizPaReason(result.reason);
-        estimateTotal.textContent = formText("Lengkapkan pilihan pelan dan kelas pekerjaan untuk melihat anggaran.", "Complete the plan and occupation-class selections to view the estimate.");
+        estimateTotal.textContent = formText("Lengkapkan sekurang-kurangnya 5 pekerja dan kelas pekerjaan untuk anggaran premium.", "Enter at least 5 employees and their occupation classes to estimate the premium.");
         estimateBox.dataset.valid = "false";
         ["bizPaPremiumBeforeTax","bizPaServiceTax","bizPaStampDuty","bizPaEstimatedTotal"].forEach((key) => delete data[key]);
         people.forEach((person) => {
-          person.plan = ""; person.additionalBenefits = ""; person.premium = "";
+          person.premium = "";
           const controls = customerState.bizPaPersonControls?.get(person);
-          if (controls) ["plan","additionalBenefits","premium"].forEach((key) => { if (controls[key]) controls[key].value = ""; });
+          if (controls) {
+            ["plan","additionalBenefits","premium"].forEach((key) => {
+              if (controls[key]) controls[key].value = person[key] || "";
+            });
+          }
         });
         return;
       }
-      const planDetails = calculator.plans.find((plan) => plan.id === result.plan);
       const additionalRates = result.weekly ? calculator.rates.additionalWithWeekly : calculator.rates.additionalWithoutWeekly;
       people.forEach((person) => {
         const isClass3 = /^CLASS 3$/i.test(String(person?.occupationClass || "").trim());
         const index = result.plan - 1;
         const paRate = isClass3 ? calculator.rates.personalAccident.class3[index] : calculator.rates.personalAccident.class12[index];
         const addRate = isClass3 ? additionalRates.class3[index] : additionalRates.class12[index];
-        if (paRate === null || addRate === null || paRate === undefined || addRate === undefined) {
-          person.plan = ""; person.additionalBenefits = ""; person.premium = "";
-          return;
-        }
-        person.plan = "PLAN " + result.plan;
-        const benefits = [
-          "ACCIDENTAL DEATH " + calculator.money(planDetails.death),
-          "MEDICAL " + calculator.money(planDetails.medical),
-          "HOSPITAL " + calculator.money(planDetails.hospital) + "/DAY",
-          "DENGUE DEATH " + calculator.money(planDetails.dengueDeath),
-        ];
-        if (result.weekly) benefits.push("WEEKLY TTD " + calculator.money(planDetails.weeklyTTD) + " / TPD " + calculator.money(planDetails.weeklyTPD));
-        if (result.cashless) benefits.push("CASHLESS HOSPITAL FACILITY");
-        person.additionalBenefits = benefits.join("; ");
-        person.premium = (paRate + addRate + (result.cashless ? 10 : 0)).toFixed(2);
+        person.premium = paRate === null || addRate === null || paRate === undefined || addRate === undefined
+          ? "" : (paRate + addRate + (result.cashless ? 10 : 0)).toFixed(2);
         const controls = customerState.bizPaPersonControls?.get(person);
-        if (controls) ["plan","additionalBenefits","premium"].forEach((key) => { if (controls[key]) controls[key].value = person[key]; });
+        if (controls) ["plan","additionalBenefits","premium"].forEach((key) => {
+          if (controls[key]) controls[key].value = person[key] || "";
+        });
       });
       data.bizPaPremiumBeforeTax = result.subtotal.toFixed(2);
       data.bizPaServiceTax = result.serviceTax.toFixed(2);
@@ -1087,11 +1194,12 @@
       data.bizPaEstimatedTotal = result.total.toFixed(2);
       data.premiumAmount = result.total.toFixed(2);
       estimateMessage.textContent = result.totalMembers + formText(" ahli · Plan ", " members · Plan ") + result.plan +
-        " · " + (result.weekly ? formText("Dengan", "With") : formText("Tanpa", "Without")) + " Weekly Compensation · " +
+        " · " + (result.weekly ? formText("Dengan", "With") : formText("Tanpa", "Without")) + " Weekly Benefit · " +
         (result.cashless ? formText("Cashless dipilih", "Cashless selected") : formText("Cashless tidak dipilih", "Cashless not selected")) +
         ". " + formText("Premium asas ", "Base premium ") + calculator.money(result.subtotal) + ", Service Tax 8% " +
         calculator.money(result.serviceTax) + ", Stamp Duty " + calculator.money(result.stampDuty) + ".";
-      estimateTotal.textContent = calculator.money(result.total); estimateBox.dataset.valid = "true";
+      estimateTotal.textContent = calculator.money(result.total);
+      estimateBox.dataset.valid = "true";
     };
     customerState.bizPaRecalculate = update;
     update();
@@ -1197,10 +1305,12 @@
       const legend = document.createElement("legend");
       legend.textContent = sectionLabel(section.title);
       fieldset.appendChild(legend);
-      section.fields.forEach((field) => fieldset.appendChild(makeField(field)));
+      section.fields.forEach((field) => {
+        if (customerState.formType === "GPA" && field.id === "insuredPersons") renderBizPaPlanSelector(fieldset);
+        fieldset.appendChild(makeField(field));
+      });
       grid.appendChild(fieldset);
     });
-    if (customerState.formType === "GPA") renderBizPaPlanSelector(grid);
     $("prevStep")?.classList.add("hidden");
     $("nextLabel").textContent = formText("Semak maklumat", "Review information");
     $("nextStep").disabled = false;
@@ -1231,7 +1341,9 @@
         [formText("Pelan Biz PA dipilih", "Selected Biz PA plan"), data.bizPaPlan ? "Plan " + data.bizPaPlan : ""],
         [formText("Bilangan ahli Class 1 & 2", "Class 1 & 2 member count"), data.bizPaClass12Count],
         [formText("Bilangan ahli Class 3", "Class 3 member count"), data.bizPaClass3Count],
+        [formText("Faedah tambahan", "Additional Benefits"), data.bizPaAdditionalBenefit],
         ["Weekly Compensation", data.bizPaWeeklyComp],
+        [formText("Jumlah keseluruhan diinsuranskan (RM)", "Total Sum Insured (RM)"), data.bizPaTotalSumInsured],
         ["Cashless Hospital Facility", data.bizPaCashless],
         [formText("Premium sebelum cukai (RM)", "Premium before tax (RM)"), data.bizPaPremiumBeforeTax],
         ["Service Tax 8% (RM)", data.bizPaServiceTax],
