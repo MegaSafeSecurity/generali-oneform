@@ -210,3 +210,8 @@ assert(rendererHarness.includes('if (p7 && Number(data.bizPaTotalSumInsured) > 0
 console.log('PASS: PDF layout, box-safe text, original form checkboxes, GPA sum insured overlay, versioned regeneration, customer recovery.');
 
 assert(!finalizer.includes("JORDEN SIEW"));
+
+assert(finalizer.includes("const templateBytesCache = new Map<string, Promise<Uint8Array>>()"));
+assert(finalizer.includes("const templateBytes = await loadTemplateBytes(template)"));
+assert(finalizer.includes("const imageDocuments = await Promise.all((documents || [])"));
+console.log("PASS: PDF source templates are cached per warm Edge isolate and signature/stamp downloads run concurrently.");
