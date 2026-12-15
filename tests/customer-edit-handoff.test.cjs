@@ -41,5 +41,8 @@ console.log("PASS: responsive customer/staff saves and concurrent dashboard/docu
 assert.ok(portal.includes("EdgeRuntime.waitUntil("), "Customer submit must schedule PDF finalization as a background task.");
 assert.ok(portal.includes("customer PDF finalization background task failed"), "Background finalization failures must be logged for recovery.");
 assert.ok(portal.includes('pdfReady: false'), "Customer submit must return immediately with an explicit pending-PDF state.");
-assert.ok(!portal.includes("const finalize = await invokeFinalize(url, anon, service, application.id);"), "Customer submit must not wait for PDF finalization.");
+const backgroundFinalizeStart = portal.indexOf("EdgeRuntime.waitUntil(");
+const backgroundFinalizeEnd = portal.indexOf("  return json(200, {", backgroundFinalizeStart);
+assert.ok(backgroundFinalizeStart >= 0 && backgroundFinalizeEnd > backgroundFinalizeStart, "Customer finalization must be scheduled outside the response path.");
+assert.ok(portal.slice(backgroundFinalizeStart, backgroundFinalizeEnd).includes("await invokeFinalize(url, anon, service, application.id)"), "Background task must invoke the existing PDF finalizer.");
 console.log("PASS: customer submit acknowledges immediately while PDF finalization runs in the Edge Function background.");
