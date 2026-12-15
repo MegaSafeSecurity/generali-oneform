@@ -1183,15 +1183,23 @@ Deno.serve(async (req: Request) => {
     metadata: { form_type: application.insurance_type },
   });
 
-  const finalize = await invokeFinalize(url, anon, service, application.id);
+  EdgeRuntime.waitUntil((async () => {
+    try {
+      const finalize = await invokeFinalize(url, anon, service, application.id);
+      if (!finalize.ok || finalize.result?.pdfReady !== true) {
+        console.error("customer PDF finalization background task failed", finalize.result?.code || finalize.status);
+      }
+    } catch (error) {
+      console.error("customer PDF finalization background task failed", error instanceof Error ? error.message : "UNKNOWN");
+    }
+  })());
+
   return json(200, {
     ok: true,
     referenceNo: application.reference_no,
-    status: finalize.ok
-      ? (finalize.result.emailStatus === "sent" ? "email_sent" : (finalize.result.emailStatus === "delivery_failed" ? "delivery_failed" : "email_queued"))
-      : "submitted",
-    pdfReady: finalize.ok && finalize.result.pdfReady === true,
-    emailStatus: finalize.ok ? (finalize.result.emailStatus || "pending_setup") : "not_ready",
-    finalizeCode: finalize.ok ? null : (finalize.result.code || "FINALIZE_PENDING"),
+    status: "submitted",
+    pdfReady: false,
+    emailStatus: "processing",
+    finalizeCode: null,
   });
 });
