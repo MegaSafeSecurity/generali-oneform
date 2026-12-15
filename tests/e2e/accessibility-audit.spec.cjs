@@ -41,4 +41,18 @@ test.describe('Generali OneForm accessibility baseline', () => {
     console.log('A11Y_LOGIN', JSON.stringify(violations));
     expect(violations).toEqual([]);
   });
+
+  test('primary login controls meet the 44px touch target baseline', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/');
+    const controls = await page.locator('#langBtn, .auth-tabs button, #googleBtn, #authSubmit, #forgotBtn')
+      .evaluateAll((elements) => elements
+        .filter((element) => element.getClientRects().length > 0)
+        .map((element) => ({
+          id: element.id || element.textContent.trim(),
+          height: Math.round(element.getBoundingClientRect().height)
+        })));
+    expect(controls.length).toBeGreaterThan(0);
+    expect(controls.filter((control) => control.height < 44)).toEqual([]);
+  });
 });

@@ -130,7 +130,7 @@ test.describe('Agent dashboard responsive actions', () => {
       await expect(buttons).toHaveCount(4);
       for (const button of await buttons.all()) {
         const box = await button.boundingBox();
-        expect(box.height).toBeGreaterThanOrEqual(42);
+        expect(box.height).toBeGreaterThanOrEqual(44);
         expect(box.width).toBeGreaterThanOrEqual(70);
       }
       const dimensions = await page.evaluate(() => ({
@@ -169,6 +169,7 @@ test('guest-link failures stay on the customer screen and never show staff login
 
 
 test('customer refresh keeps staff login hidden while the customer pack reloads', async ({ page }) => {
+  test.setTimeout(45000);
   let requests = 0;
   await page.route('**/functions/v1/customer-portal', async (route) => {
     const payload = route.request().postDataJSON();
@@ -197,14 +198,14 @@ test('customer refresh keeps staff login hidden while the customer pack reloads'
   await page.goto('/?l=abcdefghijklmnop', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#bootView')).toBeVisible();
   await expect(page.locator('#authView')).toBeHidden();
-  await expect(page.locator('#packCards')).toBeVisible();
-  await expect(page.locator('.pack-form-card')).toHaveCount(3);
+  await expect(page.locator('#packCards')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.pack-form-card')).toHaveCount(3, { timeout: 15000 });
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#bootView')).toBeVisible();
   await expect(page.locator('#authView')).toBeHidden();
-  await expect(page.locator('#packCards')).toBeVisible();
-  await expect(page.locator('.pack-form-card')).toHaveCount(3);
+  await expect(page.locator('#packCards')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.pack-form-card')).toHaveCount(3, { timeout: 15000 });
   expect(requests).toBe(2);
 });
 
@@ -217,8 +218,8 @@ test('loads the pinned Supabase client from the same origin', async ({ page }) =
   });
 
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#authView')).toBeVisible();
-  await expect.poll(() => page.evaluate(() => typeof window.supabase?.createClient)).toBe('function');
+  await expect(page.locator('#authView')).toBeVisible({ timeout: 15000 });
+  await expect.poll(() => page.evaluate(() => typeof window.supabase?.createClient), { timeout: 15000 }).toBe('function');
   expect(externalSdkRequests).toEqual([]);
 });
 

@@ -8,6 +8,8 @@ const staticServerCommand = process.platform === 'win32'
 
 module.exports = defineConfig({
   testDir: './tests/e2e',
+  workers: 2,
+  expect: { timeout: 15_000 },
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,

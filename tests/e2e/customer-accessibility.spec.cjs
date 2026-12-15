@@ -56,6 +56,16 @@ test('PI, PL and GPA customer forms meet WCAG 2.2 A/AA', async ({ page }) => {
     await expect(page.locator('#custContinue')).toBeVisible();
     await page.locator('#custContinue').click();
     await expect(page.locator('#formView')).toBeVisible();
+    const entryControls = await page.locator('.form-panel .field input:not([type="checkbox"]):not([type="radio"]), .form-panel .field select, .form-panel .field textarea')
+      .evaluateAll((elements) => elements
+        .filter((element) => element.getClientRects().length > 0)
+        .map((element) => ({
+          tag: element.tagName,
+          height: Math.round(element.getBoundingClientRect().height),
+          fontSize: Number.parseFloat(getComputedStyle(element).fontSize)
+        })));
+    expect(entryControls.length).toBeGreaterThan(0);
+    expect(entryControls.filter((control) => control.height < 44 || control.fontSize < 16)).toEqual([]);
     await expect(page.locator('#custTitle')).toContainText({ PI: 'Professional Indemnity', PL: 'Public Liability Insurance', GPA: 'Biz PA Proposal Form' }[formType]);
     if (formType === 'GPA') {
       await expect(page.locator('.bizpa-plan-section')).toBeVisible();
