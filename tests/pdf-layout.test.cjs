@@ -54,7 +54,7 @@ assert(finalizer.includes('drawField(p2,data,"turnoverCurrentYear",486,499.89,65
 assert(finalizer.includes('drawField(p2,data,"turnoverNextYear",486,479.04,65,7,1)'));
 assert(finalizer.includes('drawActivityBreakdown(p3,data)'));
 assert(finalizer.includes('if (overflowItems.length && formType !== "PI")'));
-assert(finalizer.includes('const PDF_RENDER_VERSION = "40"'));
+assert(finalizer.includes('const PDF_RENDER_VERSION = "41"'));
 assert(!finalizer.includes('01260019'));
 assert(finalizer.includes('drawField(p2,data,"sopReviewFrequency",54,207,400,7,1)'));
 assert(finalizer.includes('drawField(p2,data,"codeOfEthicsDetails",54,129,460,7,1)'));
@@ -106,7 +106,7 @@ assert(finalizer.includes('drawField(p1,data,"fgiTelephone",150,305,180,9,1);'))
 assert(finalizer.includes('drawField(p1,data,"fgiInsuranceFrom",150,275,140,9,1);'));
 assert(finalizer.includes('drawField(p1,data,"fgiPropertyLocation",32,238,410,9,3);'));
 assert(finalizer.includes('.filter(Boolean).slice(0, 14);'));
-assert(finalizer.includes('const PDF_RENDER_VERSION = "40"'));
+assert(finalizer.includes('const PDF_RENDER_VERSION = "41"'));
 assert(finalizer.includes('const valueLines = wrapText(item.text, (pdf as any).__font, 9, continuationWidth)'));
 assert(finalizer.includes('cacheControl: "31536000"'));
 assert(finalizer.includes('pdf.save({ useObjectStreams: formType !== "GPA" })'));
@@ -128,7 +128,7 @@ assert(!finalizer.includes('const yStart = 485;'));
 assert(finalizer.includes('normalizeInsuredPersonCells(row.split("|").map((v) => v.trim()))'));
 assert(finalizer.includes('Array.isArray(data.insuredPersons)'));
 assert(finalizer.includes('person?.nricPassport') && finalizer.includes('person?.additionalBenefits'));
-assert(finalizer.includes('drawImageInBox(p3,signatureImage,315,520,105,40)'));
+assert(finalizer.includes('drawImageInBox(p3,signatureImage,355,448,105,40)'));
 assert(finalizer.includes('drawStampInBox(p3,stampImage,470,448,65,40)'));
 assert(rendererHarness.includes('normalizeInsuredPersonCells(row.split("|").map((v) => v.trim()))'));
 
@@ -156,14 +156,14 @@ assert(finalizer.includes('action === "regenerate"') && finalizer.includes('pdf_
 assert(finalizer.includes('x-oneform-internal": service'));
 assert(finalizer.includes('completed_form_" + application.reference_no + PDF_RENDER_SUFFIX'));
 assert(!finalizer.includes('code: "PDF_NOT_FOUND"'));
-assert(rendererHarness.includes('const PDF_RENDER_VERSION = "40"'));
+assert(rendererHarness.includes('const PDF_RENDER_VERSION = "41"'));
 assert(rendererHarness.includes('wrapText(text, page.__font, fontSize, safeWidth)'));
 assert(!rendererHarness.includes('page.drawRectangle({ x: x - 1, y: baseline - 2'));
 
 assert(portal.includes('applicationId, action') && portal.includes('application.id, "regenerate"'));
 
 
-assert(portal.includes('const PDF_RENDER_VERSION = "40"'));
+assert(portal.includes('const PDF_RENDER_VERSION = "41"'));
 assert(portal.includes('apikey: anon') && portal.includes('x-oneform-internal": service'));
 assert(!portal.slice(portal.indexOf("const invokeFinalize"), portal.indexOf("Deno.serve")).includes('Authorization: "Bearer " + service'));
 assert(portal.includes('document.original_filename?.endsWith("-completed" + PDF_RENDER_SUFFIX + ".pdf")'));
@@ -180,8 +180,8 @@ assert(finalizer.slice(clearHelperStart,clearHelperEnd).includes('page.drawRecta
 assert(finalizer.includes('clearX: number, clearY: number'));
 assert(finalizer.includes('drawField(p2,data,"subcontractorNature",200,451,340,9,1)'));
 assert(finalizer.includes('drawField(p2,data,"subcontractorPayments",220,431.8,320,9,1)'));
-assert(finalizer.includes('const PDF_RENDER_VERSION = "40"'));
-assert(rendererHarness.includes('drawImageInBox(p3,signatureImage,315,520,105,40)'));
+assert(finalizer.includes('const PDF_RENDER_VERSION = "41"'));
+assert(rendererHarness.includes('drawImageInBox(p3,signatureImage,355,448,105,40)'));
 assert(rendererHarness.includes('drawStampInBox(p3,stampImage,470,448,65,40)'));
 assert(rendererHarness.includes('drawField(p3,data,"agentBrokerSignatureName",60,396,100,9,1)'));
 assert(rendererHarness.includes('drawField(p3,data,"agentNameCode",112,324,430,9,1)'));
@@ -190,7 +190,7 @@ assert(finalizer.includes('"proposalDate", "establishedDate"'));
 assert(finalizer.includes('"priorExpiry"'));
 assert(finalizer.includes('"dateOfBirth"'));
 assert(finalizer.includes('cells[2] = formatPdfDate("dateOfBirth", cells[2]);'));
-assert(finalizer.includes('drawImageInBox(p3,signatureImage,315,520,105,40)'));
+assert(finalizer.includes('drawImageInBox(p3,signatureImage,355,448,105,40)'));
 assert(!finalizer.includes('drawImageInBox(p3,signatureImage,495,448,60,40)'));
 const dateSource = rendererBlock(finalizer, 'displayValue') + '\n' + rendererBlock(finalizer, 'formatPdfDate');
 assert(dateSource.includes('const displayValue =') && dateSource.includes('const formatPdfDate ='), 'PDF date formatter helpers must be available');
