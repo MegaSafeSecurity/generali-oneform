@@ -374,8 +374,7 @@
       } else if (pdfButton) {
         pdfButton.disabled = true;
         const originalLabel = pdfButton.textContent;
-        const pdfWindow = window.open("about:blank", "_blank");
-        if (pdfWindow) pdfWindow.document.title = "Generali OneForm — PDF";
+        const pdfWindow = openPdfLoadingWindow();
         pdfButton.textContent = formText("Membuka PDF…", "Opening PDF…");
         try { await applicationAction(pdfButton.dataset.appPdf, "download", pdfWindow); }
         catch (error) { if (pdfWindow && !pdfWindow.closed) pdfWindow.close(); notify(error.message); }
@@ -433,6 +432,16 @@
         finally { restoreButton.disabled = false; }
       }
     };
+  };
+
+  const PDF_LOADING_HTML = { ms: "<!doctype html><html lang=\"ms\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Menyediakan PDF — Generali OneForm</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f7f9;color:#202633;font:15px Arial,sans-serif}.card{width:min(440px,calc(100% - 32px));padding:34px 28px;border:1px solid #e5e7eb;border-radius:20px;background:#fff;text-align:center;box-shadow:0 16px 48px #18243a12}.mark{width:48px;height:48px;margin:0 auto 18px;border-radius:14px;background:#a43027;color:white;display:grid;place-items:center;font-weight:800;font-size:20px}.spin{width:34px;height:34px;margin:0 auto 18px;border:3px solid #f2deda;border-top-color:#a43027;border-radius:50%;animation:spin .8s linear infinite}.bar{height:5px;margin:20px 0 12px;overflow:hidden;border-radius:9px;background:#f1e8e6}.bar:after{content:\"\";display:block;width:38%;height:100%;background:#a43027;border-radius:9px;animation:move 1.25s ease-in-out infinite alternate}p{margin:8px 0;color:#697386;line-height:1.55;font-size:13px}small{color:#8a93a2}@keyframes spin{to{transform:rotate(360deg)}}@keyframes move{to{transform:translateX(165%)}}@media(prefers-reduced-motion:reduce){.spin,.bar:after{animation:none}}</style><main class=\"card\" role=\"status\" aria-live=\"polite\"><div class=\"mark\">G</div><div class=\"spin\" aria-hidden=\"true\"></div><h2>Menyediakan PDF anda</h2><p>Permohonan sedang diproses dengan selamat. PDF akan dibuka secara automatik sebaik sahaja sedia.</p><div class=\"bar\" aria-hidden=\"true\"></div><small>Generali OneForm · Sila tunggu sebentar</small></main></html>", en: "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Preparing PDF — Generali OneForm</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f7f9;color:#202633;font:15px Arial,sans-serif}.card{width:min(440px,calc(100% - 32px));padding:34px 28px;border:1px solid #e5e7eb;border-radius:20px;background:#fff;text-align:center;box-shadow:0 16px 48px #18243a12}.mark{width:48px;height:48px;margin:0 auto 18px;border-radius:14px;background:#a43027;color:white;display:grid;place-items:center;font-weight:800;font-size:20px}.spin{width:34px;height:34px;margin:0 auto 18px;border:3px solid #f2deda;border-top-color:#a43027;border-radius:50%;animation:spin .8s linear infinite}.bar{height:5px;margin:20px 0 12px;overflow:hidden;border-radius:9px;background:#f1e8e6}.bar:after{content:\"\";display:block;width:38%;height:100%;background:#a43027;border-radius:9px;animation:move 1.25s ease-in-out infinite alternate}p{margin:8px 0;color:#697386;line-height:1.55;font-size:13px}small{color:#8a93a2}@keyframes spin{to{transform:rotate(360deg)}}@keyframes move{to{transform:translateX(165%)}}@media(prefers-reduced-motion:reduce){.spin,.bar:after{animation:none}}</style><main class=\"card\" role=\"status\" aria-live=\"polite\"><div class=\"mark\">G</div><div class=\"spin\" aria-hidden=\"true\"></div><h2>Preparing your PDF</h2><p>Your application is being processed securely. The PDF will open automatically as soon as it is ready.</p><div class=\"bar\" aria-hidden=\"true\"></div><small>Generali OneForm · Please wait</small></main></html>" };
+  const openPdfLoadingWindow = () => {
+    const popup = window.open("about:blank", "_blank");
+    if (!popup) return null;
+    popup.document.open();
+    popup.document.write(PDF_LOADING_HTML[currentLanguage]);
+    popup.document.close();
+    return popup;
   };
 
   const applicationAction = async (applicationId, action, pdfWindow = null) => {
@@ -1586,6 +1595,39 @@
     customerState = null; showOnly("dashView"); await loadApplications();
   };
 
+  const pollCustomerSubmission = async (token) => {
+    const deadline = Date.now() + 30000;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      if (!customerState || customerState.token !== token || $("doneView")?.classList.contains("hidden")) return;
+      try {
+        const status = await customerPortalRequest({ action: "status", token });
+        if (status.pdfReady) {
+          const emailText = status.emailStatus === "sent"
+            ? formText("E-mel telah dihantar kepada HQ.", "The email has been sent to HQ.")
+            : status.emailStatus === "pending_setup"
+              ? formText("PDF tersedia, tetapi penghantaran e-mel memerlukan konfigurasi Gmail OAuth.", "The PDF is ready, but email delivery requires Gmail OAuth configuration.")
+              : formText("Status e-mel: " + (status.emailStatus || "menunggu"), "Email status: " + (status.emailStatus || "pending"));
+          $("doneText").textContent = formText("Permohonan berjaya dihantar. PDF akhir telah dijana.", "Your application was submitted and the final PDF is ready.") + " " + emailText + " " +
+            formText("Simpan nombor rujukan untuk semakan seterusnya.", "Keep your reference number for future follow-up.");
+          $("downloadPdfDone").classList.remove("hidden");
+          return;
+        }
+        if (status.status === "delivery_failed") {
+          $("doneText").textContent = formText("Permohonan diterima, tetapi PDF belum siap. Tekan butang muat turun untuk cuba jana semula.", "Your application was received, but the PDF is not ready. Use the download button to retry generation.");
+          $("downloadPdfDone").classList.remove("hidden");
+          return;
+        }
+      } catch (error) {
+        console.warn("[Generali OneForm] submission status:", error.message);
+      }
+    }
+    if (customerState?.token === token && !$("doneView")?.classList.contains("hidden")) {
+      $("doneText").textContent = formText("Permohonan telah diterima. PDF masih diproses; anda boleh cuba buka semula melalui butang di bawah.", "Your application was received. The PDF is still processing; you can retry using the button below.");
+      $("downloadPdfDone").classList.remove("hidden");
+    }
+  };
+
   const submitCustomer = async () => {
     if (customerState.staffEdit) {
       await saveCustomer();
@@ -1615,24 +1657,29 @@
       expectedUpdatedAt: customerState.updatedAt,
     });
     $("referenceNo").textContent = result.referenceNo || customerState.referenceNo;
-    const pdfText = result.pdfReady
-      ? "Permohonan anda berjaya dihantar. PDF akhir telah dijana."
-      : "Permohonan anda berjaya dihantar. PDF akhir sedang diproses; sila hubungi ejen jika belum tersedia.";
-    const emailText = result.emailStatus === "sent"
-      ? "E-mel telah dihantar kepada HQ."
-      : result.emailStatus === "pending_setup"
-        ? "PDF tersedia, tetapi penghantaran e-mel memerlukan konfigurasi Gmail OAuth."
-        : "Status e-mel: " + (result.emailStatus || "menunggu");
+    customerState.status = "submitted";
+    const pdfText = result.processing
+      ? formText("Permohonan berjaya dihantar. PDF akhir sedang dijana di latar belakang.", "Your application was submitted. The final PDF is being generated in the background.")
+      : result.pdfReady
+        ? formText("Permohonan anda berjaya dihantar. PDF akhir telah dijana.", "Your application was submitted and the final PDF is ready.")
+        : formText("Permohonan anda berjaya dihantar. PDF akhir sedang diproses.", "Your application was submitted. The final PDF is processing.");
+    const emailText = result.processing
+      ? formText("Status e-mel akan dikemas kini selepas PDF siap.", "Email status will update after the PDF is ready.")
+      : result.emailStatus === "sent"
+        ? formText("E-mel telah dihantar kepada HQ.", "The email has been sent to HQ.")
+        : result.emailStatus === "pending_setup"
+          ? formText("PDF tersedia, tetapi penghantaran e-mel memerlukan konfigurasi Gmail OAuth.", "The PDF is ready, but email delivery requires Gmail OAuth configuration.")
+          : formText("Status e-mel: " + (result.emailStatus || "menunggu"), "Email status: " + (result.emailStatus || "pending"));
     $("doneText").textContent = pdfText + " " + emailText + " " + formText("Borang ini telah ditutup daripada mod pengisian. Simpan nombor rujukan untuk semakan seterusnya.", "This form is now closed for editing. Keep your reference number for future follow-up.");
     $("doneHome").textContent = activeCustomerPack?.token ? formText("Kembali ke senarai borang", "Back to form list") : formText("Utama", "Home");
     $("downloadPdfDone").classList.toggle("hidden", !result.pdfReady);
     showOnly("doneView");
+    if (result.processing) void pollCustomerSubmission(customerState.token);
   };
 
   const downloadCustomerPdf = async () => {
     if (!customerState?.token) return;
-    const pdfWindow = window.open("about:blank", "_blank");
-    if (pdfWindow) pdfWindow.document.title = "Generali OneForm — PDF";
+    const pdfWindow = openPdfLoadingWindow();
     const button = $("downloadPdfDone");
     const originalLabel = button?.textContent || "";
     if (button) { button.disabled = true; button.textContent = formText("Membuka PDF…", "Opening PDF…"); }

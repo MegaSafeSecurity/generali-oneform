@@ -17,7 +17,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "36";
+const PDF_RENDER_VERSION = "38";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -544,9 +544,10 @@ const overlayOriginalForm = (
       drawField(p1,data,"insuranceTo",204,297,53,9,1);
       drawField(p1,data,"postcode",450,396,90,8,1);
       markYesNo(p1,data,"gstRegistrant",186,221,251);
-      drawField(p1,data,"gstRegistrationNo",215,222,120,7,1);
-      drawField(p1,data,"gstRegistrationDate",410,222,110,7,1);
-      drawField(p1,data,"gstTerminationDate",315,203,205,7,1);
+      // Keep GST answers on their own printed underline rows, below each label.
+      drawField(p1,data,"gstRegistrationNo",126,210,100,7,1);
+      drawField(p1,data,"gstRegistrationDate",320,210,105,7,1);
+      drawField(p1,data,"gstTerminationDate",175,190,180,7,1);
       const purpose = String(data.purchasePurpose || "").toLowerCase();
       if (purpose.includes("personal")) p1.drawText("X",{x:175,y:183,size:9,font:(p1 as any).__bold});
       if (purpose.includes("business")) p1.drawText("X",{x:263,y:183,size:9,font:(p1 as any).__bold});
@@ -703,8 +704,17 @@ const overlayOriginalForm = (
       // The source form prints “Witnessed by / Disaksikan oleh” at the top of this cell.
       // Keep the answer below the printed label, not over it.
       drawField(p3,data,"witnessName",32,470,150,9,1);
-      drawField(p3,data,"witnessLocation",465,427.66,30,7,1);
-      drawField(p3,data,"witnessDate",494,427.66,60,7,1);
+      // Map location to "Dated at:" and date to "Bertarikh pada:" on separate printed lines.
+      const witnessLocation = formatPdfDate("witnessLocation", data.witnessLocation).toLocaleUpperCase("en-MY");
+      const witnessDate = formatPdfDate("witnessDate", data.witnessDate).toLocaleUpperCase("en-MY");
+      if (witnessLocation) {
+        p3.drawRectangle({ x: 491, y: 421, width: 47, height: 12, color: rgb(1,1,1), borderColor: rgb(1,1,1), borderWidth: 0 });
+        drawField(p3,{ witnessLocation },"witnessLocation",465,427.66,115,7,1);
+      }
+      if (witnessDate) {
+        p3.drawRectangle({ x: 495, y: 411, width: 37, height: 12, color: rgb(1,1,1), borderColor: rgb(1,1,1), borderWidth: 0 });
+        drawField(p3,{ witnessDate },"witnessDate",475,415.5,100,7,1);
+      }
       drawField(p3,data,"authorizedOfficerName",238,398.86,157,7,1);
       drawField(p3,data,"authorizedOfficerDesignation",260,379.66,175,7,1);
       drawField(p3,data,"agentBrokerSignatureName",60,396,100,9,1);
@@ -716,13 +726,15 @@ const overlayOriginalForm = (
       else if (payment.includes("credit") || payment.includes("debit")) p3.drawText("X",{x:31,y:112,size:9,font:(p3 as any).__bold});
       else if (payment.includes("cash") || payment.includes("tunai")) p3.drawText("X",{x:98,y:210,size:9,font:(p3 as any).__bold});
       else if (payment.includes("cheque") || payment.includes("cek")) p3.drawText("X",{x:143,y:210,size:9,font:(p3 as any).__bold});
-      drawField(p3,data,"bank",220,184,90,7,1);
-      drawField(p3,data,"chequeNo",360,184,90,7,1);
-      drawField(p3,data,"chequeAmount",485,184,70,7,1);
+      // Values belong in the blank row beneath the printed Bank / Cheque No. / Amount headings.
+      drawField(p3,data,"bank",148,170,125,7,1);
+      drawField(p3,data,"chequeNo",286,170,125,7,1);
+      drawField(p3,data,"chequeAmount",426,170,125,7,1);
       markCheckbox(p3,data,"declarationAccepted",31,590.42);
       markCheckbox(p3,data,"marketingConsent",31,561.62);
+      // Keep both images below their printed labels and above the signature/stamp rules.
       drawStampInBox(p3,stampImage,470,448,65,40);
-      drawImageInBox(p3,signatureImage,430,448,35,40);
+      drawImageInBox(p3,signatureImage,215,445,135,34);
     }
     const insuredRows = Array.isArray(data.insuredPersons)
       ? data.insuredPersons.filter((person: any) => String(person?.name || "").trim()).map((person: any) => [
@@ -747,6 +759,11 @@ const overlayOriginalForm = (
         const cells = normalizeInsuredPersonCells(row.split("|").map((v) => v.trim()));
         cells[2] = formatPdfDate("dateOfBirth", cells[2]);
         const y = yStart - rowIndex * 27;
+        // The official template prints a pale dd/mm/yyyy hint inside the first DOB cell.
+        // Clear only that text area (not the cell borders) before writing the real date.
+        if (rowIndex === 0 && cells[2]) {
+          p7.drawRectangle({ x: 326, y: 482, width: 50, height: 26, color: rgb(1,1,1), borderColor: rgb(1,1,1), borderWidth: 0 });
+        }
         cells.slice(0, columns.length).forEach((cell, i) => {
           if (cell) drawTableCell(p7, "insuredPersons", cell, columns[i].x, y, columns[i].w);
         });
@@ -759,7 +776,7 @@ const overlayOriginalForm = (
       const sumInsuredLabel = "Total Sum Insured / Jumlah Diinsuranskan: RM " +
         Number(data.bizPaTotalSumInsured).toLocaleString("en-MY", { maximumFractionDigits: 2 });
       // Use the unused left side of the official Total Premium row; do not cover printed labels.
-      p7.drawText(sumInsuredLabel, { x: 32, y: 151, size: 8, font: (p7 as any).__font, color: rgb(0.12,0.16,0.22) });
+      p7.drawText(sumInsuredLabel, { x: 32, y: 170, size: 8, font: (p7 as any).__font, color: rgb(0.12,0.16,0.22) });
     }
   }
 

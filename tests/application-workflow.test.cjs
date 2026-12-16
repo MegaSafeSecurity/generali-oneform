@@ -109,3 +109,7 @@ assert.ok(app.includes("const EDITABLE_STATUSES = new Set(["), "editable status 
 assert.ok(app.includes("const REPAIR_LINK_BLOCKED_STATUSES = new Set(["), "customer-link repair status rules must be shared");
 assert.ok(app.includes("const RETRYABLE_STATUSES = new Set(["), "retryable email status rules must be shared");
 assert.equal((app.match(/applicationStatusText\(status\)/g) || []).length, 2, "pack and standalone rows must use the same localized status label helper");
+
+assert.ok(app.includes("const openPdfLoadingWindow = ("), "PDF opening must show a branded loading page instead of a blank tab");
+assert.ok(app.includes("PDF_LOADING_HTML"), "PDF loading page must have accessible loading content");
+assert.ok(app.includes("pdfWindow.location.replace(result.url)"), "PDF loading page must be replaced by the secure PDF URL");
