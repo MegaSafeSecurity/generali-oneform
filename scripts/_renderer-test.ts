@@ -15,7 +15,7 @@ const hex = (bytes: Uint8Array) =>
 const sha256 = async (bytes: Uint8Array) =>
   hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer as ArrayBuffer)));
 
-const PDF_RENDER_VERSION = "38";
+const PDF_RENDER_VERSION = "39";
 const PDF_RENDER_SUFFIX = "-render" + PDF_RENDER_VERSION;
 
 const templateFiles: Record<string, string> = {
@@ -712,9 +712,9 @@ const overlayOriginalForm = (
       drawField(p3,data,"chequeAmount",426,170,125,7,1);
       markCheckbox(p3,data,"declarationAccepted",31,590.42);
       markCheckbox(p3,data,"marketingConsent",31,561.62);
-      // Keep both images below their printed labels and above the signature/stamp rules.
+      // Place the customer signature immediately to the left of the company stamp, within the company-stamp area.
+      drawImageInBox(p3,signatureImage,365,445,100,34);
       drawStampInBox(p3,stampImage,470,448,65,40);
-      drawImageInBox(p3,signatureImage,215,445,135,34);
     }
     const insuredRows = Array.isArray(data.insuredPersons)
       ? data.insuredPersons.filter((person: any) => String(person?.name || "").trim()).map((person: any) => [
