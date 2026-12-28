@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="112" fill="#171744"/>
+<path d="M72 220C111 117 186 65 256 65s145 52 184 155c-53-32-117-48-184-48S125 188 72 220Z" fill="#fff"/>
+<path d="M256 75v259" stroke="#fff" stroke-width="18" stroke-linecap="round"/>
+<path d="M256 332c0 36-20 55-44 55" fill="none" stroke="#ed2636" stroke-width="18" stroke-linecap="round"/>
+<path d="M92 400h328" stroke="#ed2636" stroke-width="24" stroke-linecap="round"/>
+<text x="256" y="470" text-anchor="middle" font-family="Arial,sans-serif" font-size="52" font-weight="700" fill="#fff">MyTera</text>
+</svg>
