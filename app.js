@@ -37,7 +37,7 @@
       fileLimit: "PDF / JPG / PNG · Maksimum 4MB setiap fail", stampLimit: "PNG / JPG · Maksimum 4MB",
       originalPdfAria: "Muat turun PDF asal", formTypeAria: "Jenis borang",
       skipContent: "Langkau ke kandungan utama", finalReview: "SEMAKAN AKHIR",
-      applicationReceived: "PERMOHONAN DITERIMA", saveSendCustomer: "Simpan & Hantar kepada Customer untuk Tandatangan dan Cop", pageTitle: "Generali OneForm | Portal Ejen", metaDescription: "Generali OneForm - portal ejen, HQ dan pelanggan untuk borang PI, PL dan Biz PA", maxSupport: "Maksimum 12 dokumen bagi satu permohonan."
+      applicationReceived: "PERMOHONAN DITERIMA", saveSendCustomer: "Simpan & Hantar kepada Customer untuk Tandatangan dan Cop", pageTitle: "MyTera | Portal Insurans", metaDescription: "MyTera — portal insurans TERA KINABALU SDN BHD untuk HQ, ejen dan pelanggan", maxSupport: "Maksimum 12 dokumen bagi satu permohonan."
     },
     en: {
       eyebrow: "CUSTOMER APPLICATION PORTAL", headline: "Insurance forms,<br><em>made easier.</em>",
@@ -71,7 +71,7 @@
       fileLimit: "PDF / JPG / PNG · Maximum 4MB per file", stampLimit: "PNG / JPG · Maximum 4MB",
       originalPdfAria: "Download original PDF", formTypeAria: "Form type",
       skipContent: "Skip to main content", finalReview: "FINAL REVIEW",
-      applicationReceived: "APPLICATION RECEIVED", saveSendCustomer: "Save & Send to Customer for Signature and Stamp", pageTitle: "Generali OneForm | Agent Portal", metaDescription: "Generali OneForm - agent, HQ and customer portal for PI, PL and Biz PA forms", maxSupport: "Maximum 12 documents per application."
+      applicationReceived: "APPLICATION RECEIVED", saveSendCustomer: "Save & Send to Customer for Signature and Stamp", pageTitle: "MyTera | Insurance Portal", metaDescription: "MyTera — TERA KINABALU SDN BHD insurance portal for HQ, agents and customers", maxSupport: "Maximum 12 documents per application."
     }
   };
   let currentLanguage = "ms";
