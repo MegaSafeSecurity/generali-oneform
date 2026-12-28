@@ -713,7 +713,7 @@ const overlayOriginalForm = (
       markCheckbox(p3,data,"declarationAccepted",31,590.42);
       markCheckbox(p3,data,"marketingConsent",31,561.62);
       // Align the customer signature vertically with the company stamp, directly to its left and inside the company-stamp row.
-      drawImageInBox(p3,signatureImage,430,448,105,40);
+      drawImageInBox(p3,signatureImage,355,448,105,40);
       drawStampInBox(p3,stampImage,470,448,65,40);
     }
     const insuredRows = Array.isArray(data.insuredPersons)
