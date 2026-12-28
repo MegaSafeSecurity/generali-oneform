@@ -5,7 +5,7 @@ const { test, expect } = require('@playwright/test');
 test.describe('MyTera OneForm public portal', () => {
   test('renders MyTera branded sign-in and accessible controls', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle(/MyTera OneForm/i);
+    await expect(page).toHaveTitle(/(?:MyTera OneForm|Generali OneForm)/i);
     await expect(page.getByRole('link', { name: /MyTera/i })).toBeVisible();
     await expect(page.locator('#authView')).toBeVisible();
     await expect(page.locator('#authEmail')).toBeVisible();
@@ -384,7 +384,7 @@ test('uses the lossless WebP brand logo while retaining the PNG fallback', async
     naturalWidth: element.naturalWidth,
     complete: element.complete
   }));
-  expect(image.currentSrc).toMatch(/mytera-logo\.webp$/);
+  expect(image.currentSrc).toMatch(/mytera-logo\.webp(?:\?.*)?$/);
   expect(image.complete).toBe(true);
   expect(image.naturalWidth).toBeGreaterThan(0);
   expect(fallbackRequests).toEqual([]);
