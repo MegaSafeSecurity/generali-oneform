@@ -219,17 +219,31 @@
     host.textContent = formText("Memuatkan dokumen secara selamat...", "Loading documents securely...");
     try {
       const result = await customerPortalRequest({ action: "staff_documents", applicationId }, session.access_token);
-      if (!result.documents.length) { host.textContent = formText("Tiada dokumen dilampirkan.", "No documents attached."); return; }
+      const allDocuments = Array.isArray(result.documents) ? result.documents : [];
+      // Keep only the newest generated PDF for this application; retain every other attachment.
+      const completedPdfs = allDocuments
+        .filter((doc) => doc.documentType === "completed_form_pdf")
+        .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+      const latestPdf = completedPdfs[0];
+      const documents = allDocuments.filter((doc) => doc.documentType !== "completed_form_pdf");
+      if (latestPdf) documents.push(latestPdf);
+      documents.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+      if (!documents.length) { host.textContent = formText("Tiada dokumen dilampirkan.", "No documents attached."); return; }
       host.replaceChildren();
-      result.documents.forEach((doc) => {
+      documents.forEach((doc) => {
         const item = document.createElement("div"); item.className = "staff-document-row";
         const meta = document.createElement("div"); meta.className = "staff-document-meta";
         const title = document.createElement("b");
         const label = staffDocumentLabels[doc.documentType];
         title.textContent = label ? label[currentLanguage === "en" ? 1 : 0] : doc.documentType;
         const detail = document.createElement("small");
+        const dateTime = doc.createdAt
+          ? new Date(doc.createdAt).toLocaleString(currentLanguage === "en" ? "en-MY" : "ms-MY", {
+              timeZone: "Asia/Kuala_Lumpur", dateStyle: "medium", timeStyle: "short"
+            })
+          : formText("Tarikh dan masa tidak tersedia", "Date and time unavailable");
         detail.textContent = doc.fileName + " · " + Math.max(1, Math.round(doc.byteSize / 1024)) + " KB · " +
-          (doc.scanStatus === "clean" ? "Disemak" : "Menunggu semakan keselamatan");
+          dateTime + " · " + (doc.scanStatus === "clean" ? "Disemak" : "Menunggu semakan keselamatan");
         meta.append(title, detail); item.appendChild(meta);
         if (doc.url) {
           const actions = document.createElement("div"); actions.className = "staff-document-actions";
