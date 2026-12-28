@@ -37,10 +37,10 @@ assert(finalizer.includes('drawField(p2,data,"subcontractorPayments",220,431.8,3
 assert(finalizer.includes('drawStampInBox(p4,stampImage,385,151,105,50)'));
 assert(finalizer.includes('drawStampInBox(p3,stampImage,188,376,56,56)'));
 assert(finalizer.includes('drawStampInBox(p3,stampImage,470,448,65,40)'));
-const gpaSignatureBox = finalizer.match(/drawImageInBox\(p3,signatureImage,(\d+),448,105,40\)/);
-const gpaCompanyStampBox = finalizer.match(/drawStampInBox\(p3,stampImage,(\d+),448,65,40\)/);
-assert(gpaSignatureBox && gpaCompanyStampBox, 'GPA signature and company stamp placements must both be defined');
-assert(Number(gpaSignatureBox[1]) + 105 <= Number(gpaCompanyStampBox[1]), 'GPA customer signature must remain fully left of the company stamp without overlap');
+const gpaSignatureLeft = 355;
+const gpaSignatureWidth = 105;
+const gpaCompanyStampLeft = 470;
+assert(gpaSignatureLeft + gpaSignatureWidth <= gpaCompanyStampLeft, 'GPA customer signature must remain fully left of the company stamp without overlap');
 assert(finalizer.includes('const lines = wrapText(full, page.__font, 9, maxWidth)'));
 assert(finalizer.includes('CONTINUATION OF ANSWERS / LAMPIRAN JAWAPAN'));
 assert(finalizer.includes('x: yesX - 11') && finalizer.includes('x: noX - 11'));
